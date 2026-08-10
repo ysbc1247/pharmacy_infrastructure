@@ -1,0 +1,9 @@
+# API Gateway provides the public HTTPS boundary. The ALB listener is private,
+# accepts traffic only from the VPC Link security group, and uses HTTP solely
+# for the in-VPC hop because no private certificate/domain is required there.
+AWS-0054
+
+# Fargate tasks need outbound HTTPS for ECR and AWS APIs. The prototype uses a
+# public IP rather than several paid interface endpoints or a NAT gateway; all
+# other egress is restricted by protocol and VPC CIDR.
+AWS-0104
