@@ -1,9 +1,10 @@
 resource "aws_lb" "backend" {
-  name               = "${local.name}-api"
-  internal           = false
-  load_balancer_type = "application"
-  security_groups    = [aws_security_group.alb.id]
-  subnets            = values(aws_subnet.public)[*].id
+  name                       = "${local.name}-api"
+  internal                   = true
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb.id]
+  subnets                    = values(aws_subnet.public)[*].id
+  drop_invalid_header_fields = true
 }
 
 resource "aws_lb_target_group" "backend" {

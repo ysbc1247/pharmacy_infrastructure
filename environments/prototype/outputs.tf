@@ -50,12 +50,12 @@ output "ecs_container_name" {
 
 output "backend_base_url" {
   description = "Public prototype API base URL."
-  value       = "http://${aws_lb.backend.dns_name}"
+  value       = aws_apigatewayv2_api.backend.api_endpoint
 }
 
 output "backend_health_url" {
   description = "Readiness URL used after backend deployments."
-  value       = "http://${aws_lb.backend.dns_name}/actuator/health/readiness"
+  value       = "${aws_apigatewayv2_api.backend.api_endpoint}/actuator/health/readiness"
 }
 
 output "frontend_deploy_role_arn" {
@@ -80,5 +80,5 @@ output "frontend_url" {
 
 output "mobile_api_base_url" {
   description = "EXPO_PUBLIC_API_BASE_URL for EAS builds and updates."
-  value       = "http://${aws_lb.backend.dns_name}"
+  value       = aws_apigatewayv2_api.backend.api_endpoint
 }

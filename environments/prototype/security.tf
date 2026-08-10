@@ -1,22 +1,38 @@
-resource "aws_security_group" "alb" {
-  name        = "${local.name}-alb"
-  description = "Public HTTP entry point for the prototype API"
+resource "aws_security_group" "api_gateway_vpc_link" {
+  name        = "${local.name}-api-gateway-link"
+  description = "API Gateway VPC Link to the private ALB"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description = "Prototype HTTP"
+  egress {
+    description = "VPC Link to private ALB"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  tags = { Name = "${local.name}-api-gateway-link" }
+}
+
+resource "aws_security_group" "alb" {
+  name        = "${local.name}-alb"
+  description = "Private API load balancer reached through API Gateway"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "HTTP from API Gateway VPC Link"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.api_gateway_vpc_link.id]
   }
 
   egress {
-    description = "ALB to targets"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    description = "ALB to ECS targets"
+    from_port   = 8080
+    to_port     = 8080
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
   }
 
   tags = { Name = "${local.name}-alb" }
@@ -36,11 +52,43 @@ resource "aws_security_group" "backend" {
   }
 
   egress {
-    description = "Backend outbound access"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS dependency and AWS API access"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "PostgreSQL in the VPC"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    description = "EFS in the VPC"
+    from_port   = 2049
+    to_port     = 2049
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    description = "VPC DNS over UDP"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "udp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    description = "VPC DNS over TCP"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
   }
 
   tags = { Name = "${local.name}-backend" }
@@ -59,14 +107,6 @@ resource "aws_security_group" "database" {
     security_groups = [aws_security_group.backend.id]
   }
 
-  egress {
-    description = "Database managed outbound access"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   tags = { Name = "${local.name}-database" }
 }
 
@@ -81,14 +121,6 @@ resource "aws_security_group" "efs" {
     to_port         = 2049
     protocol        = "tcp"
     security_groups = [aws_security_group.backend.id]
-  }
-
-  egress {
-    description = "EFS managed outbound access"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 
   tags = { Name = "${local.name}-efs" }

@@ -10,6 +10,21 @@ resource "aws_s3_bucket" "terraform_state" {
   }
 }
 
+resource "aws_kms_key" "terraform_state" {
+  description             = "Encrypts PharmNote Terraform state"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_kms_alias" "terraform_state" {
+  name          = "alias/${var.project_name}-terraform-state"
+  target_key_id = aws_kms_key.terraform_state.key_id
+}
+
 resource "aws_s3_bucket_versioning" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -23,7 +38,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" 
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      kms_master_key_id = aws_kms_key.terraform_state.arn
+      sse_algorithm     = "aws:kms"
     }
     bucket_key_enabled = true
   }
@@ -164,6 +180,17 @@ data "aws_iam_policy_document" "terraform_state_access" {
       "s3:PutObject"
     ]
     resources = ["${aws_s3_bucket.terraform_state.arn}/prototype/*"]
+  }
+
+  statement {
+    sid = "UseStateEncryptionKey"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey"
+    ]
+    resources = [aws_kms_key.terraform_state.arn]
   }
 }
 
