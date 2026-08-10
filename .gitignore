@@ -1,0 +1,14 @@
+# Terraform working data and sensitive artifacts
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
