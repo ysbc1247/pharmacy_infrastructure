@@ -12,3 +12,8 @@ output "terraform_github_role_arn" {
   description = "Role used by protected infrastructure GitHub environments."
   value       = aws_iam_role.terraform_github_actions.arn
 }
+
+output "state_kms_key_arn" {
+  description = "KMS key used to encrypt Terraform state."
+  value       = aws_kms_key.terraform_state.arn
+}
