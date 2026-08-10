@@ -62,7 +62,7 @@ data "aws_iam_policy_document" "backend_deploy" {
       "ecs:DescribeServices",
       "ecs:UpdateService"
     ]
-    resources = [aws_ecs_service.backend.id]
+    resources = [aws_ecs_service.backend.arn]
   }
 
   statement {

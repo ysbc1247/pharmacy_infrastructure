@@ -154,6 +154,25 @@ data "aws_iam_policy_document" "terraform_iam_management" {
       "arn:aws:iam::*:policy/${var.project_name}-prototype-*"
     ]
   }
+
+
+  statement {
+    sid       = "CreateRequiredServiceLinkedRoles"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["arn:aws:iam::*:role/aws-service-role/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values = [
+        "ecs.amazonaws.com",
+        "elasticfilesystem.amazonaws.com",
+        "elasticloadbalancing.amazonaws.com",
+        "ops.apigateway.amazonaws.com",
+        "rds.amazonaws.com"
+      ]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "terraform_iam_management" {

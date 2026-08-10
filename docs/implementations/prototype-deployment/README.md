@@ -55,7 +55,7 @@ terraform -chdir=bootstrap apply bootstrap.tfplan
 terraform -chdir=bootstrap output
 ```
 
-The bootstrap creates the KMS-encrypted state bucket, GitHub OIDC provider, and infrastructure GitHub role. Secure the local `bootstrap/terraform.tfstate`; it is ignored by Git and is the recovery record for the bootstrap resources.
+The bootstrap creates the KMS-encrypted state bucket, GitHub OIDC provider, and infrastructure GitHub role. The role may create service-linked roles only for the AWS services in this prototype, which prevents a first-use environment apply from failing in a fresh account. Secure the local `bootstrap/terraform.tfstate`; it is ignored by Git and is the recovery record for the bootstrap resources.
 
 ## 4. Configure protected infrastructure environments
 
