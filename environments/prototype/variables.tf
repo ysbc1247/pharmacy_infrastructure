@@ -32,3 +32,39 @@ variable "github_oidc_provider_arn" {
   description = "OIDC provider ARN produced by the bootstrap stack."
   type        = string
 }
+
+variable "backend_repository" {
+  description = "GitHub repository that may deploy the backend."
+  type        = string
+  default     = "pharmacy_backend"
+}
+
+variable "frontend_repository" {
+  description = "GitHub repository that may deploy the web application."
+  type        = string
+  default     = "pharmacy_frontend"
+}
+
+variable "database_name" {
+  description = "PostgreSQL database name."
+  type        = string
+  default     = "pharmnote"
+}
+
+variable "database_username" {
+  description = "PostgreSQL administrator username stored in Secrets Manager."
+  type        = string
+  default     = "pharmnote_app"
+}
+
+variable "database_instance_class" {
+  description = "Minimal RDS instance class for the prototype."
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "database_allocated_storage" {
+  description = "Initial RDS storage in GiB."
+  type        = number
+  default     = 20
+}
