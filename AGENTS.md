@@ -1,0 +1,40 @@
+# Infrastructure working agreement
+
+## Platform boundaries
+
+- Keep this repository limited to the PharmNote prototype deployment platform. Application code belongs in the backend, frontend, and mobile repositories.
+- Use AWS Amplify Hosting for the static web build, ECS Fargate behind an ALB for the API, RDS PostgreSQL for relational data, ECR for images, and EFS for persisted private signature data.
+- Use Expo EAS for native mobile builds, over-the-air updates, and store submission; mobile delivery configuration remains in the mobile repository.
+- Keep the prototype in `ap-northeast-2` by default and deliberately cost-minimal. ECS tasks may use public subnets and public IPs to avoid a NAT gateway, while security groups keep application and database access narrow.
+- Keep RDS non-public. Only the ECS task security group may reach PostgreSQL.
+
+## Terraform rules
+
+- Bootstrap state storage and GitHub OIDC separately from the main prototype environment.
+- Store environment state in a versioned, encrypted S3 bucket and use the S3 backend lockfile. Do not add DynamoDB state locking.
+- Pin Terraform and provider version constraints. Commit `.terraform.lock.hcl` files.
+- Never commit state, plans, credentials, generated secrets, or `.tfvars` containing secrets.
+- Treat `terraform apply` as an explicit operator action. Pull requests may format, initialize without a backend, validate, lint, and run security checks. The apply workflow must require a typed confirmation and a protected GitHub environment.
+- Use GitHub Actions OIDC for AWS access. Do not create or document long-lived AWS access keys.
+- Export stable outputs needed by application deployment workflows; do not duplicate generated AWS identifiers in application source.
+
+## Prototype application assumptions
+
+- Start the ECS service at desired count zero so the first Terraform apply does not require a pre-existing image. The backend deployment workflow publishes the first image and raises desired count to one.
+- Use Liquibase `dev` contexts only for this prototype so the approved demonstration accounts and sample data exist. This must not become a production default.
+- Enable the backend tenant header for the prototype because Amplify and native mobile clients cannot rely on per-tenant DNS during this phase.
+- Persist `/var/lib/pharmnote/private-data` on EFS. Do not place private signature content in the container layer or a public object store.
+
+## Required validation
+
+Before publishing infrastructure changes, run:
+
+```bash
+terraform fmt -check -recursive
+terraform -chdir=bootstrap init -backend=false
+terraform -chdir=bootstrap validate
+terraform -chdir=environments/prototype init -backend=false
+terraform -chdir=environments/prototype validate
+```
+
+Run the repository lint and security workflow as well when available. Record any check that cannot run rather than presenting it as passed.
