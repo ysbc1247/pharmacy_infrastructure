@@ -26,10 +26,32 @@ variable "github_owner" {
   default     = "ysbc1247"
 }
 
+variable "github_owner_id" {
+  description = "Immutable GitHub numeric ID for github_owner."
+  type        = string
+  default     = "106061905"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "github_owner_id must be a GitHub numeric account ID."
+  }
+}
+
 variable "infrastructure_repository" {
   description = "GitHub repository allowed to plan and apply infrastructure."
   type        = string
   default     = "pharmacy_infrastructure"
+}
+
+variable "infrastructure_repository_id" {
+  description = "Immutable GitHub numeric ID for infrastructure_repository."
+  type        = string
+  default     = "1329447224"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.infrastructure_repository_id))
+    error_message = "infrastructure_repository_id must be a GitHub numeric repository ID."
+  }
 }
 
 variable "github_oidc_provider_arn" {
