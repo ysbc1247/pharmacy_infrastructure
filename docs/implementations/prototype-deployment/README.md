@@ -1,6 +1,6 @@
 # Prototype deployment runbook
 
-This is the operator boundary for PharmNote infrastructure. Repository validation is safe; AWS writes require separate explicit authorization. No Terraform apply was performed while implementing this architecture.
+This is the operator boundary for PharmNote infrastructure. Repository validation is safe; AWS writes require separate explicit authorization.
 
 ## 1. Prerequisites
 
@@ -32,6 +32,7 @@ Never place an AWS access key in this repository or in `terraform.tfvars`. The A
 terraform fmt -check -recursive
 terraform -chdir=bootstrap init -backend=false -input=false
 terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap test
 terraform -chdir=environments/prototype init -backend=false -input=false
 terraform -chdir=environments/prototype validate
 terraform -chdir=environments/prototype test
@@ -41,7 +42,7 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The mock tests prove that the default plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, and an existing hosted zone is reused rather than duplicated.
+The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, and an existing hosted zone is reused rather than duplicated.
 
 ## 3. Bootstrap — explicit authorization required
 
@@ -56,7 +57,17 @@ terraform -chdir=bootstrap apply bootstrap.tfplan
 terraform -chdir=bootstrap output
 ```
 
-The bootstrap creates KMS-encrypted state storage, GitHub OIDC, and the infrastructure role. Secure its local state; it is the recovery record for the remote-state control plane.
+Before planning, list the account's OIDC providers. If the GitHub Actions provider already exists, set its ARN in the uncommitted input file so bootstrap reuses it:
+
+```bash
+aws iam list-open-id-connect-providers
+```
+
+```hcl
+github_oidc_provider_arn = "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
+```
+
+When that input is empty, bootstrap creates the provider. The bootstrap always creates KMS-encrypted state storage and the infrastructure role. Secure its local state; it is the recovery record for the remote-state control plane.
 
 ## 4. Configure infrastructure environments
 
@@ -144,8 +155,8 @@ Create keys under **repository Settings → Environments → the named environme
 
 | Repository | Environment | Store | Key names |
 | --- | --- | --- | --- |
-| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`, `DOMAIN_NAME`, `ROUTE53_ZONE_ID` |
-| `pharmacy_infrastructure` | `prototype-apply` | variables | same six keys; keep the two domain keys empty for the current TODO |
+| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`; omit `DOMAIN_NAME` and `ROUTE53_ZONE_ID` for the current TODO |
+| `pharmacy_infrastructure` | `prototype-apply` | variables | same four required keys; omit the two domain keys for the current TODO |
 | `pharmacy_backend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`, `ECS_TASK_FAMILY`, `ECS_CONTAINER_NAME`, `BACKEND_HEALTH_URL` |
 | `pharmacy_frontend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `AMPLIFY_APP_ID`, `AMPLIFY_BRANCH`, `VITE_API_BASE_URL`, `FRONTEND_URL` |
 | `pharmacy_mobile` | `prototype` | variables | `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL` |
