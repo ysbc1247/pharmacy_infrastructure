@@ -47,6 +47,24 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "The default plan must not create Route 53 or ACM resources."
   }
 
+  assert {
+    condition = (
+      local.backend_github_oidc_subjects == [
+        "repo:ysbc1247/pharmacy_backend:environment:prototype",
+        "repo:ysbc1247@106061905/pharmacy_backend@1306590887:environment:prototype"
+      ] &&
+      local.frontend_github_oidc_subjects == [
+        "repo:ysbc1247/pharmacy_frontend:environment:prototype",
+        "repo:ysbc1247@106061905/pharmacy_frontend@1306590838:environment:prototype"
+      ] &&
+      alltrue(concat(
+        [for subject in local.backend_github_oidc_subjects : !strcontains(subject, "*")],
+        [for subject in local.frontend_github_oidc_subjects : !strcontains(subject, "*")]
+      ))
+    )
+    error_message = "Application deployment roles must trust only exact legacy and immutable GitHub subjects."
+  }
+
 }
 
 run "managed_custom_domain" {
