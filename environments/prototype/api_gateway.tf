@@ -16,8 +16,15 @@ resource "aws_apigatewayv2_api" "backend" {
   cors_configuration {
     allow_headers = ["Authorization", "Content-Type", "X-Tenant-Subdomain"]
     allow_methods = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
-    allow_origins = ["https://${aws_amplify_branch.main.branch_name}.${aws_amplify_app.web.default_domain}"]
+    allow_origins = [local.frontend_url]
     max_age       = 3600
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.frontend_subdomain != var.api_subdomain
+      error_message = "frontend_subdomain and api_subdomain must be different DNS labels."
+    }
   }
 }
 

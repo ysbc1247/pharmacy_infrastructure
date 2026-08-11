@@ -55,7 +55,7 @@ resource "aws_ecs_task_definition" "backend" {
         { name = "AUTH_JWT_ISSUER", value = "pharmnote-prototype" },
         { name = "TENANT_BASE_DOMAIN", value = "pharmnote.local" },
         { name = "TENANT_LOCAL_HEADER_ENABLED", value = "true" },
-        { name = "CORS_ALLOWED_ORIGINS", value = "https://${aws_amplify_branch.main.branch_name}.${aws_amplify_app.web.default_domain}" },
+        { name = "CORS_ALLOWED_ORIGINS", value = local.frontend_url },
         { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
       ]
       secrets = [
