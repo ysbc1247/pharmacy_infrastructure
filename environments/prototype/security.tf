@@ -1,6 +1,6 @@
 resource "aws_security_group" "api_gateway_vpc_link" {
   name        = "${local.name}-api-gateway-link"
-  description = "API Gateway VPC Link to the private ALB"
+  description = "API Gateway VPC Link to private ECS service discovery targets"
   vpc_id      = aws_vpc.main.id
 
   egress {
@@ -16,7 +16,7 @@ resource "aws_security_group" "api_gateway_vpc_link" {
 
 resource "aws_security_group" "backend" {
   name        = "${local.name}-backend"
-  description = "ECS backend reachable only from the ALB"
+  description = "ECS backend reachable only from the API Gateway VPC Link"
   vpc_id      = aws_vpc.main.id
 
   ingress {
