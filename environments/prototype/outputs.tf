@@ -9,8 +9,13 @@ output "vpc_id" {
 }
 
 output "public_subnet_ids" {
-  description = "Public subnet identifiers used by ALB and Fargate."
+  description = "Public subnet identifiers used by Fargate tasks for low-cost internet egress."
   value       = values(aws_subnet.public)[*].id
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet identifiers used by the VPC Link, RDS, and EFS."
+  value       = values(aws_subnet.private)[*].id
 }
 
 output "ecr_repository_name" {

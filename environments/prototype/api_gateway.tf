@@ -1,7 +1,12 @@
 resource "aws_apigatewayv2_vpc_link" "backend" {
   name               = "${local.name}-backend"
   security_group_ids = [aws_security_group.api_gateway_vpc_link.id]
-  subnet_ids         = values(aws_subnet.public)[*].id
+  subnet_ids         = values(aws_subnet.private)[*].id
+}
+
+resource "aws_cloudwatch_log_group" "api_gateway" {
+  name              = "/aws/api-gateway/${local.name}-backend"
+  retention_in_days = 14
 }
 
 resource "aws_apigatewayv2_api" "backend" {
@@ -19,11 +24,15 @@ resource "aws_apigatewayv2_api" "backend" {
 resource "aws_apigatewayv2_integration" "backend" {
   api_id                 = aws_apigatewayv2_api.backend.id
   integration_type       = "HTTP_PROXY"
-  integration_uri        = aws_lb_listener.http.arn
+  integration_uri        = aws_service_discovery_service.backend.arn
   integration_method     = "ANY"
   connection_type        = "VPC_LINK"
   connection_id          = aws_apigatewayv2_vpc_link.backend.id
   payload_format_version = "1.0"
+
+  request_parameters = {
+    "overwrite:path" = "$request.path"
+  }
 }
 
 resource "aws_apigatewayv2_route" "default" {
@@ -38,8 +47,24 @@ resource "aws_apigatewayv2_stage" "default" {
   auto_deploy = true
 
   default_route_settings {
-    detailed_metrics_enabled = true
+    detailed_metrics_enabled = false
     throttling_burst_limit   = 100
     throttling_rate_limit    = 50
+  }
+
+
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_gateway.arn
+    format = jsonencode({
+      requestId        = "$context.requestId"
+      sourceIp         = "$context.identity.sourceIp"
+      requestTime      = "$context.requestTime"
+      httpMethod       = "$context.httpMethod"
+      routeKey         = "$context.routeKey"
+      status           = "$context.status"
+      protocol         = "$context.protocol"
+      responseLength   = "$context.responseLength"
+      integrationError = "$context.integrationErrorMessage"
+    })
   }
 }

@@ -5,11 +5,6 @@ resource "aws_cloudwatch_log_group" "backend" {
 
 resource "aws_ecs_cluster" "main" {
   name = local.name
-
-  setting {
-    name  = "containerInsights"
-    value = "enabled"
-  }
 }
 
 resource "aws_ecs_task_definition" "backend" {
@@ -111,8 +106,7 @@ resource "aws_ecs_service" "backend" {
   desired_count   = 0
   launch_type     = "FARGATE"
 
-  health_check_grace_period_seconds = 120
-  wait_for_steady_state             = false
+  wait_for_steady_state = false
 
   deployment_circuit_breaker {
     enable   = true
@@ -125,10 +119,10 @@ resource "aws_ecs_service" "backend" {
     subnets          = values(aws_subnet.public)[*].id
   }
 
-  load_balancer {
-    target_group_arn = aws_lb_target_group.backend.arn
-    container_name   = "backend"
-    container_port   = 8080
+  service_registries {
+    registry_arn   = aws_service_discovery_service.backend.arn
+    container_name = "backend"
+    container_port = 8080
   }
 
   lifecycle {
@@ -136,7 +130,6 @@ resource "aws_ecs_service" "backend" {
   }
 
   depends_on = [
-    aws_efs_mount_target.private_data,
-    aws_lb_listener.http
+    aws_efs_mount_target.private_data
   ]
 }
