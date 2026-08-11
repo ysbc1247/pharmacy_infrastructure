@@ -31,3 +31,17 @@ variable "infrastructure_repository" {
   type        = string
   default     = "pharmacy_infrastructure"
 }
+
+variable "github_oidc_provider_arn" {
+  description = "Existing account-wide GitHub Actions OIDC provider ARN. Leave empty only when bootstrap should create it."
+  type        = string
+  default     = ""
+
+  validation {
+    condition = (
+      var.github_oidc_provider_arn == "" ||
+      can(regex("^arn:aws:iam::[0-9]{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com$", var.github_oidc_provider_arn))
+    )
+    error_message = "github_oidc_provider_arn must be empty or the account GitHub Actions OIDC provider ARN."
+  }
+}

@@ -1,5 +1,13 @@
+locals {
+  create_github_oidc_provider = var.github_oidc_provider_arn == ""
+  github_oidc_provider_arn = local.create_github_oidc_provider ? (
+    aws_iam_openid_connect_provider.github_actions[0].arn
+  ) : var.github_oidc_provider_arn
+}
+
 data "tls_certificate" "github_actions" {
-  url = "https://token.actions.githubusercontent.com"
+  count = local.create_github_oidc_provider ? 1 : 0
+  url   = "https://token.actions.githubusercontent.com"
 }
 
 resource "aws_s3_bucket" "terraform_state" {
@@ -77,9 +85,10 @@ resource "aws_s3_bucket_policy" "terraform_state_tls" {
 }
 
 resource "aws_iam_openid_connect_provider" "github_actions" {
+  count           = local.create_github_oidc_provider ? 1 : 0
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = [data.tls_certificate.github_actions.certificates[0].sha1_fingerprint]
+  thumbprint_list = [data.tls_certificate.github_actions[0].certificates[0].sha1_fingerprint]
 }
 
 data "aws_iam_policy_document" "infrastructure_oidc_trust" {
@@ -89,7 +98,7 @@ data "aws_iam_policy_document" "infrastructure_oidc_trust" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github_actions.arn]
+      identifiers = [local.github_oidc_provider_arn]
     }
 
     condition {
