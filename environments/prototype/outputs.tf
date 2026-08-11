@@ -9,8 +9,13 @@ output "vpc_id" {
 }
 
 output "public_subnet_ids" {
-  description = "Public subnet identifiers used by ALB and Fargate."
+  description = "Public subnet identifiers used by Fargate tasks for low-cost internet egress."
   value       = values(aws_subnet.public)[*].id
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet identifiers used by the VPC Link, RDS, and EFS."
+  value       = values(aws_subnet.private)[*].id
 }
 
 output "ecr_repository_name" {
@@ -50,12 +55,12 @@ output "ecs_container_name" {
 
 output "backend_base_url" {
   description = "Public prototype API base URL."
-  value       = aws_apigatewayv2_api.backend.api_endpoint
+  value       = local.backend_url
 }
 
 output "backend_health_url" {
   description = "Readiness URL used after backend deployments."
-  value       = "${aws_apigatewayv2_api.backend.api_endpoint}/actuator/health/readiness"
+  value       = "${local.backend_url}/actuator/health/readiness"
 }
 
 output "frontend_deploy_role_arn" {
@@ -74,11 +79,31 @@ output "amplify_branch_name" {
 }
 
 output "frontend_url" {
-  description = "Public Amplify URL for the prototype web application."
-  value       = "https://${aws_amplify_branch.main.branch_name}.${aws_amplify_app.web.default_domain}"
+  description = "Public web URL, using the custom domain when configured and the Amplify domain otherwise."
+  value       = local.frontend_url
 }
 
 output "mobile_api_base_url" {
   description = "EXPO_PUBLIC_API_BASE_URL for EAS builds and updates."
-  value       = aws_apigatewayv2_api.backend.api_endpoint
+  value       = local.backend_url
+}
+
+output "route53_hosted_zone_id" {
+  description = "Route 53 hosted zone used for custom domains, or null when custom domains are disabled."
+  value       = local.custom_domain_enabled ? local.route53_zone_id : null
+}
+
+output "route53_name_servers" {
+  description = "Name servers to delegate at the registrar when Terraform creates the hosted zone."
+  value       = local.create_route53_zone ? aws_route53_zone.public[0].name_servers : null
+}
+
+output "frontend_certificate_arn" {
+  description = "ACM certificate used by Amplify in us-east-1, or null when custom domains are disabled."
+  value       = local.custom_domain_enabled ? aws_acm_certificate.frontend[0].arn : null
+}
+
+output "api_certificate_arn" {
+  description = "Regional ACM certificate used by API Gateway, or null when custom domains are disabled."
+  value       = local.custom_domain_enabled ? aws_acm_certificate.api[0].arn : null
 }

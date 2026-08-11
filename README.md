@@ -5,11 +5,12 @@ Terraform and deployment documentation for the PharmNote pharmacy B2B sales and 
 The target platform is intentionally small:
 
 - Vite web application on AWS Amplify Hosting
-- Spring Boot API on Amazon ECS Fargate behind an Application Load Balancer
-- public HTTPS API endpoint on Amazon API Gateway with a private ALB VPC Link
+- Spring Boot API on Amazon ECS Fargate registered in AWS Cloud Map
+- public HTTPS API endpoint on Amazon API Gateway with a private VPC Link
 - PostgreSQL on Amazon RDS
 - private signature storage on Amazon EFS
 - container images in Amazon ECR
+- optional Route 53 DNS and regional ACM certificates when a domain is supplied
 - GitHub Actions authentication to AWS through OpenID Connect
 - Expo EAS Build, Update, and Submit for the React Native application
 
@@ -26,5 +27,5 @@ Terraform is split into a one-time bootstrap and a prototype environment. No inf
 
 Run formatting and validation freely. Do not run `terraform apply`, create cloud resources, or configure repository secrets unless the operator explicitly authorizes it.
 
-The current implementation has been validated without contacting an AWS account. Begin with the [prototype operations runbook](docs/implementations/prototype-deployment/README.md) when an apply is authorized.
+The default plan creates no public hosted zone or certificate. Domain resources activate only after `domain_name` is supplied. The current implementation has been validated without contacting an AWS account. Begin with the [prototype operations runbook](docs/implementations/prototype-deployment/README.md) when an apply is authorized.
 Terraform and deployment automation for the PharmNote prototype

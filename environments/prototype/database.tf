@@ -1,6 +1,6 @@
 resource "aws_db_subnet_group" "main" {
   name       = local.name
-  subnet_ids = values(aws_subnet.public)[*].id
+  subnet_ids = values(aws_subnet.private)[*].id
 
   tags = { Name = local.name }
 }
@@ -22,11 +22,14 @@ resource "aws_db_instance" "postgres" {
   vpc_security_group_ids     = [aws_security_group.database.id]
   publicly_accessible        = false
   multi_az                   = false
-  backup_retention_period    = 1
+  backup_retention_period    = 7
+  backup_window              = "18:00-19:00"
+  maintenance_window         = "sun:19:00-sun:20:00"
   auto_minor_version_upgrade = true
-  apply_immediately          = true
-  deletion_protection        = false
-  skip_final_snapshot        = true
+  apply_immediately          = false
+  deletion_protection        = true
+  skip_final_snapshot        = false
+  final_snapshot_identifier  = "${local.name}-postgres-final"
   copy_tags_to_snapshot      = true
 
   lifecycle {

@@ -7,6 +7,10 @@ resource "aws_efs_file_system" "private_data" {
     transition_to_ia = "AFTER_30_DAYS"
   }
 
+  lifecycle {
+    prevent_destroy = true
+  }
+
   tags = { Name = "${local.name}-private-data" }
 }
 
@@ -14,8 +18,16 @@ resource "aws_efs_mount_target" "private_data" {
   for_each = aws_subnet.public
 
   file_system_id  = aws_efs_file_system.private_data.id
-  subnet_id       = each.value.id
+  subnet_id       = aws_subnet.private[each.key].id
   security_groups = [aws_security_group.efs.id]
+}
+
+resource "aws_efs_backup_policy" "private_data" {
+  file_system_id = aws_efs_file_system.private_data.id
+
+  backup_policy {
+    status = "ENABLED"
+  }
 }
 
 resource "aws_efs_access_point" "backend" {

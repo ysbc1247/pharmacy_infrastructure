@@ -68,3 +68,47 @@ variable "database_allocated_storage" {
   type        = number
   default     = 20
 }
+
+variable "domain_name" {
+  description = "Optional registered root domain. Leave empty to use the AWS-provided endpoints without Route 53 or ACM resources."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.domain_name == "" || (can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", var.domain_name)) && !endswith(var.domain_name, "."))
+    error_message = "domain_name must be empty or a lowercase registered domain without a trailing dot."
+  }
+}
+
+variable "route53_zone_id" {
+  description = "Optional existing public hosted zone ID for domain_name. Leave empty to let Terraform create and protect a new hosted zone."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.route53_zone_id == "" || can(regex("^Z[A-Z0-9]+$", var.route53_zone_id))
+    error_message = "route53_zone_id must be empty or a Route 53 hosted zone ID beginning with Z."
+  }
+}
+
+variable "frontend_subdomain" {
+  description = "Frontend label created below domain_name."
+  type        = string
+  default     = "app"
+
+  validation {
+    condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.frontend_subdomain))
+    error_message = "frontend_subdomain must be a valid lowercase DNS label."
+  }
+}
+
+variable "api_subdomain" {
+  description = "API label created below domain_name."
+  type        = string
+  default     = "api"
+
+  validation {
+    condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.api_subdomain))
+    error_message = "api_subdomain must be a valid lowercase DNS label."
+  }
+}

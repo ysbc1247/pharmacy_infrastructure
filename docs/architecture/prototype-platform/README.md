@@ -4,92 +4,108 @@ Status: accepted for the PharmNote prototype
 
 ## Decision
 
-The PharmNote prototype uses a small managed AWS platform for the web application, API, and database, while the native mobile application uses Expo's established delivery service.
+PharmNote uses a small managed AWS platform for web and API delivery, PostgreSQL, private signature storage, and OCI images. Expo EAS remains the native mobile delivery boundary.
 
 ```mermaid
 flowchart LR
-  User["Web user"] --> Amplify["AWS Amplify Hosting"]
-  Mobile["Expo mobile app"] --> APIGW["API Gateway HTTPS endpoint"]
+  WebUser["Web user"] --> DNS["Route 53 when a domain is enabled"]
+  Mobile["Expo mobile app"] --> DNS
+  DNS --> Amplify["Amplify Hosting and ACM"]
+  DNS --> APIGW["API Gateway and regional ACM"]
+  WebUser --> Amplify
   Amplify --> APIGW
-  APIGW --> Link["VPC Link"]
-  Link --> ALB["Private Application Load Balancer"]
-  ALB --> ECS["ECS Fargate API"]
-  ECS --> RDS["Private RDS PostgreSQL"]
-  ECS --> EFS["Encrypted EFS signature storage"]
-  ECR["Amazon ECR"] --> ECS
-  GitHub["GitHub Actions via OIDC"] --> Amplify
-  GitHub --> ECR
-  GitHub --> ECS
+  Mobile --> APIGW
+  APIGW --> Link["Private VPC Link"]
+  Link --> Discovery["AWS Cloud Map"]
+  Discovery --> ECS["One ECS Fargate API task"]
+  ECS --> RDS["Private single-AZ RDS PostgreSQL"]
+  ECS --> EFS["Encrypted EFS plus backups"]
+  GitHub["GitHub Actions via OIDC"] --> ECR["Immutable ECR images"]
+  ECR --> ECS
+  GitHub --> Amplify
   GitHub --> Terraform["Terraform state in S3"]
   Expo["Expo EAS"] --> Mobile
 ```
 
+When custom domains are disabled, clients use the managed Amplify and API Gateway URLs directly; the Route 53 and public ACM nodes do not exist.
+
+## Application boundaries
+
 ### Web
 
-The frontend is a static Vite build hosted by AWS Amplify Hosting. GitHub Actions builds the exact reviewed commit and uploads the `dist` contents with Amplify's manual deployment API. This avoids giving Amplify broad GitHub repository access and keeps the deployment artifact tied to CI validation.
+GitHub Actions installs the locked dependencies, audits, lints, tests, and builds the exact reviewed Vite commit. It zips the contents of `dist` and uploads that immutable artifact through Amplify's manual deployment API. Amplify receives no repository credential.
+
+Amplify uses its managed URL by default. With a domain, Terraform associates `app.<domain>` and an ACM certificate issued in `us-east-1`, which is the region Amplify requires for a custom certificate.
 
 ### Backend
 
-The Spring Boot API is packaged with its existing Dockerfile, pushed to ECR, and deployed as a single ECS Fargate task behind a private ALB. API Gateway supplies a stable managed HTTPS endpoint and reaches the ALB through a VPC Link. This avoids mixed-content failures from the HTTPS Amplify application without inventing a domain or certificate. Fargate removes host and cluster maintenance while retaining a standard OCI image and ordinary ECS controls.
+GitHub Actions builds and tests the Spring Boot application, creates the production container, and pushes only the immutable commit tag to ECR through an OIDC role. ECS runs the reviewed image as a Fargate task. API Gateway is the sole public API boundary and reaches task IPs and ports returned by AWS Cloud Map through a VPC Link.
 
-The initial service desired count is zero. The first successful backend deployment publishes an immutable commit image, registers the new task definition, and raises the service to one task. Subsequent deployments retain one task. The deployment waits for ECS service stability and then probes the ALB readiness endpoint.
+Cloud Map replaces the prior private Application Load Balancer. A single-service prototype does not need a dedicated load balancer, and removing it eliminates its fixed hourly and capacity-unit charges without making the ECS port public. ECS container health, deployment circuit-breaker rollback, API throttling, API access logs, and the post-deployment readiness probe remain.
 
-### Database and private files
+The ECS service begins at desired count zero so Terraform does not depend on a bootstrap image. The first successful deployment raises it to one. The task has a public IP only for outbound HTTPS access without a NAT Gateway; its security group accepts port 8080 only from the VPC Link security group.
 
-RDS PostgreSQL is private and reachable only from the ECS task security group. A minimal single-AZ instance is appropriate for the prototype; deletion protection, Multi-AZ, and longer backup retention belong to a production hardening phase.
+### Data
 
-Private signature data is application file data rather than relational data. An encrypted EFS access point is mounted at `/var/lib/pharmnote/private-data`, preventing loss when a Fargate task is replaced.
+RDS and EFS live in isolated private subnets across two availability zones. RDS is non-public and accepts PostgreSQL only from ECS. The prototype keeps one small single-AZ database instance, but enables seven-day automated backups, deletion protection, encryption, controlled maintenance windows, and a final snapshot requirement.
+
+Private signatures live behind an encrypted EFS access point mounted at `/var/lib/pharmnote/private-data`. EFS automatic backups and `prevent_destroy` protect that data from task replacement and accidental Terraform teardown.
 
 ### Mobile
 
-Expo EAS is the practical delivery platform for the existing Expo React Native application:
+Expo EAS builds signed iOS and Android binaries, publishes runtime-compatible updates, and performs explicitly requested store submissions. Pushes to `main` may publish only a production EAS Update. Native builds and submissions remain manual because signing credentials and store review are external authority boundaries. The mobile client uses the same Terraform `mobile_api_base_url` as the web application.
 
-- EAS Build produces signed iOS and Android binaries without maintaining macOS or Android build workers.
-- EAS Update hosts compatible JavaScript and asset updates.
-- EAS Submit sends production binaries to App Store Connect and Google Play after store accounts and credentials are configured.
+## DNS and TLS lifecycle
 
-Native store review remains external to CI. Automated submission must be an explicit manual workflow, not an unconditional push-to-main side effect.
+The no-domain configuration is the safe, lowest-cost default. Setting `domain_name` activates:
 
-## Network and cost boundary
+- a protected Route 53 public hosted zone, unless `route53_zone_id` selects an existing zone;
+- DNS-validated ACM certificates for `app.<domain>` in `us-east-1` and `api.<domain>` in the prototype region;
+- an Amplify domain association using the custom certificate;
+- an API Gateway Regional custom domain with TLS 1.2 and dual-stack Route 53 aliases;
+- custom URLs in CORS, ECS configuration, deployment health checks, frontend builds, and EAS configuration.
 
-The VPC has two public subnets across availability zones. API Gateway is the only public API boundary. Its VPC Link reaches an internal ALB, and the ALB accepts its internal HTTP hop only from the VPC Link security group. Fargate tasks receive public IPs solely for outbound HTTPS dependency access because a NAT gateway or several interface endpoints would dominate prototype cost; their security group accepts inbound traffic only from the ALB. RDS remains non-public and accepts PostgreSQL only from ECS.
+The default API Gateway endpoint stays enabled during domain migration so already-installed mobile builds and rollback paths are not broken. It can be disabled only after every client is proven to use the custom API domain.
 
-API Gateway and Amplify provide managed HTTPS endpoints. A custom domain still requires DNS ownership and a validated certificate; the Terraform model does not invent either.
+Domain activation is a future TODO. The current deployment must keep `domain_name` and `route53_zone_id` empty and must not register a domain or create public Route 53/ACM resources until the operator supplies the names in a separate task.
 
 ## Identity, state, and secrets
 
-GitHub Actions assumes narrowly scoped AWS roles through GitHub's OIDC provider. Trust policies restrict subjects to the named private repositories and protected deployment environments. No repository needs long-lived AWS keys.
+GitHub Actions assumes repository- and environment-scoped IAM roles through GitHub OIDC. No repository stores long-lived AWS keys. Application deployment roles can mutate only their ECR/ECS or Amplify resources.
 
-Terraform environment state is stored in a dedicated, versioned S3 bucket encrypted by a rotating customer-managed KMS key and protected with native S3 lockfiles. The one-time bootstrap has local state; that file must be stored securely because it contains the resources needed to access the remote state.
+Environment state uses a versioned S3 bucket, a rotating customer-managed KMS key, and native S3 lockfiles. Database, JWT, and signature-encryption values are generated by Terraform, stored in Secrets Manager, and injected as individual ECS secret keys. Rotation remains an explicit coordinated redeployment for this prototype.
 
-Prototype database and application secrets are generated by Terraform and stored as one encrypted Secrets Manager JSON value. ECS injects individual JSON keys into the container. This is operationally simple, but rotation is not automatic; a production design should add coordinated rotation and redeployment.
+## Cost boundary
+
+The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. A public Route 53 zone exists only after a domain is configured; non-exportable ACM public certificates do not add a certificate charge.
+
+The following are deliberately omitted:
+
+- NAT Gateway and private interface endpoints: public-IP task egress is much cheaper at this scale.
+- Application Load Balancer: Cloud Map is sufficient for one ECS service.
+- WAF, multi-region, Kubernetes, Redis, and a second always-on task: no current traffic or availability evidence justifies them.
+- RDS Multi-AZ: single-AZ plus backups and deletion protection is the prototype compromise.
+- paid detailed API metrics and ECS Container Insights: retained logs and standard service metrics are sufficient initially.
+
+These omissions are explicit cost decisions, not invisible security gaps. Revisit them when real traffic, recovery objectives, compliance, or availability targets require them.
 
 ## Deployment contracts
 
-| Repository | Quality gate | Delivery target | Required protected environment |
+| Repository | Quality gate | Delivery target | Protected environment |
 | --- | --- | --- | --- |
-| `pharmacy_backend` | Gradle build, tests, image build | ECR and ECS | `prototype` |
-| `pharmacy_frontend` | lint, tests, Vite build | Amplify Hosting | `prototype` |
-| `pharmacy_mobile` | tests, TypeScript, Expo validation | Expo EAS | `prototype` |
-| `pharmacy_infrastructure` | fmt, validate, lint, security scan | Terraform plan/apply | `prototype` and `prototype-apply` |
+| `pharmacy_backend` | Gradle build/tests, image build and scan | ECR and ECS | `prototype` |
+| `pharmacy_frontend` | audit, lint, tests, Vite build | Amplify Hosting | `prototype` |
+| `pharmacy_mobile` | audit, tests, types, Expo Doctor, platform exports | Expo EAS | `prototype` |
+| `pharmacy_infrastructure` | fmt, validate, mock plans, TFLint, actionlint, Trivy | Terraform plan/apply | `prototype`, `prototype-apply` |
 
-Infrastructure outputs are the source of deployment identifiers and URLs. Operators copy them into GitHub environment variables only after the first authorized apply. Workflows fail clearly when configuration is absent; they do not fall back to another account, region, or service.
-
-## Deliberate prototype trade-offs
-
-- Managed service URLs rather than custom domains.
-- Public-IP Fargate tasks with HTTPS-only internet egress instead of NAT gateways or multiple interface endpoints.
-- One ECS task and a single-AZ small RDS instance.
-- Development seed context for approved demo accounts and sample data.
-- Terraform-generated secrets without automated rotation.
-- Manual first bootstrap, state migration, and store credential setup.
-
-These choices minimize cost and setup work, not security boundaries. The database is still private, secrets are not stored in GitHub or images, signature files are encrypted at rest, and AWS access is short-lived.
+Terraform outputs are the only source for AWS identifiers and public URLs. Workflows fail on missing configuration instead of guessing an account, region, repository, cluster, or endpoint.
 
 ## Primary references
 
-- [AWS Amplify manual deployments](https://docs.aws.amazon.com/amplify/latest/userguide/manual-deploys.html)
+- [API Gateway private integrations with AWS Cloud Map](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html)
+- [API Gateway Regional custom domains](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-regional-api-custom-domain-create.html)
+- [Amplify custom domains managed by Route 53](https://docs.aws.amazon.com/amplify/latest/userguide/to-add-a-custom-domain-managed-by-amazon-route-53.html)
+- [Amplify custom certificate requirements](https://docs.aws.amazon.com/amplify/latest/userguide/using-certificates.html)
+- [ACM overview and pricing behavior](https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html)
 - [GitHub Actions OIDC in AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 - [Terraform S3 backend and lockfiles](https://developer.hashicorp.com/terraform/language/backend/s3)
-- [Amazon ECS Secrets Manager injection](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html)
-- [Expo production deployment workflow](https://docs.expo.dev/eas/workflows/examples/deploy-to-production/)

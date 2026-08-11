@@ -1,0 +1,87 @@
+mock_provider "aws" {
+  mock_data "aws_availability_zones" {
+    defaults = {
+      names = ["ap-northeast-2a", "ap-northeast-2c"]
+    }
+  }
+
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+
+  mock_resource "aws_amplify_app" {
+    defaults = {
+      default_domain = "mock.amplifyapp.com"
+    }
+  }
+
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = {
+      api_endpoint = "https://mock.execute-api.ap-northeast-2.amazonaws.com"
+    }
+  }
+}
+
+mock_provider "aws" {
+  alias = "us_east_1"
+}
+
+mock_provider "random" {}
+
+variables {
+  github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+}
+
+run "aws_endpoints_without_domain_cost" {
+  command = plan
+
+  assert {
+    condition     = !local.custom_domain_enabled
+    error_message = "Custom domains must remain disabled by default."
+  }
+
+  assert {
+    condition     = length(aws_route53_zone.public) == 0 && length(aws_acm_certificate.api) == 0 && length(aws_acm_certificate.frontend) == 0
+    error_message = "The default plan must not create Route 53 or ACM resources."
+  }
+
+}
+
+run "managed_custom_domain" {
+  command = plan
+
+  variables {
+    domain_name = "example.com"
+  }
+
+  assert {
+    condition     = local.custom_domain_enabled && local.create_route53_zone
+    error_message = "A domain without an existing zone ID must create a hosted zone."
+  }
+
+  assert {
+    condition     = length(aws_route53_zone.public) == 1 && length(aws_acm_certificate.api) == 1 && length(aws_acm_certificate.frontend) == 1
+    error_message = "Custom domains require one hosted zone and the two region-specific certificates."
+  }
+
+  assert {
+    condition     = output.frontend_url == "https://app.example.com" && output.backend_base_url == "https://api.example.com"
+    error_message = "Custom domains must become the public application URLs."
+  }
+}
+
+run "existing_hosted_zone" {
+  command = plan
+
+  variables {
+    domain_name     = "example.com"
+    route53_zone_id = "Z1234567890"
+  }
+
+  assert {
+    condition     = local.custom_domain_enabled && !local.create_route53_zone && length(aws_route53_zone.public) == 0
+    error_message = "An existing Route 53 zone must be reused instead of duplicated."
+  }
+}

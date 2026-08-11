@@ -1,1 +1,9 @@
 github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+
+# Leave empty to keep the no-domain, no-Route-53-cost default. When a domain is
+# registered, set domain_name and either import/use an existing public hosted
+# zone through route53_zone_id or leave route53_zone_id empty to create one.
+domain_name       = ""
+route53_zone_id   = ""
+frontend_subdomain = "app"
+api_subdomain      = "api"

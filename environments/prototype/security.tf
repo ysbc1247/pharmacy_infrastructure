@@ -1,12 +1,12 @@
 resource "aws_security_group" "api_gateway_vpc_link" {
   name        = "${local.name}-api-gateway-link"
-  description = "API Gateway VPC Link to the private ALB"
+  description = "API Gateway VPC Link to private ECS service discovery targets"
   vpc_id      = aws_vpc.main.id
 
   egress {
-    description = "VPC Link to private ALB"
-    from_port   = 80
-    to_port     = 80
+    description = "VPC Link to backend tasks"
+    from_port   = 8080
+    to_port     = 8080
     protocol    = "tcp"
     cidr_blocks = [var.vpc_cidr]
   }
@@ -14,41 +14,17 @@ resource "aws_security_group" "api_gateway_vpc_link" {
   tags = { Name = "${local.name}-api-gateway-link" }
 }
 
-resource "aws_security_group" "alb" {
-  name        = "${local.name}-alb"
-  description = "Private API load balancer reached through API Gateway"
-  vpc_id      = aws_vpc.main.id
-
-  ingress {
-    description     = "HTTP from API Gateway VPC Link"
-    from_port       = 80
-    to_port         = 80
-    protocol        = "tcp"
-    security_groups = [aws_security_group.api_gateway_vpc_link.id]
-  }
-
-  egress {
-    description = "ALB to ECS targets"
-    from_port   = 8080
-    to_port     = 8080
-    protocol    = "tcp"
-    cidr_blocks = [var.vpc_cidr]
-  }
-
-  tags = { Name = "${local.name}-alb" }
-}
-
 resource "aws_security_group" "backend" {
   name        = "${local.name}-backend"
-  description = "ECS backend reachable only from the ALB"
+  description = "ECS backend reachable only from the API Gateway VPC Link"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description     = "Spring Boot from ALB"
+    description     = "Spring Boot from API Gateway VPC Link"
     from_port       = 8080
     to_port         = 8080
     protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
+    security_groups = [aws_security_group.api_gateway_vpc_link.id]
   }
 
   egress {

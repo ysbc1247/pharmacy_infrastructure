@@ -1,25 +1,32 @@
 # Prototype deployment runbook
 
-This runbook is the operator boundary for the PharmNote prototype. The repository is ready to format, validate, lint, scan, and plan. No command in this document has been executed against AWS as part of the implementation task.
+This is the operator boundary for PharmNote infrastructure. Repository validation is safe; AWS writes require separate explicit authorization. No Terraform apply was performed while implementing this architecture.
 
 ## 1. Prerequisites
 
-- An AWS account and a locally authenticated administrative identity for the one-time bootstrap.
-- AWS CLI, Terraform 1.15.x, GitHub CLI, and access to the four private repositories.
-- GitHub environments named `prototype` and `prototype-apply` in the infrastructure repository. Configure required reviewers on `prototype-apply` before enabling its workflow.
-- A globally unique S3 state bucket name.
-- Expo, Apple Developer, and Google Play accounts only when native store delivery is ready.
+- AWS CLI, Terraform 1.15.x, TFLint, Trivy, actionlint, GitHub CLI, and access to the four private repositories.
+- An authenticated administrative AWS identity for the one-time bootstrap.
+- Protected GitHub environments `prototype` and `prototype-apply` in the infrastructure repository, with required review on `prototype-apply`.
+- A globally unique state-bucket name.
+- A registered domain and its public hosted zone ID only when custom domains are activated.
+- Expo, Apple Developer, and Google Play access only when native delivery is activated.
 
-Confirm the intended AWS identity before any write:
+Confirm the intended account and region before any cloud write:
 
 ```bash
 aws sts get-caller-identity
 aws configure get region
 ```
 
-Expected region: `ap-northeast-2`.
+The expected region is `ap-northeast-2`.
 
-## 2. Validate locally without cloud writes
+### Local IAM file boundary
+
+Never place an AWS access key in this repository or in `terraform.tfvars`. The AWS CLI reads profiles from `/Users/theokim/.aws/config`; use an AWS IAM Identity Center/SSO profile there when available. The legacy access-key file is `/Users/theokim/.aws/credentials`, but a long-lived user key is not part of this architecture. Select a profile for an operator session with `export AWS_PROFILE=<profile>` and verify it with `aws sts get-caller-identity` before planning.
+
+`bootstrap/terraform.tfvars` is the only local repository input file needed for bootstrap. It contains the globally unique state bucket name and optional non-secret naming values, never credentials.
+
+## 2. Validate without AWS writes
 
 ```bash
 terraform fmt -check -recursive
@@ -27,64 +34,75 @@ terraform -chdir=bootstrap init -backend=false -input=false
 terraform -chdir=bootstrap validate
 terraform -chdir=environments/prototype init -backend=false -input=false
 terraform -chdir=environments/prototype validate
+terraform -chdir=environments/prototype test
 tflint --init
 tflint --recursive --format compact
 trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The two Trivy exceptions are documented in `.trivyignore`: the internal ALB HTTP hop and the Fargate task's outbound HTTPS access. Neither exception makes the database, ALB, or ECS container port public.
+The mock tests prove that the default plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, and an existing hosted zone is reused rather than duplicated.
 
-## 3. One-time bootstrap — explicit authorization required
+## 3. Bootstrap — explicit authorization required
 
-Stop here unless the operator has explicitly authorized AWS resource creation.
-
-Create a local uncommitted `bootstrap/terraform.tfvars` from the example, then inspect the exact plan:
+Create uncommitted `bootstrap/terraform.tfvars`, inspect the saved plan, and apply only after approval:
 
 ```bash
 cp bootstrap/terraform.tfvars.example bootstrap/terraform.tfvars
 terraform -chdir=bootstrap init
 terraform -chdir=bootstrap plan -out=bootstrap.tfplan
 terraform -chdir=bootstrap show bootstrap.tfplan
-```
-
-Only after review, apply the saved plan:
-
-```bash
 terraform -chdir=bootstrap apply bootstrap.tfplan
 terraform -chdir=bootstrap output
 ```
 
-The bootstrap creates the KMS-encrypted state bucket, GitHub OIDC provider, and infrastructure GitHub role. The role may create service-linked roles only for the AWS services in this prototype, which prevents a first-use environment apply from failing in a fresh account. Secure the local `bootstrap/terraform.tfstate`; it is ignored by Git and is the recovery record for the bootstrap resources.
+The bootstrap creates KMS-encrypted state storage, GitHub OIDC, and the infrastructure role. Secure its local state; it is the recovery record for the remote-state control plane.
 
-## 4. Configure protected infrastructure environments
+## 4. Configure infrastructure environments
 
-Set these GitHub environment variables in both `prototype` and `prototype-apply` for `pharmacy_infrastructure`:
+Set these in both infrastructure GitHub environments:
 
-| Variable | Source |
+| Variable | Value/source |
 | --- | --- |
 | `AWS_REGION` | `ap-northeast-2` |
-| `AWS_ROLE_ARN` | bootstrap output `terraform_github_role_arn` |
-| `TF_STATE_BUCKET` | bootstrap output `state_bucket_name` |
-| `OIDC_PROVIDER_ARN` | bootstrap output `github_oidc_provider_arn` |
+| `AWS_ROLE_ARN` | `terraform_github_role_arn` |
+| `TF_STATE_BUCKET` | `state_bucket_name` |
+| `OIDC_PROVIDER_ARN` | `github_oidc_provider_arn` |
+| `DOMAIN_NAME` | empty until a registered domain is ready |
+| `ROUTE53_ZONE_ID` | empty without a domain; an existing public zone ID when available |
 
-Keep `prototype-apply` protected by a required reviewer. The plan workflow is manual and read/write only as needed by Terraform planning. The apply workflow is also manual, rejects any confirmation other than exactly `APPLY`, and waits at the protected environment gate. Never store AWS access keys in repository secrets.
+The manual apply workflow accepts only the exact confirmation `APPLY` and is protected by the `prototype-apply` environment. Never configure AWS access keys.
 
-## 5. Plan and apply the environment
+## 5. Plan and apply the base environment
 
-Run **Terraform Plan** from the infrastructure repository and review the complete plan. A normal first plan includes the VPC and networking, API Gateway and VPC Link, private ALB, ECS/ECR, RDS, EFS, Amplify, Secrets Manager, logs, and deployment IAM roles.
+Run **Terraform Plan** and review the complete remote-state plan. The default must show no public hosted zone, ACM certificate, or custom domain. When separately authorized, run **Terraform Apply**, type `APPLY`, approve the environment, and review the plan produced immediately before apply.
 
-When separately authorized, run **Terraform Apply**, type `APPLY`, approve the protected environment, and watch the exact plan created immediately before apply. The ECS service intentionally remains at desired count zero because no image exists yet.
+The first apply creates the VPC, public ECS egress subnets, isolated private subnets, API Gateway/VPC Link/Cloud Map path, ECS/ECR, protected RDS and EFS, Amplify, secrets, logs, and deployment roles. ECS remains at desired count zero until the first image exists.
 
-Capture the outputs:
+Capture outputs:
 
 ```bash
 terraform -chdir=environments/prototype output
 ```
 
-## 6. Configure application deployment environments
+## 6. Activate a domain later
 
-Create a protected GitHub environment named `prototype` in each application repository.
+Preferred path for an already registered Route 53 domain:
+
+1. Confirm the registrar and authoritative Route 53 public hosted zone.
+2. Set `DOMAIN_NAME` to the lowercase root without a trailing dot and set `ROUTE53_ZONE_ID` to that zone ID in both infrastructure environments.
+3. Run and review Terraform Plan, then separately authorize Terraform Apply.
+4. Copy the new URL outputs into the backend, frontend, and mobile protected environments.
+5. Deploy backend first so its latest task definition receives the custom CORS origin, then frontend, then a compatible EAS update/build.
+6. Verify both custom URLs before considering retirement of the AWS-provided API endpoint.
+
+If Terraform must create a hosted zone, leave `ROUTE53_ZONE_ID` empty. Delegate the registrar to the `route53_name_servers` output before certificate validation can complete; this may require a reviewed two-phase apply. Do not create a second hosted zone for a domain that already has one.
+
+The resulting defaults are `app.<domain>` and `api.<domain>`. Changing those labels is a reviewed Terraform variable change, not a runtime guess.
+
+## 7. Configure application repositories
+
+Create a protected `prototype` environment in each application repository.
 
 Backend variables:
 
@@ -110,49 +128,60 @@ Frontend variables:
 | `VITE_API_BASE_URL` | `backend_base_url` |
 | `FRONTEND_URL` | `frontend_url` |
 
-Mobile variables and secrets:
+Mobile configuration:
 
 | Name | Source |
 | --- | --- |
-| variable `EXPO_PUBLIC_API_BASE_URL` | Terraform output `mobile_api_base_url` |
+| variable `EXPO_PUBLIC_API_BASE_URL` | `mobile_api_base_url` |
 | variable `EXPO_PROJECT_ID` | EAS project created by `eas init` |
-| secret `EXPO_TOKEN` | Expo account access token scoped for CI |
+| secret `EXPO_TOKEN` | Expo access token scoped for CI |
 
-The mobile repository never receives AWS credentials.
+The mobile repository receives no AWS credential.
 
-## 7. First deployment order
+### GitHub environment store map
 
-1. Run backend CI on its reviewed deployment branch.
-2. Manually dispatch the backend ECS deployment. It builds and pushes the immutable commit image, registers a new task definition, raises desired count to one, waits for service stability, and probes API Gateway readiness.
-3. Manually dispatch the frontend Amplify deployment. It builds with the API Gateway URL, uploads the exact `dist` archive, waits for Amplify success, and probes the application URL.
-4. Initialize the Expo project once, configure the mobile GitHub environment, then use EAS Update for compatible JavaScript/assets or manually request a production build and store submission.
+Create keys under **repository Settings → Environments → the named environment**. Use environment variables for identifiers and URLs because they are not credentials; use environment secrets only for secret tokens.
 
-Push-to-main deployment triggers are intentionally enabled only after the application deployment workflow has been reviewed and its protected environment variables exist. A missing value fails before any cloud mutation.
+| Repository | Environment | Store | Key names |
+| --- | --- | --- | --- |
+| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`, `DOMAIN_NAME`, `ROUTE53_ZONE_ID` |
+| `pharmacy_infrastructure` | `prototype-apply` | variables | same six keys; keep the two domain keys empty for the current TODO |
+| `pharmacy_backend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`, `ECS_TASK_FAMILY`, `ECS_CONTAINER_NAME`, `BACKEND_HEALTH_URL` |
+| `pharmacy_frontend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `AMPLIFY_APP_ID`, `AMPLIFY_BRANCH`, `VITE_API_BASE_URL`, `FRONTEND_URL` |
+| `pharmacy_mobile` | `prototype` | variables | `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL` |
+| `pharmacy_mobile` | `prototype` | secret | `EXPO_TOKEN` |
 
-## 8. Runtime verification
+Do not create GitHub keys named `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN`. AWS workflows obtain short-lived credentials from `AWS_ROLE_ARN` through OIDC.
+
+## 8. First deployment and verification
+
+Deploy backend, frontend, then mobile. The backend publishes the immutable reviewed image to ECR, starts one ECS task, waits for stability, and probes API Gateway. The frontend uploads the exact tested archive and probes Amplify. Mobile pushes may publish a compatible EAS Update; builds/submissions remain explicit manual operations.
+
+Operator verification:
 
 ```bash
 curl --fail --show-error --silent "$BACKEND_HEALTH_URL"
 curl --fail --show-error --silent "$FRONTEND_URL" >/dev/null
 aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
-aws elbv2 describe-target-health --target-group-arn "$TARGET_GROUP_ARN"
+aws servicediscovery discover-instances --namespace-name pharmnote-prototype.internal --service-name backend
+aws ecr describe-images --repository-name "$ECR_REPOSITORY"
 ```
 
-Also verify login with the approved prototype account, web API calls without mixed-content errors, mobile API calls, and signature upload/read after an ECS task replacement. The prototype runs Liquibase `dev` contexts for demo data; do not reuse that setting for production.
+Also verify login, web and mobile API calls, CORS, and signature upload/read after replacing the ECS task. Prototype Liquibase `dev` contexts are demonstration-only.
 
-## 9. Rollback and stop controls
+## 9. Rollback, stop, and data safety
 
-Backend rollback uses the prior ECS task definition revision:
+Rollback to a retained task definition whose ECR image still exists:
 
 ```bash
 aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$PREVIOUS_TASK_DEFINITION"
 aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
 ```
 
-Stop API compute without deleting data:
+Stop compute without deleting data:
 
 ```bash
 aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --desired-count 0
 ```
 
-Do not run `terraform destroy` casually. RDS is prototype-configured to skip a final snapshot, while the state bucket and KMS key use `prevent_destroy`. A teardown requires an explicit backup decision, a reviewed destroy plan, and separate authorization.
+Terraform destroy is intentionally blocked by RDS deletion protection and EFS/state `prevent_destroy`. Teardown requires an explicit database snapshot and EFS backup decision, a reviewed state change that removes those guards, and separate authorization. Do not weaken those controls merely to make destroy convenient.
