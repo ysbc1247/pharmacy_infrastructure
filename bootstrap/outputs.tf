@@ -5,7 +5,7 @@ output "state_bucket_name" {
 
 output "github_oidc_provider_arn" {
   description = "GitHub Actions OIDC provider shared by deployment roles."
-  value       = aws_iam_openid_connect_provider.github_actions.arn
+  value       = local.github_oidc_provider_arn
 }
 
 output "terraform_github_role_arn" {

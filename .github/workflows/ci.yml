@@ -40,6 +40,9 @@ jobs:
           terraform -chdir=bootstrap init -backend=false -input=false
           terraform -chdir=bootstrap validate
 
+      - name: Test bootstrap provider creation and reuse
+        run: terraform -chdir=bootstrap test
+
       - name: Initialize and validate prototype environment
         run: |
           terraform -chdir=environments/prototype init -backend=false -input=false

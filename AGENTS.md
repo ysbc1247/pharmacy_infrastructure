@@ -11,7 +11,7 @@
 
 ## Terraform rules
 
-- Bootstrap state storage and GitHub OIDC separately from the main prototype environment.
+- Bootstrap state storage and GitHub OIDC separately from the main prototype environment. Reuse the account-wide `token.actions.githubusercontent.com` OIDC provider when it already exists; never try to create a duplicate provider in the same AWS account.
 - Store environment state in a versioned, encrypted S3 bucket and use the S3 backend lockfile. Do not add DynamoDB state locking.
 - Pin Terraform and provider version constraints. Commit `.terraform.lock.hcl` files.
 - Never commit state, plans, credentials, generated secrets, or `.tfvars` containing secrets.
@@ -35,6 +35,7 @@ Before publishing infrastructure changes, run:
 terraform fmt -check -recursive
 terraform -chdir=bootstrap init -backend=false
 terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap test
 terraform -chdir=environments/prototype init -backend=false
 terraform -chdir=environments/prototype validate
 ```
