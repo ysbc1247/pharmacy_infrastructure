@@ -28,6 +28,17 @@ variable "github_owner" {
   default     = "ysbc1247"
 }
 
+variable "github_owner_id" {
+  description = "Immutable GitHub numeric ID for github_owner."
+  type        = string
+  default     = "106061905"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "github_owner_id must be a GitHub numeric account ID."
+  }
+}
+
 variable "github_oidc_provider_arn" {
   description = "OIDC provider ARN produced by the bootstrap stack."
   type        = string
@@ -39,10 +50,32 @@ variable "backend_repository" {
   default     = "pharmacy_backend"
 }
 
+variable "backend_repository_id" {
+  description = "Immutable GitHub numeric ID for backend_repository."
+  type        = string
+  default     = "1306590887"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.backend_repository_id))
+    error_message = "backend_repository_id must be a GitHub numeric repository ID."
+  }
+}
+
 variable "frontend_repository" {
   description = "GitHub repository that may deploy the web application."
   type        = string
   default     = "pharmacy_frontend"
+}
+
+variable "frontend_repository_id" {
+  description = "Immutable GitHub numeric ID for frontend_repository."
+  type        = string
+  default     = "1306590838"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.frontend_repository_id))
+    error_message = "frontend_repository_id must be a GitHub numeric repository ID."
+  }
 }
 
 variable "database_name" {

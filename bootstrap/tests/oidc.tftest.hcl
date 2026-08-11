@@ -51,4 +51,14 @@ run "reuse_account_provider" {
     condition     = output.github_oidc_provider_arn == var.github_oidc_provider_arn
     error_message = "The shared provider ARN must remain available to downstream role configuration."
   }
+
+  assert {
+    condition = (
+      length(local.infrastructure_github_oidc_subjects) == 4 &&
+      contains(local.infrastructure_github_oidc_subjects, "repo:ysbc1247/pharmacy_infrastructure:environment:prototype") &&
+      contains(local.infrastructure_github_oidc_subjects, "repo:ysbc1247@106061905/pharmacy_infrastructure@1329447224:environment:prototype") &&
+      alltrue([for subject in local.infrastructure_github_oidc_subjects : !strcontains(subject, "*")])
+    )
+    error_message = "Infrastructure trust must allow exact legacy and immutable GitHub subjects without wildcard IDs."
+  }
 }

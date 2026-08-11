@@ -1,3 +1,14 @@
+locals {
+  backend_github_oidc_subjects = [
+    "repo:${var.github_owner}/${var.backend_repository}:environment:prototype",
+    "repo:${var.github_owner}@${var.github_owner_id}/${var.backend_repository}@${var.backend_repository_id}:environment:prototype"
+  ]
+  frontend_github_oidc_subjects = [
+    "repo:${var.github_owner}/${var.frontend_repository}:environment:prototype",
+    "repo:${var.github_owner}@${var.github_owner_id}/${var.frontend_repository}@${var.frontend_repository_id}:environment:prototype"
+  ]
+}
+
 data "aws_iam_policy_document" "backend_deploy_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -17,7 +28,7 @@ data "aws_iam_policy_document" "backend_deploy_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.backend_repository}:environment:prototype"]
+      values   = local.backend_github_oidc_subjects
     }
   }
 }
@@ -99,7 +110,7 @@ data "aws_iam_policy_document" "frontend_deploy_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.frontend_repository}:environment:prototype"]
+      values   = local.frontend_github_oidc_subjects
     }
   }
 }

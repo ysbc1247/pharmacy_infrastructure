@@ -6,7 +6,7 @@ This is the operator boundary for PharmNote infrastructure. Repository validatio
 
 - AWS CLI, Terraform 1.15.x, TFLint, Trivy, actionlint, GitHub CLI, and access to the four private repositories.
 - An authenticated administrative AWS identity for the one-time bootstrap.
-- Protected GitHub environments `prototype` and `prototype-apply` in the infrastructure repository, with required review on `prototype-apply`.
+- GitHub environments `prototype` and `prototype-apply` in the infrastructure repository. Add required review to `prototype-apply` when the repository billing plan supports private-repository environment protection.
 - A globally unique state-bucket name.
 - A registered domain and its public hosted zone ID only when custom domains are activated.
 - Expo, Apple Developer, and Google Play access only when native delivery is activated.
@@ -82,7 +82,16 @@ Set these in both infrastructure GitHub environments:
 | `DOMAIN_NAME` | empty until a registered domain is ready |
 | `ROUTE53_ZONE_ID` | empty without a domain; an existing public zone ID when available |
 
-The manual apply workflow accepts only the exact confirmation `APPLY` and is protected by the `prototype-apply` environment. Never configure AWS access keys.
+The manual apply workflow accepts only the exact confirmation `APPLY` and uses the dedicated `prototype-apply` environment. Never configure AWS access keys.
+
+GitHub may issue either a legacy name-based OIDC subject or an immutable subject containing the owner and repository numeric IDs. The trust policies contain both exact forms and no wildcard IDs. Verify the configured IDs before changing repository ownership or replacing a repository:
+
+```bash
+gh api user --jq '{login, id}'
+gh api repos/<owner>/<repository> --jq '{full_name, id}'
+```
+
+On GitHub plans that do not support protection rules for private-repository environments, the typed `APPLY` input remains the available no-cost deployment gate. The API returns HTTP 422 if a required reviewer is configured without plan support; do not claim the environment is review-protected in that case.
 
 ## 5. Plan and apply the base environment
 

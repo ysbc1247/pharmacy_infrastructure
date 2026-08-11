@@ -3,6 +3,12 @@ locals {
   github_oidc_provider_arn = local.create_github_oidc_provider ? (
     aws_iam_openid_connect_provider.github_actions[0].arn
   ) : var.github_oidc_provider_arn
+  infrastructure_github_oidc_subjects = [
+    "repo:${var.github_owner}/${var.infrastructure_repository}:environment:prototype",
+    "repo:${var.github_owner}/${var.infrastructure_repository}:environment:prototype-apply",
+    "repo:${var.github_owner}@${var.github_owner_id}/${var.infrastructure_repository}@${var.infrastructure_repository_id}:environment:prototype",
+    "repo:${var.github_owner}@${var.github_owner_id}/${var.infrastructure_repository}@${var.infrastructure_repository_id}:environment:prototype-apply"
+  ]
 }
 
 data "tls_certificate" "github_actions" {
@@ -110,10 +116,7 @@ data "aws_iam_policy_document" "infrastructure_oidc_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${var.github_owner}/${var.infrastructure_repository}:environment:prototype",
-        "repo:${var.github_owner}/${var.infrastructure_repository}:environment:prototype-apply"
-      ]
+      values   = local.infrastructure_github_oidc_subjects
     }
   }
 }
