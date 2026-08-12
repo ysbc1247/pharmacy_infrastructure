@@ -76,6 +76,16 @@ run "aws_endpoints_without_domain_cost" {
   }
 
   assert {
+    condition = local.frontend_amplify_resource_suffixes == [
+      "",
+      "/branches/main",
+      "/branches/main/deployments/*",
+      "/branches/main/jobs/*"
+    ]
+    error_message = "The frontend deployment role must authorize only the app, main branch, and their deployment and job resources."
+  }
+
+  assert {
     condition     = length(aws_service_discovery_service.backend.health_check_custom_config) == 0
     error_message = "Cloud Map must omit the non-persistent empty custom health configuration so subsequent plans remain replacement-free."
   }
