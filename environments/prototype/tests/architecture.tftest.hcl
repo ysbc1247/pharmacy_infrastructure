@@ -65,6 +65,16 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "Application deployment roles must trust only exact legacy and immutable GitHub subjects."
   }
 
+  assert {
+    condition = (
+      contains(local.backend_ecr_repository_actions, "ecr:BatchGetImage") &&
+      contains(local.backend_ecr_repository_actions, "ecr:PutImage") &&
+      contains(local.backend_ecr_repository_actions, "ecr:DescribeImageScanFindings") &&
+      length(local.backend_ecr_repository_actions) == 9
+    )
+    error_message = "The backend deployment role must support Buildx manifest reads, image publication, and scan enforcement without broad ECR administration."
+  }
+
 }
 
 run "managed_custom_domain" {
