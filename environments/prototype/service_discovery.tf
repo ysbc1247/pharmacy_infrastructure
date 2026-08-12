@@ -16,6 +16,4 @@ resource "aws_service_discovery_service" "backend" {
       type = "SRV"
     }
   }
-
-  health_check_custom_config {}
 }
