@@ -179,6 +179,8 @@ Deploy backend, frontend, then mobile. The backend publishes the immutable revie
 
 Docker Buildx reads the repository manifest while finalizing an ECR push, so the repository-scoped backend deployment role requires `ecr:BatchGetImage` as well as the upload, image-description, and scan actions. A denial at `Push image to ECR` must be corrected in Terraform; never work around it with a long-lived AWS key or an administrator role.
 
+Amplify's `CreateDeployment` authorization is evaluated against the branch deployment ARN, not only the app or branch ARN. The frontend deployment role therefore permits only `CreateDeployment`, `StartDeployment`, and `GetJob` on the Amplify app, `main` branch, `branches/main/deployments/*`, and `branches/main/jobs/*`. If artifact upload fails with an `AccessDeniedException`, verify these exact Terraform-managed resources; do not broaden the role to `Resource = "*"` or add AWS keys to GitHub.
+
 Operator verification:
 
 ```bash

@@ -18,6 +18,13 @@ locals {
     "ecr:PutImage",
     "ecr:UploadLayerPart"
   ]
+  frontend_amplify_resource_suffixes = [
+    "",
+    "/branches/main",
+    "/branches/main/deployments/*",
+    "/branches/main/jobs/*"
+  ]
+  frontend_amplify_resources = [for suffix in local.frontend_amplify_resource_suffixes : "${aws_amplify_app.web.arn}${suffix}"]
 }
 
 data "aws_iam_policy_document" "backend_deploy_trust" {
@@ -129,11 +136,7 @@ data "aws_iam_policy_document" "frontend_deploy" {
       "amplify:GetJob",
       "amplify:StartDeployment"
     ]
-    resources = [
-      aws_amplify_app.web.arn,
-      "${aws_amplify_app.web.arn}/branches/${aws_amplify_branch.main.branch_name}",
-      "${aws_amplify_app.web.arn}/branches/${aws_amplify_branch.main.branch_name}/jobs/*"
-    ]
+    resources = local.frontend_amplify_resources
   }
 }
 
