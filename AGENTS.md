@@ -18,6 +18,7 @@
 - Treat `terraform apply` as an explicit operator action. Pull requests may format, initialize without a backend, validate, lint, and run security checks. The apply workflow must require a typed confirmation and a protected GitHub environment.
 - Use GitHub Actions OIDC for AWS access. Trust both GitHub's legacy name-based subject and its immutable owner/repository-ID subject, using exact IDs with no wildcard. Reverify numeric IDs with the GitHub API when a repository or owner changes. Do not create or document long-lived AWS access keys.
 - Export stable outputs needed by application deployment workflows; do not duplicate generated AWS identifiers in application source.
+- Keep the backend deployment role repository-scoped while allowing the exact ECR read, upload, manifest publication, image description, and scan actions required by Docker Buildx and digest-pinned deployment. In particular, retain `ecr:BatchGetImage`; Buildx reads the published manifest during push finalization.
 - Keep mock Terraform tests for both the no-domain default and enabled-domain plans, and validate every workflow with actionlint in CI.
 
 ## Prototype application assumptions

@@ -177,6 +177,8 @@ Do not create GitHub keys named `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or
 
 Deploy backend, frontend, then mobile. The backend publishes the immutable reviewed image to ECR, starts one ECS task, waits for stability, and probes API Gateway. The frontend uploads the exact tested archive and probes Amplify. Mobile pushes may publish a compatible EAS Update; builds/submissions remain explicit manual operations.
 
+Docker Buildx reads the repository manifest while finalizing an ECR push, so the repository-scoped backend deployment role requires `ecr:BatchGetImage` as well as the upload, image-description, and scan actions. A denial at `Push image to ECR` must be corrected in Terraform; never work around it with a long-lived AWS key or an administrator role.
+
 Operator verification:
 
 ```bash
