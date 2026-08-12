@@ -7,6 +7,17 @@ locals {
     "repo:${var.github_owner}/${var.frontend_repository}:environment:prototype",
     "repo:${var.github_owner}@${var.github_owner_id}/${var.frontend_repository}@${var.frontend_repository_id}:environment:prototype"
   ]
+  backend_ecr_repository_actions = [
+    "ecr:BatchCheckLayerAvailability",
+    "ecr:BatchGetImage",
+    "ecr:CompleteLayerUpload",
+    "ecr:DescribeImageScanFindings",
+    "ecr:DescribeImages",
+    "ecr:GetDownloadUrlForLayer",
+    "ecr:InitiateLayerUpload",
+    "ecr:PutImage",
+    "ecr:UploadLayerPart"
+  ]
 }
 
 data "aws_iam_policy_document" "backend_deploy_trust" {
@@ -46,17 +57,8 @@ data "aws_iam_policy_document" "backend_deploy" {
   }
 
   statement {
-    sid = "PublishBackendImage"
-    actions = [
-      "ecr:BatchCheckLayerAvailability",
-      "ecr:CompleteLayerUpload",
-      "ecr:DescribeImageScanFindings",
-      "ecr:DescribeImages",
-      "ecr:GetDownloadUrlForLayer",
-      "ecr:InitiateLayerUpload",
-      "ecr:PutImage",
-      "ecr:UploadLayerPart"
-    ]
+    sid       = "PublishBackendImage"
+    actions   = local.backend_ecr_repository_actions
     resources = [aws_ecr_repository.backend.arn]
   }
 
