@@ -7,6 +7,7 @@
 - Use Expo EAS for native mobile builds, over-the-air updates, and store submission; mobile delivery configuration remains in the mobile repository.
 - Keep the prototype in `ap-northeast-2` by default and deliberately cost-minimal. ECS tasks may use public subnets and public IPs to avoid a NAT gateway, while API Gateway is the public API boundary and security groups keep the VPC Link, application, and database access narrow.
 - Keep the VPC Link, RDS, and EFS in isolated private subnets. Keep RDS non-public; only the ECS task security group may reach PostgreSQL.
+- Let ECS manage Cloud Map task registration and deregistration. Do not add an empty `health_check_custom_config` block: AWS omits it on read and Terraform then proposes a destructive Cloud Map replacement on every subsequent plan.
 - Custom domains are optional. With no `domain_name`, retain the managed Amplify and API Gateway endpoints and create no public Route 53 or ACM resources. When enabled, use Route 53 DNS, an ACM certificate in `us-east-1` for Amplify, and a regional ACM certificate for API Gateway.
 
 ## Terraform rules
@@ -16,6 +17,7 @@
 - Pin Terraform and provider version constraints. Commit `.terraform.lock.hcl` files.
 - Never commit state, plans, credentials, generated secrets, or `.tfvars` containing secrets.
 - Treat `terraform apply` as an explicit operator action. Pull requests may format, initialize without a backend, validate, lint, and run security checks. The apply workflow must require a typed confirmation and a protected GitHub environment.
+- Treat any unexpected replacement in a live plan as a blocker. Resolve provider round-trip drift before applying, especially when the replaced resource feeds API Gateway or ECS identifiers.
 - Use GitHub Actions OIDC for AWS access. Trust both GitHub's legacy name-based subject and its immutable owner/repository-ID subject, using exact IDs with no wildcard. Reverify numeric IDs with the GitHub API when a repository or owner changes. Do not create or document long-lived AWS access keys.
 - Export stable outputs needed by application deployment workflows; do not duplicate generated AWS identifiers in application source.
 - Keep the backend deployment role repository-scoped while allowing the exact ECR read, upload, manifest publication, image description, and scan actions required by Docker Buildx and digest-pinned deployment. In particular, retain `ecr:BatchGetImage`; Buildx reads the published manifest during push finalization.

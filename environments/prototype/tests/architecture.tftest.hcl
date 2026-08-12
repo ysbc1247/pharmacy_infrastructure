@@ -75,6 +75,11 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "The backend deployment role must support Buildx manifest reads, image publication, and scan enforcement without broad ECR administration."
   }
 
+  assert {
+    condition     = length(aws_service_discovery_service.backend.health_check_custom_config) == 0
+    error_message = "Cloud Map must omit the non-persistent empty custom health configuration so subsequent plans remain replacement-free."
+  }
+
 }
 
 run "managed_custom_domain" {

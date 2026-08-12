@@ -43,6 +43,8 @@ GitHub Actions builds and tests the Spring Boot application, creates the product
 
 Cloud Map replaces the prior private Application Load Balancer. A single-service prototype does not need a dedicated load balancer, and removing it eliminates its fixed hourly and capacity-unit charges without making the ECS port public. ECS container health, deployment circuit-breaker rollback, API throttling, API access logs, and the post-deployment readiness probe remain.
 
+ECS owns Cloud Map instance registration and deregistration for task lifecycle. The service intentionally omits an empty custom-health configuration because AWS does not persist that empty block on read; including it would make Terraform propose replacement of Cloud Map and dependent API Gateway/ECS references on every later plan.
+
 The ECS service begins at desired count zero so Terraform does not depend on a bootstrap image. The first successful deployment raises it to one. The task has a public IP only for outbound HTTPS access without a NAT Gateway; its security group accepts port 8080 only from the VPC Link security group.
 
 ### Data
