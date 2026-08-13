@@ -1,0 +1,287 @@
+# PharmNote infrastructure cost ledger
+
+[한국어](README.ko.md)
+
+Status: configuration estimate; no PharmNote deployment was found in the AWS CLI context inspected on 2026-08-13.
+
+This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
+
+## Estimate basis
+
+| Item | Recorded value |
+| --- | --- |
+| Price verification date | 2026-08-13, Asia/Seoul |
+| Terraform baseline | `main` at `69094e2` before this ledger was added |
+| Primary region | Asia Pacific (Seoul), `ap-northeast-2` |
+| Secondary certificate region | US East (N. Virginia), `us-east-1` |
+| Currency | USD list price, before tax |
+| Monthly convention | 730 hours; storage services use their published GB-month unit |
+| Discounts | None: no Free Tier, credits, Savings Plans, Reserved Instances, or private pricing |
+| Tax and exchange rate | Excluded. If Korean VAT applies, use `USD subtotal × invoice exchange rate × 1.10` |
+| Price evidence | AWS Price List API, AWS service pricing pages, and Route 53 Domains `list-prices` |
+| Live evidence | Read-only AWS CLI inventory found no matching PharmNote resources; Cost Explorer was not queried |
+
+The Terraform defaults that drive this estimate are:
+
+- RDS PostgreSQL `db.t4g.micro`, Single-AZ, 20 GiB gp3, seven-day backups, storage autoscaling up to 50 GiB;
+- one ECS task definition with 0.5 vCPU and 1 GiB memory; Terraform initially sets desired count to `0`, while the backend deployment raises it to `1`;
+- one public IPv4 address per running Fargate task;
+- one EFS file system with Standard-to-IA transition after 30 days and automatic backups;
+- two CloudWatch log groups with 14-day retention;
+- one secret, one ECR repository retaining at most 20 images, and one Amplify static web app;
+- one S3 state bucket encrypted by one automatically rotating customer-managed KMS key;
+- one Cloud Map private DNS namespace; public Route 53 and two ACM certificates exist only when a domain is enabled.
+
+## Monthly scenario summary
+
+These totals include fixed or capacity-based charges that can be calculated without traffic or byte counts. The variable formulas in the next section must be added.
+
+| Scenario | RDS | KMS | Secret | Private DNS zone | Fargate | Public IPv4 | Cloud Map task | Estimated monthly subtotal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Not applied | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | **$0.00** |
+| Applied, backend stopped (`desired_count = 0`) | $20.87 | $1.00 | $0.40 | $0.50 | $0.00 | $0.00 | $0.00 | **$22.77** |
+| Applied, one backend task running 24/7 | $20.87 | $1.00 | $0.40 | $0.50 | $20.72 | $3.65 | $0.10 | **$47.24** |
+| One task plus a new public hosted zone | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
+| Previous row plus a Route 53 `.com` registration, monthly equivalent | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$49.08 equivalent** |
+
+Important lifecycle adjustments:
+
+- The `.com` registration is billed as **$16.00 at registration and $16.00 at annual renewal**, not as $1.33 every month. The equivalent is shown only for budgeting. Registration is not managed by the current Terraform.
+- `enable_key_rotation = true` makes the state KMS key approximately $2/month after its first rotation and $3/month after its second rotation; the rotation surcharge is capped after that. Add $1 and then $2 to every applied scenario as those dates pass.
+- The active-task total assumes exactly one task for all 730 hours. Deployments, replacements, and partial-month runtime make the invoice differ.
+- An existing public hosted zone has $0 marginal creation cost in this stack, but its $0.50 account-level charge still exists and should be allocated if the zone is dedicated to PharmNote.
+
+## Detailed service ledger
+
+### RDS PostgreSQL
+
+Current configuration: [`database.tf`](../../../environments/prototype/database.tf) and [`variables.tf`](../../../environments/prototype/variables.tf).
+
+| Cost driver | Seoul unit price | Current quantity | Current monthly estimate |
+| --- | ---: | ---: | ---: |
+| `db.t4g.micro`, Single-AZ PostgreSQL | $0.025 per DB hour | 730 hours | $18.25 |
+| gp3 provisioned storage | $0.131 per GiB-month | 20 GiB | $2.62 |
+| Automated backup storage | Included up to 100% of provisioned DB storage while the instance is active | Within allowance assumed | $0.00 |
+| Excess automated backup and retained snapshot storage | $0.095 per GiB-month | Usage dependent | `excess backup GiB × $0.095` |
+| Baseline gp3 IOPS/throughput | Included; no explicit `iops` or `storage_throughput` is configured | — | $0.00 |
+
+Current RDS subtotal: **$20.87/month** before excess backups, snapshots, data transfer, Performance Insights retention, or Extended Support.
+
+#### Instance-class and availability upgrade table
+
+Every row assumes 730 hours and 20 GiB gp3. “Delta” is relative to the current $20.87 Single-AZ `db.t4g.micro` configuration.
+
+| Topology | Instance class | Compute/hour | Compute/month | Storage/month | Total/month | Delta/month |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Single-AZ | `db.t4g.micro` | $0.025 | $18.25 | $2.62 | **$20.87** | — |
+| Single-AZ | `db.t4g.small` | $0.051 | $37.23 | $2.62 | **$39.85** | +$18.98 |
+| Single-AZ | `db.t4g.medium` | $0.102 | $74.46 | $2.62 | **$77.08** | +$56.21 |
+| Single-AZ | `db.t4g.large` | $0.203 | $148.19 | $2.62 | **$150.81** | +$129.94 |
+| Multi-AZ | `db.t4g.micro` | $0.051 | $37.23 | $5.24 | **$42.47** | +$21.60 |
+| Multi-AZ | `db.t4g.small` | $0.102 | $74.46 | $5.24 | **$79.70** | +$58.83 |
+| Multi-AZ | `db.t4g.medium` | $0.203 | $148.19 | $5.24 | **$153.43** | +$132.56 |
+| Multi-AZ | `db.t4g.large` | $0.406 | $296.38 | $5.24 | **$301.62** | +$280.75 |
+
+Do not copy a row into an approval without refreshing its price. A Graviton class change, Multi-AZ DB cluster, Reserved Instance, or different engine has a different SKU.
+
+#### Storage growth and persistence
+
+| Allocated gp3 storage | Single-AZ monthly storage | Change from 20 GiB |
+| ---: | ---: | ---: |
+| 20 GiB | $2.62 | — |
+| 50 GiB, current autoscaling ceiling | $6.55 | +$3.93 |
+| 100 GiB | $13.10 | +$10.48 |
+
+Raising only `max_allocated_storage` does not charge for the ceiling. When autoscaling increases `allocated_storage`, the larger allocation is billed and RDS storage cannot be reduced in place. Record the observed allocation after apply. A final snapshot remains billable at $0.095/GiB-month after database deletion. Also record any major-engine version: leaving a database on an out-of-standard-support major version can add RDS Extended Support vCPU-hour charges even when Terraform capacity is unchanged.
+
+### ECS Fargate, public IPv4, and Cloud Map
+
+Current configuration: [`ecs.tf`](../../../environments/prototype/ecs.tf) and [`service_discovery.tf`](../../../environments/prototype/service_discovery.tf).
+
+The task uses the default Linux/x86 Fargate platform:
+
+```text
+Per-task compute/hour = (0.5 vCPU × $0.04656) + (1 GiB × $0.00511) = $0.02839
+Per-task compute/month = $0.02839 × 730 = $20.72
+Per-task public IPv4/month = $0.005 × 730 = $3.65
+Per registered Cloud Map task/month = $0.10
+Per always-on task/month = $24.47 before logs, requests, and transfer
+```
+
+| Desired count running for the full month | Fargate | Public IPv4 | Cloud Map resources | Fixed task subtotal |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | $0.00 | $0.00 | $0.00 | **$0.00** |
+| 1 | $20.72 | $3.65 | $0.10 | **$24.47** |
+| 2 | $41.45 | $7.30 | $0.20 | **$48.95** |
+| 3 | $62.17 | $10.95 | $0.30 | **$73.32** |
+
+Fargate includes 20 GiB of ephemeral storage; the task does not configure extra ephemeral storage. ECS desired count and task definition are ignored by Terraform lifecycle because deployment owns them, so the AWS runtime must be inspected even when `terraform plan` shows no cost change. Cloud Map API calls are $1.00/million in addition to $0.10 per registered resource-month.
+
+### API Gateway and networking
+
+| Cost driver | Unit price | Example |
+| --- | ---: | ---: |
+| HTTP API requests, first 300 million/month | $1.23 per million | 1 million = $1.23; 10 million = $12.30 |
+| Backend/API internet egress beyond applicable account allowance | $0.126 per GiB for the first 10 TiB tier | 10 GiB = $1.26 before higher tiers |
+| Regional/cross-AZ data transfer where AWS marks the path billable | $0.01 per GiB in each billed direction | Inspect ECS/RDS AZ placement before estimating |
+| API Gateway VPC Link | No separate fixed hourly line item | $0.00 fixed |
+
+HTTP API request units are payload-sensitive: payloads larger than 512 KB are counted in additional 512 KB increments, so one client call can create more than one billable request. The VPC, subnets, route tables, internet gateway, security groups, and network ACL behavior have no fixed hourly charge. There is deliberately no NAT Gateway, load balancer, interface endpoint, or Elastic IP. Adding any of those requires a new fixed-hourly and data-processing row before merge.
+
+### EFS and AWS Backup
+
+Current configuration: [`storage.tf`](../../../environments/prototype/storage.tf).
+
+| Cost driver | Seoul unit price | Formula/example |
+| --- | ---: | ---: |
+| EFS Standard storage | $0.33/GiB-month | 10 GiB active data = $3.30 |
+| EFS Standard-IA storage after 30 days | $0.0272/GiB-month | 10 GiB cold data = $0.27 |
+| IA read or write access | $0.011/GiB transferred | 10 GiB access = $0.11 |
+| EFS warm backup storage | $0.055/GiB-month | 10 GiB billable backup data = $0.55 |
+| Bursting throughput | No provisioned-throughput charge | $0.00 fixed |
+
+The lifecycle transition does not make the first 30 days free. Small-file rounding, file churn, incremental backup blocks, retention, and restore activity can make billed bytes differ from logical file size. Two mount targets and the access point have no standalone hourly charge.
+
+### Amplify Hosting
+
+Current configuration: [`amplify.tf`](../../../environments/prototype/amplify.tf).
+
+| Cost driver | Seoul unit price | Current behavior |
+| --- | ---: | --- |
+| Stored deployment artifacts | $0.023/GiB-month | Usage dependent |
+| Static data served | $0.15/GiB | 1 GiB = $0.15; 10 GiB = $1.50; 100 GiB = $15.00 |
+| Standard build minutes | $0.01/minute | Expected $0 because auto-build is disabled and GitHub uploads `dist` |
+| Hosting compute requests/duration | Not applicable to the static Vite app | $0.00 under current architecture |
+
+If Amplify repository builds, SSR, WAF, or additional branches are enabled, add their SKUs. Domain association itself has no separate charge; its public hosted zone and certificate treatment are recorded below.
+
+### ECR
+
+Current configuration: [`ecr.tf`](../../../environments/prototype/ecr.tf).
+
+Private image storage is **$0.10/GiB-month**. The lifecycle rule retains at most 20 images, but storage depends on compressed layer sharing and image size. Examples: 20 distinct 300 MiB images are at most about 5.86 GiB, or **$0.59/month** before layer deduplication; 20 distinct 500 MiB images are at most about 9.77 GiB, or **$0.98/month**. Same-region pulls by ECS do not add ECR internet egress. Basic scan-on-push is configured; enhanced Amazon Inspector scanning is not.
+
+### CloudWatch Logs
+
+Current configuration: [`ecs.tf`](../../../environments/prototype/ecs.tf) and [`api_gateway.tf`](../../../environments/prototype/api_gateway.tf).
+
+| Cost driver | Seoul unit price | Example with steady monthly ingestion |
+| --- | ---: | ---: |
+| Standard log ingestion | $0.76/GiB | 1 GiB = $0.76 |
+| Standard log storage | $0.0314/GiB-month | 14-day average for 1 GiB/month ≈ $0.01 |
+| Logs Insights scan | $0.0076/GiB scanned | 100 GiB scanned = $0.76 |
+
+With 14-day retention, an approximate steady-state formula is `monthly ingested GiB × ($0.76 + 14/30 × $0.0314)`, or about **$0.775 per GiB ingested** before Logs Insights. Retention reduces stored-byte cost, not ingestion cost. API access logging creates one record per request and backend verbosity can dominate this line.
+
+### Secrets Manager
+
+One secret costs **$0.40/month**. API calls cost **$0.05 per 10,000 calls**. All four application values are JSON keys in the same secret, so they do not create four fixed secret charges. A new secret, cross-region replica, or rotation Lambda requires a separate row.
+
+### Terraform state: S3 and KMS
+
+Current configuration: [`bootstrap/main.tf`](../../../bootstrap/main.tf).
+
+| Cost driver | Seoul unit price | Current estimate |
+| --- | ---: | ---: |
+| S3 Standard, first 50 TiB | $0.025/GiB-month | Usually less than $0.01 for state, but version history accumulates |
+| S3 PUT/COPY/POST/LIST | $0.0045/1,000 | Usage dependent |
+| S3 GET and other Tier-2 requests | $0.0035/10,000 | Usage dependent |
+| Customer-managed KMS key before rotation | $1.00/month | $1.00 |
+| First key rotation | Additional $1.00/month | Key becomes $2.00/month |
+| Second and later rotations | One more $1.00/month, then capped | Key becomes $3.00/month maximum |
+| Symmetric KMS API calls | $0.03/10,000 | S3 Bucket Keys reduce request volume |
+
+S3 versioning is intentional. Old state versions and delete markers must be measured rather than assumed to disappear.
+
+### Route 53, domain registration, and ACM
+
+Current configuration: [`domains.tf`](../../../environments/prototype/domains.tf). The default `domain_name = ""` creates no public domain resources.
+
+| Item | Current state | Price and effect |
+| --- | --- | --- |
+| Cloud Map private hosted zone | Created with the base environment | $0.50/month; private-zone DNS queries have no additional Route 53 query charge |
+| New public hosted zone | Created only when `domain_name` is set and `route53_zone_id` is empty | $0.50/month for the first 25 zones; not prorated after 12 hours |
+| Existing public hosted zone | Reused when `route53_zone_id` is set | $0 marginal stack charge; allocate the existing zone's account cost if dedicated |
+| Public standard DNS queries | Only after domain activation | Seoul price $0.40/million for the first billion; eligible AWS alias A/AAAA queries are free |
+| Records over 10,000 in one zone | Not expected | $0.0015 per extra record-month |
+| Route 53 `.com` registration | Not managed by Terraform | $16 registration, $16 annual renewal, $16 transfer as verified on 2026-08-13 |
+| Frontend ACM certificate in `us-east-1` | Optional, one FQDN | $0 for the current non-exportable public certificate used by Amplify |
+| API ACM certificate in Seoul | Optional, one FQDN | $0 for the current non-exportable public certificate used by API Gateway |
+| Exportable ACM certificate, if enabled later | Not configured | $7 per standard FQDN or $79 per wildcard at issuance and renewal |
+| ACM Private CA/private certificates | Not configured | Not $0; add CA operation and certificate charges before enabling |
+
+Route 53 registration, Route 53 hosted zones, and ACM certificates are three different products. Buying a domain does not create the hosted zone cost, and requesting an ACM certificate does not register a domain. DNS validation records remain so ACM can renew certificates. A failed or pending validation still leaves the hosted zone and registration billable.
+
+### Resources with no direct fixed charge
+
+The following Terraform resources do not add a standalone monthly line under the current design: VPC, subnets, route tables, internet gateway, security groups, IAM roles/policies, GitHub OIDC provider, ECS cluster/service/task definition while no task runs, ECR repository metadata while empty, API Gateway/API mapping while unused, ACM DNS validation resources, Amplify app/branch metadata before storage or transfer, DB subnet group, and EFS mount targets/access point.
+
+“No direct fixed charge” does not mean “cannot cause cost”: these resources can route traffic to metered services or authorize creation of billable capacity.
+
+## What is not included
+
+- VAT, foreign-exchange spread, AWS credits, promotional Free Tier, Savings Plans, Reserved Instances, and enterprise discounts;
+- Expo EAS, Apple Developer, Google Play, GitHub Actions, registrar fees outside Route 53, monitoring outside AWS, and user devices;
+- incident-driven snapshots, restores, data exports, cross-region copies, support plans, or resources created manually;
+- exact billed usage. Use Cost Explorer or the Cost and Usage Report after deployment.
+
+## Mandatory update procedure
+
+Every pull request that changes a billable resource, region, capacity, retention period, scaling rule, deployment count, domain, certificate mode, storage class, backup policy, log volume behavior, or data path must update this English ledger and [the Korean ledger](README.ko.md) in the same commit.
+
+1. Record the effective date, Terraform base commit, region, and whether the value is configured, observed, estimated, or invoiced.
+2. Inspect both the Terraform plan and runtime-owned values. At minimum verify RDS class/topology/storage/version, ECS desired/running count and task CPU/memory, public IPs, EFS bytes/storage class/backups, ECR bytes, Amplify bytes/transfer/builds, log ingestion/storage, request counts, hosted zones/domains, certificates, S3 versions, and KMS rotation count.
+3. Refresh every affected unit price from the AWS Price List API or the linked official pricing page. Never preserve a stale unit rate merely to keep the table stable.
+4. Recalculate the baseline, 24/7 scenario, delta, annual or one-time charge, and tax-excluded status. State all assumptions.
+5. Add a row to the change history below. For an apply, add the observed post-apply values; after billing closes, add a separate Cost Explorer/CUR reconciliation instead of overwriting the estimate.
+6. Keep Korean and English values identical. Review links and formulas, then run the repository validation commands.
+
+Useful read-only refresh commands:
+
+```bash
+# Exact Route 53 registrar price for the selected TLD.
+aws route53domains list-prices --region us-east-1 --tld com
+
+# Example: exact Seoul PostgreSQL on-demand SKU.
+aws pricing get-products --region us-east-1 \
+  --service-code AmazonRDS \
+  --filters \
+    Type=TERM_MATCH,Field=location,Value='Asia Pacific (Seoul)' \
+    Type=TERM_MATCH,Field=databaseEngine,Value=PostgreSQL \
+    Type=TERM_MATCH,Field=deploymentOption,Value='Single-AZ' \
+    Type=TERM_MATCH,Field=instanceType,Value=db.t4g.micro
+
+# Account-wide reconciliation; choose closed month boundaries and do not commit output.
+aws ce get-cost-and-usage \
+  --time-period Start=YYYY-MM-01,End=YYYY-MM-01 \
+  --granularity MONTHLY \
+  --metrics UnblendedCost AmortizedCost \
+  --group-by Type=DIMENSION,Key=SERVICE
+```
+
+## Change history
+
+Never edit an old row to represent a new architecture. Append a new row and link its commit or pull request.
+
+| Effective date | Evidence state | Change | Monthly estimate or observed charge | Annual/one-time charge | Source |
+| --- | --- | --- | ---: | ---: | --- |
+| 2026-08-13 | Configured and read-only observed | Initial ledger for committed Terraform; no matching live PharmNote resources found in the inspected AWS CLI context | Exact charge unavailable; $22.77 if applied idle; $47.24 with one 24/7 task, before usage | None active | Terraform at `69094e2`; AWS Price List API checked 2026-08-13; Cost Explorer not queried |
+| `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
+
+## Official pricing sources
+
+- [AWS Price List Query API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-price-list-query-api.html)
+- [RDS for PostgreSQL pricing](https://aws.amazon.com/rds/postgresql/pricing/)
+- [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/)
+- [Amazon VPC pricing](https://aws.amazon.com/vpc/pricing/)
+- [API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/)
+- [AWS Cloud Map pricing](https://aws.amazon.com/cloud-map/pricing/)
+- [EFS pricing](https://aws.amazon.com/efs/pricing/) and [AWS Backup pricing](https://aws.amazon.com/backup/pricing/)
+- [Amplify pricing](https://aws.amazon.com/amplify/pricing/)
+- [ECR pricing](https://aws.amazon.com/ecr/pricing/)
+- [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/)
+- [Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/)
+- [KMS pricing](https://aws.amazon.com/kms/pricing/)
+- [S3 pricing](https://aws.amazon.com/s3/pricing/)
+- [Route 53 pricing](https://aws.amazon.com/route53/pricing/)
+- [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/)

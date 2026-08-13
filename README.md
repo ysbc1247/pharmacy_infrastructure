@@ -22,10 +22,11 @@ Terraform is split into a one-time bootstrap and a prototype environment. No inf
 - `environments/prototype/`: the deployable prototype AWS environment
 - `docs/architecture/`: durable architecture decisions and boundaries
 - `docs/implementations/`: deployment and operations runbooks
+- `docs/operations/`: bilingual infrastructure cost ledger and operational accounting procedures
 
 ## Safety boundary
 
 Run formatting and validation freely. Do not run `terraform apply`, create cloud resources, or configure repository secrets unless the operator explicitly authorizes it.
 
-The default plan creates no public hosted zone or certificate. Domain resources activate only after `domain_name` is supplied. The current implementation has been validated without contacting an AWS account. Begin with the [prototype operations runbook](docs/implementations/prototype-deployment/README.md) when an apply is authorized.
+The default plan creates no public hosted zone or certificate. Domain resources activate only after `domain_name` is supplied. The current implementation has been validated without contacting an AWS account. Begin with the [prototype operations runbook](docs/implementations/prototype-deployment/README.md) when an apply is authorized, and review the [infrastructure cost ledger](docs/operations/infrastructure-costs/README.md) before changing billable capacity or enabling a domain.
 Terraform and deployment automation for the PharmNote prototype
