@@ -1,0 +1,319 @@
+# PharmNote 인프라 토폴로지
+
+[English](README.md)
+
+상태: 2026-08-13 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
+
+이 문서는 `bootstrap/`과 `environments/prototype/`의 Terraform 전체를 시각적으로 설명합니다. 구성된 아키텍처를 나타내며, 해당 리소스가 현재 배포되어 있다는 증거는 아닙니다. 서비스 선정 이유는 [플랫폼 결정 문서](../prototype-platform/README.md), 운영 방법은 [배포 런북](../../implementations/prototype-deployment/README.md), 비용은 [비용 원장](../../operations/infrastructure-costs/README.ko.md)에서 확인합니다.
+
+## 범위와 읽는 법
+
+- 실선 화살표는 동기 요청, 제어, 데이터 경로를 나타냅니다.
+- 점선 화살표는 선택 사항, 외부 연동, 수명 주기, 배치 관계를 나타냅니다.
+- 원통형은 영속 또는 사용량 기반 스토리지이고, 사각형은 관리형 서비스, 프로세스, 경계입니다.
+- “선택 사항”은 `domain_name`이 비어 있지 않을 때만 Terraform이 해당 노드를 만든다는 뜻입니다.
+- Terraform은 ECS service의 desired count를 처음에 `0`으로 만듭니다. 이후 백엔드 배포 workflow가 `1`로 올리고 task definition과 count 변경을 소유합니다.
+- Cloud Map은 대상 검색과 등록에 관여하지만 VPC Link와 ECS task 사이의 데이터 proxy는 아닙니다.
+
+## 1. 런타임과 데이터 흐름
+
+```mermaid
+flowchart LR
+    subgraph client ["클라이언트"]
+        browser["웹 브라우저"]
+        mobile["Expo 모바일 앱"]
+    end
+
+    subgraph gateway ["퍼블릭 전달 계층"]
+        amplify["Amplify Hosting"]
+        apiGateway["API Gateway HTTP API"]
+    end
+
+    subgraph service ["프라이빗 애플리케이션 경로"]
+        vpcLink["API Gateway VPC Link"]
+        cloudMap["Cloud Map 검색"]
+        ecsBackend["ECS Fargate 백엔드"]
+    end
+
+    subgraph datastore ["상태와 텔레메트리"]
+        postgres[("RDS PostgreSQL")]
+        signatures[("EFS 비공개 서명")]
+        secrets["Secrets Manager"]
+        backendLogs[("CloudWatch 백엔드 로그")]
+        apiLogs[("CloudWatch API 로그")]
+    end
+
+    subgraph external ["외부 수명 주기와 의존성"]
+        backups["AWS Backup"]
+        dependencies["AWS API와 HTTPS 의존성"]
+    end
+
+    browser -->|"SPA 로드"| amplify
+    browser -->|"HTTPS API"| apiGateway
+    mobile -->|"HTTPS API"| apiGateway
+    apiGateway -->|"HTTP proxy"| vpcLink
+    vpcLink -->|"대상 검색"| cloudMap
+    cloudMap -->|"SRV 대상 등록"| ecsBackend
+    ecsBackend -->|"SQL 5432"| postgres
+    ecsBackend -->|"NFS 2049"| signatures
+    ecsBackend -->|"시작 시 읽기"| secrets
+    ecsBackend -->|"로그 기록"| backendLogs
+    apiGateway -->|"액세스 로그 기록"| apiLogs
+    signatures -.->|"자동 백업"| backups
+    ecsBackend -.->|"HTTPS 송신"| dependencies
+
+    style client fill:#C2E5FF,stroke:#3DADFF
+    style gateway fill:#DCCCFF,stroke:#874FFF
+    style service fill:#FFE0C2,stroke:#FF9E42
+    style datastore fill:#CDF4D3,stroke:#66D575
+    style external fill:#D9D9D9,stroke:#B3B3B3
+```
+
+브라우저는 Amplify에서 정적 Vite SPA를 받은 뒤, 네이티브 앱과 같은 API base URL을 호출합니다. API Gateway는 백엔드의 유일한 퍼블릭 진입점입니다. `$default` route는 VPC Link와 Cloud Map service ARN을 사용하는 HTTP proxy integration입니다. ECS는 `pharmnote-prototype.internal` 프라이빗 namespace에 task IP와 port를 등록하고 해제합니다.
+
+Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
+
+## 2. VPC, subnet, route, 보안 경계
+
+```mermaid
+flowchart LR
+    internetClient["인터넷 클라이언트"]
+    publicApi["Regional API Gateway"]
+    awsEndpoints["AWS API와 HTTPS 의존성"]
+
+    subgraph vpc ["두 availability zone의 VPC 10.42.0.0/16"]
+        internetGateway["Internet Gateway"]
+        resolver["VPC DNS resolver"]
+
+        subgraph publicTier ["퍼블릭 계층"]
+            publicSubnets["퍼블릭 subnet 2개"]
+            publicRoute["IGW 기본 route"]
+            ecsTasks["퍼블릭 IP를 가진 Fargate task"]
+        end
+
+        subgraph privateTier ["격리된 프라이빗 계층"]
+            privateSubnets["프라이빗 subnet 2개"]
+            privateRoute["기본 route 없음"]
+            linkEnis["VPC Link ENI"]
+            rdsInstance[("DB subnet group의 Single-AZ RDS")]
+            efsTargets[("AZ별 EFS mount target")]
+        end
+    end
+
+    internetClient -->|"HTTPS"| publicApi
+    publicApi -->|"Private integration"| linkEnis
+    linkEnis -->|"SG 8080"| ecsTasks
+    ecsTasks -->|"SG 5432"| rdsInstance
+    ecsTasks -->|"SG 2049"| efsTargets
+    ecsTasks -->|"TCP와 UDP 53"| resolver
+    ecsTasks -->|"HTTPS 443"| internetGateway
+    internetGateway -->|"인터넷 송신"| awsEndpoints
+    publicSubnets --- publicRoute
+    publicRoute --> internetGateway
+    publicSubnets -.->|"Task 배치"| ecsTasks
+    privateSubnets --- privateRoute
+    privateSubnets -.->|"ENI 배치"| linkEnis
+    privateSubnets -.->|"Subnet group"| rdsInstance
+    privateSubnets -.->|"Mount target"| efsTargets
+
+    style vpc fill:#F5F5F5,stroke:#B3B3B3
+    style publicTier fill:#FFECBD,stroke:#FFC943
+    style privateTier fill:#CDF4D3,stroke:#66D575
+```
+
+퍼블릭 subnet 2개와 프라이빗 subnet 2개의 CIDR은 VPC CIDR과 사용 가능한 첫 두 AZ에서 계산됩니다. 퍼블릭 subnet은 public IP를 자동 할당하고, internet gateway를 향하는 `0.0.0.0/0` route table을 공유합니다. 프라이빗 subnet은 기본 route가 없는 route table을 공유합니다. NAT Gateway와 interface VPC endpoint는 없습니다.
+
+Fargate가 퍼블릭 subnet과 public IP를 쓰는 목적은 HTTPS 송신뿐입니다. Public IP가 있어도 backend security group이 VPC Link security group의 `8080`만 허용하므로 외부에서 `8080`으로 직접 접근할 수 없습니다. RDS subnet group은 두 프라이빗 subnet을 포함하지만 인스턴스는 비공개 Single-AZ입니다. EFS에는 AZ마다 프라이빗 mount target이 하나씩 있습니다.
+
+### Security group 계약
+
+| 출발지 | 목적지 | 프로토콜/포트 | 규칙 |
+| --- | --- | --- | --- |
+| API Gateway VPC Link SG | Backend SG | TCP `8080` | 백엔드의 유일한 ingress |
+| Backend SG | Database SG | TCP `5432` | PostgreSQL 전용 |
+| Backend SG | EFS SG | TCP `2049` | NFS 전용 |
+| Backend SG | VPC CIDR | TCP/UDP `53` | VPC DNS와 Cloud Map 조회 |
+| Backend SG | IGW를 통한 `0.0.0.0/0` | TCP `443` | AWS API, image/runtime 의존성, 허용된 HTTPS 송신 |
+| 인터넷 | Database SG 또는 EFS SG | 전체 | 허용 규칙 없음. 차단 |
+
+Security group은 stateful이므로 반대 방향 ingress rule 없이 응답 트래픽을 허용합니다. Database와 EFS group은 애플리케이션 연결을 먼저 시작하지 않으므로 일반 egress rule을 선언하지 않습니다.
+
+## 3. Bootstrap, identity, 배포 control plane
+
+```mermaid
+flowchart LR
+    subgraph actors ["운영자와 GitHub workflow"]
+        operator["승인된 운영자"]
+        infraActions["Infrastructure Actions"]
+        backendActions["Backend Actions"]
+        frontendActions["Frontend Actions"]
+        mobileActions["Mobile Actions"]
+    end
+
+    subgraph bootstrap ["일회성 bootstrap"]
+        bootstrapApply["Bootstrap Terraform"]
+        oidc["GitHub OIDC provider"]
+        terraformRole["Terraform GitHub role"]
+    end
+
+    subgraph state ["Remote state"]
+        stateBucket[("Versioning된 S3 state")]
+        stateKey["순환하는 KMS key"]
+        stateLock["S3 native lockfile"]
+    end
+
+    subgraph deploy ["저장소 범위 배포 role"]
+        backendRole["Backend deploy role"]
+        frontendRole["Frontend deploy role"]
+    end
+
+    subgraph targets ["배포 대상"]
+        prototype["Prototype Terraform resource"]
+        ecr[("Immutable ECR image")]
+        ecsService["ECS service와 task definition"]
+        amplifyApp["Amplify app과 main branch"]
+    end
+
+    subgraph externalDelivery ["외부 모바일 전달"]
+        expoEas["Expo EAS Build Update Submit"]
+    end
+
+    operator -->|"명시적 apply"| bootstrapApply
+    bootstrapApply --> stateBucket
+    bootstrapApply --> stateKey
+    bootstrapApply --> oidc
+    bootstrapApply --> terraformRole
+    stateKey -->|"암호화"| stateBucket
+    stateBucket --- stateLock
+    infraActions -->|"OIDC token"| oidc
+    backendActions -->|"OIDC token"| oidc
+    frontendActions -->|"OIDC token"| oidc
+    mobileActions -.->|"Build update submit"| expoEas
+    oidc -->|"정확한 subject"| terraformRole
+    oidc -->|"정확한 subject"| backendRole
+    oidc -->|"정확한 subject"| frontendRole
+    terraformRole -->|"Plan과 apply"| prototype
+    terraformRole -->|"State와 lock"| stateBucket
+    backendRole -->|"Push와 scan"| ecr
+    backendRole -->|"등록과 update"| ecsService
+    frontendRole -->|"수동 artifact 배포"| amplifyApp
+    prototype -.->|"API URL output"| expoEas
+
+    style actors fill:#C2E5FF,stroke:#3DADFF
+    style bootstrap fill:#FFECBD,stroke:#FFC943
+    style state fill:#CDF4D3,stroke:#66D575
+    style deploy fill:#DCCCFF,stroke:#874FFF
+    style targets fill:#FFE0C2,stroke:#FF9E42
+    style externalDelivery fill:#D9D9D9,stroke:#B3B3B3
+```
+
+Bootstrap은 계정 공용 GitHub OIDC provider를 생성하거나 재사용한 뒤, 암호화된 state bucket, KMS key/alias, infrastructure role을 만듭니다. Main environment는 `prototype/terraform.tfstate` S3 backend key와 S3 native locking을 사용하며, DynamoDB locking은 의도적으로 사용하지 않습니다.
+
+Infrastructure 저장소는 수동 plan과 apply workflow를 제공합니다. 둘 다 단기 OIDC credential을 사용합니다. Apply는 정확한 문자열 `APPLY`와 `prototype-apply` GitHub environment 승인이 추가로 필요합니다. Backend와 frontend 저장소는 legacy 형식과 immutable 형식의 정확한 GitHub subject claim을 가진 서로 다른 role을 사용합니다.
+
+- Backend role은 ECR repository 하나의 image를 게시·검사하고, task definition을 등록하고, ECS service 하나를 update하며, execution role과 task role만 전달할 수 있습니다.
+- Frontend role은 app과 `main` branch, deployment, job 범위에서 Amplify deployment를 생성·시작하고 job을 조회할 수 있습니다.
+- ECS execution role은 image를 가져오고 로그를 기록하며 secret 하나를 읽습니다.
+- ECS task role은 지정된 EFS access point를 통해서만 mount와 write를 수행할 수 있습니다.
+
+Native mobile 전달은 Terraform과 AWS deployment IAM의 범위 밖입니다. Mobile 저장소는 build, runtime-compatible update, store submission에 Expo EAS를 사용하고, web client와 같은 `mobile_api_base_url` output을 사용합니다.
+
+어떤 workflow도 장기 AWS access key를 저장하지 않습니다. Terraform output이 각 저장소 workflow에 role ARN, repository/app/cluster 식별자, public URL을 제공합니다.
+
+## 4. 선택적 Route 53과 ACM 도메인 경로
+
+```mermaid
+flowchart LR
+    start(["도메인 입력 확인"])
+    domainEnabled{"domain_name 설정?"}
+    managedEndpoints["Amplify와 API Gateway 기본 endpoint 사용"]
+    zoneProvided{"route53_zone_id 설정?"}
+    reuseZone["기존 public zone 재사용"]
+    createZone["보호된 public zone 생성"]
+    delegate["Registrar name server 위임"]
+    zoneReady["Hosted zone 준비"]
+    frontendCert["us-east-1에 app 인증서 요청"]
+    apiCert["서울 리전에 API 인증서 요청"]
+    frontendValidation["Frontend validation record 생성"]
+    apiValidation["API validation record 생성"]
+    amplifyDomain["App subdomain을 Amplify와 연결"]
+    apiDomain["Regional API custom domain 생성"]
+    apiAliases["A와 AAAA alias 생성"]
+    customEndpoints["Custom URL 공개"]
+
+    start --> domainEnabled
+    domainEnabled -->|"아니요"| managedEndpoints
+    domainEnabled -->|"예"| zoneProvided
+    zoneProvided -->|"예"| reuseZone
+    zoneProvided -->|"아니요"| createZone
+    createZone --> delegate
+    delegate --> zoneReady
+    reuseZone --> zoneReady
+    zoneReady --> frontendCert
+    zoneReady --> apiCert
+    frontendCert --> frontendValidation
+    frontendValidation --> amplifyDomain
+    apiCert --> apiValidation
+    apiValidation --> apiDomain
+    apiDomain --> apiAliases
+    amplifyDomain --> customEndpoints
+    apiAliases --> customEndpoints
+
+    style domainEnabled fill:#FFECBD,stroke:#FFC943
+    style zoneProvided fill:#FFECBD,stroke:#FFC943
+    style managedEndpoints fill:#CDF4D3,stroke:#66D575
+    style customEndpoints fill:#CDF4D3,stroke:#66D575
+```
+
+기본 구성은 퍼블릭 hosted zone, public certificate, custom domain을 만들지 않습니다. 클라이언트는 Amplify 기본 URL과 API Gateway endpoint를 사용합니다. 도메인을 입력하면 Terraform은 `route53_zone_id`를 재사용하거나 보호된 퍼블릭 hosted zone을 새로 만듭니다. 새 zone은 DNS validation이 완료되기 전에 registrar 위임이 필요해 두 단계 apply가 될 수 있습니다.
+
+Amplify 인증서는 `us-east-1`, Regional API Gateway 인증서는 `ap-northeast-2`에 있어야 합니다. 둘 다 DNS validation 방식의 non-exportable public ACM certificate입니다. Frontend association은 `app.<domain>`을 공개합니다. API Gateway는 TLS 1.2, `$default` stage mapping, dual-stack Route 53 A/AAAA alias를 사용해 `api.<domain>`을 공개합니다. 기존 API Gateway endpoint는 모바일 호환성과 rollback을 위해 계속 활성화합니다.
+
+## Terraform 리소스 인벤토리
+
+| 계층 | Terraform 관리 리소스 | 배치 또는 수명 주기 |
+| --- | --- | --- |
+| Bootstrap state | S3 bucket, versioning, KMS 암호화와 alias, public-access block, TLS-only bucket policy | 별도 bootstrap. Bucket과 key는 destroy 방지 |
+| Bootstrap identity | 선택적 GitHub OIDC provider, Terraform GitHub role과 policy | 입력된 계정 provider가 있으면 재사용 |
+| Network | VPC, internet gateway, 퍼블릭 subnet 2개, 프라이빗 subnet 2개, public/private route table과 association | `ap-northeast-2`, 사용 가능한 첫 두 AZ |
+| Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | 퍼블릭 API에서 private integration으로 연결. 초당 rate 50, burst 100 |
+| Web | Amplify app과 `main` branch | 정적 수동 artifact 배포. Auto-build 비활성화 |
+| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition, Fargate service, backend log group | Desired count는 `0`에서 시작. 이후 count와 revision은 배포가 관리 |
+| Discovery | Cloud Map private DNS namespace와 SRV service | ECS가 instance 등록과 해제를 소유 |
+| Image | Immutable ECR repository와 lifecycle policy | Push 시 scan, 최신 image 20개 유지 |
+| Relational data | DB subnet group과 암호화된 RDS PostgreSQL | 비공개 Single-AZ, gp3 20 GiB, 자동 확장 상한 50 GiB, 7일 백업 |
+| Private file | 암호화된 EFS, mount target 2개, access point, 자동 backup policy | General Purpose/bursting, 30일 후 Standard-IA 전환 |
+| Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
+| Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근 |
+| Deployment identity | 저장소 범위 backend/frontend OIDC role과 policy | Static AWS credential 없음 |
+| 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
+| 선택적 DNS/TLS | 새 public hosted zone 또는 기존 zone, ACM 인증서 2개와 validation, Amplify domain association, API custom domain/mapping, A/AAAA alias | `domain_name`을 설정할 때만 생성 |
+
+## 아키텍처에 명시적으로 없는 구성
+
+Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적으로 표시하지 않았습니다.
+
+- NAT Gateway, ALB/NLB, interface VPC endpoint, bastion host, 퍼블릭 RDS endpoint 없음
+- Kubernetes/EKS, Redis/ElastiCache, queue, event bus, Lambda, WAF, multi-region failover 없음
+- 두 번째 상시 ECS task, RDS Multi-AZ standby, read replica 없음
+- 비공개 서명용 S3 bucket 없음. EFS가 persistence 경계
+- DynamoDB state lock table 없음. S3 backend lockfile이 기준
+- Route 53 registrar resource 없음. 도메인 구매와 registrar 위임은 운영자 작업
+- PR에서 자동 실행되는 Terraform apply와 장기 AWS access key 없음
+
+이 구성 중 하나를 도입하면 두 토폴로지 문서, 플랫폼 결정, 비용 원장, 영향을 받는 런북을 같은 변경에서 갱신해야 합니다.
+
+## 소스 맵과 유지보수 계약
+
+| 관심사 | 기준 소스 |
+| --- | --- |
+| Bootstrap, state, infrastructure role | [`bootstrap/`](../../../bootstrap/) |
+| Network와 security group rule | [`network.tf`](../../../environments/prototype/network.tf), [`security.tf`](../../../environments/prototype/security.tf) |
+| API와 service discovery 경로 | [`api_gateway.tf`](../../../environments/prototype/api_gateway.tf), [`service_discovery.tf`](../../../environments/prototype/service_discovery.tf) |
+| ECS runtime과 IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
+| RDS, EFS, secret, ECR, Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
+| 선택적 domain과 certificate | [`domains.tf`](../../../environments/prototype/domains.tf) |
+| Deployment role과 export 계약 | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
+| Plan, apply, lint, security gate | [`.github/workflows/`](../../../.github/workflows/) |
+
+모든 아키텍처 변경은 소스를 근거로 Mermaid node와 edge를 갱신하고, 이 문서와 [영문 문서](README.md)를 같은 상태로 유지해야 합니다. 현재 구성, 선택 사항, 런타임 소유, 명시적으로 없는 구성을 구분해야 합니다. AWS service가 문장에 등장한다는 이유만으로 node를 추가하지 말고, 커밋된 구성에서 생성되거나 호출되거나 필수인 경우에만 표시합니다.

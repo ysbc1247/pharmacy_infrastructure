@@ -14,7 +14,7 @@ The target platform is intentionally small:
 - GitHub Actions authentication to AWS through OpenID Connect
 - Expo EAS Build, Update, and Submit for the React Native application
 
-Terraform is split into a one-time bootstrap and a prototype environment. No infrastructure is applied automatically from a pull request. See [the architecture decision](docs/architecture/prototype-platform/README.md) before changing the platform.
+Terraform is split into a one-time bootstrap and a prototype environment. No infrastructure is applied automatically from a pull request. See [the architecture decision](docs/architecture/prototype-platform/README.md) and [complete Mermaid topology](docs/architecture/infrastructure-topology/README.md) before changing the platform.
 
 ## Repository map
 

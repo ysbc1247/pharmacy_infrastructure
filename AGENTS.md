@@ -31,6 +31,13 @@
 - Enable the backend tenant header for the prototype because Amplify and native mobile clients cannot rely on per-tenant DNS during this phase.
 - Persist `/var/lib/pharmnote/private-data` on EFS. Do not place private signature content in the container layer or a public object store.
 
+## Architecture documentation
+
+- Treat `docs/architecture/infrastructure-topology/README.md` and `README.ko.md` as one bilingual topology contract. Keep every Mermaid node, edge, label, inventory row, and stated omission synchronized.
+- Update both topology documents in the same change whenever a resource, region, trust relationship, network or security-group path, port, data flow, persistence boundary, deployment target, runtime ownership rule, or optional domain path changes.
+- Derive diagrams from committed Terraform and workflows. Distinguish always-created, conditional, runtime-owned, external, and explicitly absent components; do not add inferred services merely to make a diagram look complete.
+- Keep complex views split by concern and validate Mermaid syntax and relative source links before publishing.
+
 ## Cost governance
 
 - Treat `docs/operations/infrastructure-costs/README.md` and `README.ko.md` as one bilingual cost ledger. Keep their assumptions, unit prices, formulas, scenario totals, and change history synchronized.

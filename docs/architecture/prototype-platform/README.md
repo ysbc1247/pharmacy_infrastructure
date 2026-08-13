@@ -29,6 +29,8 @@ flowchart LR
 
 When custom domains are disabled, clients use the managed Amplify and API Gateway URLs directly; the Route 53 and public ACM nodes do not exist.
 
+The [complete infrastructure topology](../infrastructure-topology/README.md) expands this overview into source-backed Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, and the optional DNS/TLS path.
+
 ## Application boundaries
 
 ### Web
