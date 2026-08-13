@@ -1,0 +1,287 @@
+# PharmNote 인프라 비용 원장
+
+[English](README.md)
+
+상태: 구성 기준 추정치. 2026-08-13에 확인한 AWS CLI 컨텍스트에는 PharmNote 배포 리소스가 없었습니다.
+
+이 문서는 [프로토타입 아키텍처](../../architecture/prototype-platform/README.md)에 대응하는 비용 원장입니다. 커밋된 Terraform 구성이 만들 비용을 기록하며, AWS 청구액을 보장하지는 않습니다. 실제 비용은 실행 중인 태스크 수, 저장 용량, 요청 수, 데이터 전송량, 할인, 크레딧, 세금, 이 저장소 밖에서 만든 리소스에 따라 달라집니다.
+
+## 산정 기준
+
+| 항목 | 기록값 |
+| --- | --- |
+| 가격 확인일 | 2026-08-13, Asia/Seoul |
+| Terraform 기준 | 이 원장을 추가하기 전 `main`의 `69094e2` |
+| 기본 리전 | Asia Pacific (Seoul), `ap-northeast-2` |
+| 인증서 보조 리전 | US East (N. Virginia), `us-east-1` |
+| 통화 | 세전 USD 정가 |
+| 월 환산 기준 | 730시간. 스토리지는 각 서비스가 고지한 GB-month 단위 적용 |
+| 할인 | 미적용. Free Tier, 크레딧, Savings Plans, Reserved Instances, 개별 계약 할인 제외 |
+| 세금과 환율 | 제외. 한국 부가세가 적용되면 `USD 소계 × 청구서 환율 × 1.10`으로 계산 |
+| 가격 근거 | AWS Price List API, AWS 공식 서비스 가격 페이지, Route 53 Domains `list-prices` |
+| 실환경 근거 | 읽기 전용 AWS CLI 조사에서 PharmNote 리소스를 찾지 못함. Cost Explorer는 조회하지 않음 |
+
+이 추정치에 반영한 Terraform 기본값은 다음과 같습니다.
+
+- RDS PostgreSQL `db.t4g.micro`, Single-AZ, gp3 20 GiB, 7일 백업, 최대 50 GiB 스토리지 자동 확장
+- 0.5 vCPU와 메모리 1 GiB인 ECS 태스크 정의 1개. Terraform 최초 적용 시 desired count는 `0`이며, 백엔드 배포가 `1`로 올림
+- 실행 중인 Fargate 태스크마다 퍼블릭 IPv4 1개
+- 30일 뒤 Standard-IA로 전환하고 자동 백업을 사용하는 EFS 1개
+- 보존 기간이 14일인 CloudWatch 로그 그룹 2개
+- Secret 1개, 이미지 최대 20개를 보관하는 ECR 저장소 1개, Amplify 정적 웹 앱 1개
+- 자동 순환하는 고객 관리형 KMS 키 1개로 암호화한 Terraform state S3 버킷 1개
+- Cloud Map 프라이빗 DNS 네임스페이스 1개. 퍼블릭 Route 53과 ACM 인증서 2개는 도메인을 활성화할 때만 생성
+
+## 월 비용 시나리오 요약
+
+아래 합계는 트래픽이나 실제 바이트 수 없이도 계산할 수 있는 고정비와 용량 기반 비용입니다. 다음 절의 사용량 공식을 별도로 더해야 합니다.
+
+| 시나리오 | RDS | KMS | Secret | 프라이빗 DNS zone | Fargate | 퍼블릭 IPv4 | Cloud Map 태스크 | 월 추정 소계 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 미적용 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | **$0.00** |
+| 적용 후 백엔드 중지 (`desired_count = 0`) | $20.87 | $1.00 | $0.40 | $0.50 | $0.00 | $0.00 | $0.00 | **$22.77** |
+| 백엔드 태스크 1개를 24시간 실행 | $20.87 | $1.00 | $0.40 | $0.50 | $20.72 | $3.65 | $0.10 | **$47.24** |
+| 태스크 1개와 새 퍼블릭 hosted zone | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
+| 바로 위 구성과 Route 53 `.com` 등록료의 월 환산액 | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **월 환산 $49.08** |
+
+시간이 지나면서 반드시 반영해야 할 항목은 다음과 같습니다.
+
+- `.com` 도메인은 매월 $1.33씩 청구되는 것이 아니라 **등록 시 $16.00, 매년 갱신 시 $16.00**가 청구됩니다. 표의 월 환산액은 예산 편의를 위한 값이며, 현재 Terraform은 도메인 등록을 관리하지 않습니다.
+- `enable_key_rotation = true`이므로 state KMS 키는 첫 번째 순환 후 약 $2/월, 두 번째 순환 후 약 $3/월이 됩니다. 순환 가산 비용은 그 이후 더 늘지 않습니다. 해당 시점부터 모든 적용 시나리오에 각각 $1, $2를 더해야 합니다.
+- 태스크 1개가 730시간 내내 실행된 경우입니다. 배포, 교체, 월 중간 시작·중지 때문에 실제 청구액은 달라집니다.
+- 기존 퍼블릭 hosted zone을 재사용하면 이 스택에서 새로 발생하는 비용은 $0이지만, 계정에는 여전히 zone당 $0.50가 청구됩니다. PharmNote 전용 zone이면 이 프로젝트 비용으로 배분해야 합니다.
+
+## 서비스별 상세 원장
+
+### RDS PostgreSQL
+
+현재 구성: [`database.tf`](../../../environments/prototype/database.tf), [`variables.tf`](../../../environments/prototype/variables.tf)
+
+| 비용 요인 | 서울 리전 단가 | 현재 수량 | 현재 월 추정액 |
+| --- | ---: | ---: | ---: |
+| `db.t4g.micro`, Single-AZ PostgreSQL | DB 시간당 $0.025 | 730시간 | $18.25 |
+| gp3 프로비저닝 스토리지 | GiB-month당 $0.131 | 20 GiB | $2.62 |
+| 자동 백업 스토리지 | 인스턴스가 실행 중이면 프로비저닝 DB 스토리지의 100%까지 포함 | 한도 내로 가정 | $0.00 |
+| 한도 초과 자동 백업과 보존 스냅샷 | GiB-month당 $0.095 | 사용량에 따라 변동 | `초과 백업 GiB × $0.095` |
+| gp3 기본 IOPS/처리량 | 포함. `iops`, `storage_throughput`을 별도로 지정하지 않음 | — | $0.00 |
+
+현재 RDS 소계는 초과 백업, 스냅샷, 데이터 전송, Performance Insights 장기 보존, Extended Support를 제외하고 **$20.87/월**입니다.
+
+#### 인스턴스 클래스와 가용성 업그레이드 표
+
+모든 행은 730시간과 gp3 20 GiB를 기준으로 합니다. “증가액”은 현재 Single-AZ `db.t4g.micro`의 $20.87과 비교한 값입니다.
+
+| 구성 | 인스턴스 클래스 | 컴퓨팅/시간 | 컴퓨팅/월 | 스토리지/월 | 합계/월 | 증가액/월 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Single-AZ | `db.t4g.micro` | $0.025 | $18.25 | $2.62 | **$20.87** | — |
+| Single-AZ | `db.t4g.small` | $0.051 | $37.23 | $2.62 | **$39.85** | +$18.98 |
+| Single-AZ | `db.t4g.medium` | $0.102 | $74.46 | $2.62 | **$77.08** | +$56.21 |
+| Single-AZ | `db.t4g.large` | $0.203 | $148.19 | $2.62 | **$150.81** | +$129.94 |
+| Multi-AZ | `db.t4g.micro` | $0.051 | $37.23 | $5.24 | **$42.47** | +$21.60 |
+| Multi-AZ | `db.t4g.small` | $0.102 | $74.46 | $5.24 | **$79.70** | +$58.83 |
+| Multi-AZ | `db.t4g.medium` | $0.203 | $148.19 | $5.24 | **$153.43** | +$132.56 |
+| Multi-AZ | `db.t4g.large` | $0.406 | $296.38 | $5.24 | **$301.62** | +$280.75 |
+
+가격을 다시 조회하지 않고 이 표의 값을 승인 근거로 복사하면 안 됩니다. Graviton 외 클래스, Multi-AZ DB cluster, Reserved Instance, 다른 엔진은 SKU가 다릅니다.
+
+#### 스토리지 증가와 지속 비용
+
+| gp3 할당량 | Single-AZ 월 스토리지 비용 | 20 GiB 대비 증가액 |
+| ---: | ---: | ---: |
+| 20 GiB | $2.62 | — |
+| 50 GiB, 현재 자동 확장 상한 | $6.55 | +$3.93 |
+| 100 GiB | $13.10 | +$10.48 |
+
+`max_allocated_storage` 상한만 높인다고 상한 전체가 과금되지는 않습니다. 자동 확장으로 `allocated_storage`가 늘어나면 실제 할당량이 과금되며, RDS 스토리지는 같은 인스턴스에서 다시 줄일 수 없습니다. 적용 후 실제 할당량을 기록해야 합니다. DB를 삭제한 뒤에도 final snapshot은 GiB-month당 $0.095로 계속 과금됩니다. 메이저 엔진 버전도 기록해야 합니다. 표준 지원이 끝난 버전을 유지하면 Terraform 용량이 그대로여도 RDS Extended Support의 vCPU 시간 요금이 붙을 수 있습니다.
+
+### ECS Fargate, 퍼블릭 IPv4, Cloud Map
+
+현재 구성: [`ecs.tf`](../../../environments/prototype/ecs.tf), [`service_discovery.tf`](../../../environments/prototype/service_discovery.tf)
+
+태스크는 기본 Linux/x86 Fargate 플랫폼을 사용합니다.
+
+```text
+태스크 1개 컴퓨팅/시간 = (0.5 vCPU × $0.04656) + (1 GiB × $0.00511) = $0.02839
+태스크 1개 컴퓨팅/월 = $0.02839 × 730 = $20.72
+태스크 1개 퍼블릭 IPv4/월 = $0.005 × 730 = $3.65
+등록된 Cloud Map 태스크 1개/월 = $0.10
+태스크 1개 상시 실행/월 = 로그, 요청, 전송량을 제외하고 $24.47
+```
+
+| 한 달 내내 실행한 desired count | Fargate | 퍼블릭 IPv4 | Cloud Map resource | 태스크 고정비 소계 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | $0.00 | $0.00 | $0.00 | **$0.00** |
+| 1 | $20.72 | $3.65 | $0.10 | **$24.47** |
+| 2 | $41.45 | $7.30 | $0.20 | **$48.95** |
+| 3 | $62.17 | $10.95 | $0.30 | **$73.32** |
+
+Fargate에는 임시 스토리지 20 GiB가 포함되며, 현재 태스크는 추가 임시 스토리지를 설정하지 않습니다. ECS desired count와 task definition은 배포가 관리하므로 Terraform lifecycle의 `ignore_changes` 대상입니다. 따라서 `terraform plan`에 비용 변경이 없어도 AWS 런타임을 확인해야 합니다. Cloud Map은 등록 리소스당 $0.10/월 외에 API 호출 100만 건당 $1.00가 부과됩니다.
+
+### API Gateway와 네트워크
+
+| 비용 요인 | 단가 | 예시 |
+| --- | ---: | ---: |
+| HTTP API 요청, 월 3억 건까지 | 100만 건당 $1.23 | 100만 건 = $1.23, 1,000만 건 = $12.30 |
+| 계정에 적용되는 무료 전송량을 초과한 백엔드/API 인터넷 송신 | 최초 10 TiB 구간 GiB당 $0.126 | 10 GiB = 상위 구간 적용 전 $1.26 |
+| AWS가 과금 경로로 분류하는 리전 내부/AZ 간 전송 | 과금되는 각 방향 GiB당 $0.01 | 산정 전에 ECS와 RDS의 AZ 배치를 확인 |
+| API Gateway VPC Link | 별도 고정 시간 요금 없음 | 고정비 $0.00 |
+
+HTTP API의 과금 요청 수는 payload 크기의 영향도 받습니다. 512 KB가 넘는 payload는 512 KB 단위로 요청 수가 추가 계산되므로, 클라이언트 호출 한 번이 과금 요청 여러 건이 될 수 있습니다. VPC, subnet, route table, internet gateway, security group, network ACL 동작에는 별도 고정 시간 요금이 없습니다. NAT Gateway, load balancer, interface endpoint, Elastic IP는 의도적으로 사용하지 않습니다. 하나라도 추가하면 병합 전에 고정 시간 요금과 데이터 처리 비용을 새 행으로 기록해야 합니다.
+
+### EFS와 AWS Backup
+
+현재 구성: [`storage.tf`](../../../environments/prototype/storage.tf)
+
+| 비용 요인 | 서울 리전 단가 | 공식/예시 |
+| --- | ---: | ---: |
+| EFS Standard 스토리지 | GiB-month당 $0.33 | 활성 데이터 10 GiB = $3.30 |
+| 30일 후 EFS Standard-IA 스토리지 | GiB-month당 $0.0272 | 저빈도 데이터 10 GiB = $0.27 |
+| IA 읽기 또는 쓰기 액세스 | 전송 GiB당 $0.011 | 10 GiB 액세스 = $0.11 |
+| EFS warm backup 스토리지 | GiB-month당 $0.055 | 과금 백업 데이터 10 GiB = $0.55 |
+| Bursting throughput | 프로비저닝 처리량 요금 없음 | 고정비 $0.00 |
+
+수명 주기로 전환되기 전 30일이 무료인 것은 아닙니다. 작은 파일의 과금 단위, 파일 변경량, 증분 백업 블록, 보존 기간, 복원 작업 때문에 논리 파일 크기와 과금 바이트가 달라질 수 있습니다. Mount target 2개와 access point에는 별도 시간 요금이 없습니다.
+
+### Amplify Hosting
+
+현재 구성: [`amplify.tf`](../../../environments/prototype/amplify.tf)
+
+| 비용 요인 | 서울 리전 단가 | 현재 동작 |
+| --- | ---: | --- |
+| 배포 아티팩트 저장 | GiB-month당 $0.023 | 사용량에 따라 변동 |
+| 정적 데이터 송신 | GiB당 $0.15 | 1 GiB = $0.15, 10 GiB = $1.50, 100 GiB = $15.00 |
+| Standard 빌드 시간 | 분당 $0.01 | 자동 빌드를 끄고 GitHub에서 `dist`를 업로드하므로 $0 예상 |
+| Hosting compute 요청/실행 시간 | 정적 Vite 앱에는 해당하지 않음 | 현재 아키텍처에서 $0.00 |
+
+Amplify 저장소 빌드, SSR, WAF, 추가 branch를 활성화하면 해당 SKU를 추가해야 합니다. Domain association 자체에는 별도 요금이 없으며, 퍼블릭 hosted zone과 인증서 비용은 아래에서 다룹니다.
+
+### ECR
+
+현재 구성: [`ecr.tf`](../../../environments/prototype/ecr.tf)
+
+Private image 저장 비용은 **GiB-month당 $0.10**입니다. Lifecycle rule은 이미지를 최대 20개 보관하지만, 실제 용량은 압축 레이어 공유와 이미지 크기에 따라 달라집니다. 예를 들어 서로 다른 300 MiB 이미지 20개는 레이어 중복 제거 전 최대 약 5.86 GiB, **$0.59/월**이고, 서로 다른 500 MiB 이미지 20개는 최대 약 9.77 GiB, **$0.98/월**입니다. 같은 리전의 ECS pull에는 ECR 인터넷 송신 요금이 추가되지 않습니다. 현재 basic scan-on-push만 사용하며 Amazon Inspector enhanced scanning은 사용하지 않습니다.
+
+### CloudWatch Logs
+
+현재 구성: [`ecs.tf`](../../../environments/prototype/ecs.tf), [`api_gateway.tf`](../../../environments/prototype/api_gateway.tf)
+
+| 비용 요인 | 서울 리전 단가 | 월 유입량이 일정할 때의 예시 |
+| --- | ---: | ---: |
+| Standard 로그 수집 | GiB당 $0.76 | 1 GiB = $0.76 |
+| Standard 로그 저장 | GiB-month당 $0.0314 | 월 1 GiB 유입, 14일 평균 보존 ≈ $0.01 |
+| Logs Insights 스캔 | 스캔 GiB당 $0.0076 | 100 GiB 스캔 = $0.76 |
+
+보존 기간이 14일일 때 정상 상태의 근사식은 `월 유입 GiB × ($0.76 + 14/30 × $0.0314)`이며, Logs Insights를 제외하고 **유입 GiB당 약 $0.775**입니다. 보존 기간은 저장 비용만 줄이고 수집 비용은 줄이지 않습니다. API access log는 요청마다 한 건이 생기며, 백엔드 로그 레벨이 이 비용을 좌우할 수 있습니다.
+
+### Secrets Manager
+
+Secret 1개는 **$0.40/월**, API 호출은 **10,000건당 $0.05**입니다. 애플리케이션 값 4개를 같은 secret의 JSON key로 보관하므로 고정 secret 요금이 4개 발생하지 않습니다. 새 secret, 리전 간 replica, rotation Lambda를 추가하면 별도 행을 만들어야 합니다.
+
+### Terraform state: S3와 KMS
+
+현재 구성: [`bootstrap/main.tf`](../../../bootstrap/main.tf)
+
+| 비용 요인 | 서울 리전 단가 | 현재 추정 |
+| --- | ---: | ---: |
+| S3 Standard, 최초 50 TiB | GiB-month당 $0.025 | 일반적인 state는 $0.01 미만이지만 버전 기록은 계속 쌓임 |
+| S3 PUT/COPY/POST/LIST | 1,000건당 $0.0045 | 사용량에 따라 변동 |
+| S3 GET과 기타 Tier-2 요청 | 10,000건당 $0.0035 | 사용량에 따라 변동 |
+| 순환 전 고객 관리형 KMS 키 | 월 $1.00 | $1.00 |
+| 첫 번째 키 순환 | 월 $1.00 추가 | 키 비용이 월 $2.00로 증가 |
+| 두 번째 이후 키 순환 | 월 $1.00가 한 번 더 추가된 뒤 상한 | 키 비용은 최대 월 $3.00 |
+| 대칭형 KMS API 호출 | 10,000건당 $0.03 | S3 Bucket Key가 요청량을 줄임 |
+
+S3 versioning은 의도된 구성입니다. 이전 state version과 delete marker가 자동으로 사라진다고 가정하지 말고 실제 용량을 확인해야 합니다.
+
+### Route 53, 도메인 등록, ACM
+
+현재 구성: [`domains.tf`](../../../environments/prototype/domains.tf). 기본값 `domain_name = ""`에서는 퍼블릭 도메인 리소스를 만들지 않습니다.
+
+| 항목 | 현재 상태 | 가격과 영향 |
+| --- | --- | --- |
+| Cloud Map 프라이빗 hosted zone | 기본 환경과 함께 생성 | 월 $0.50. 프라이빗 zone DNS query에는 Route 53 query 요금이 추가되지 않음 |
+| 새 퍼블릭 hosted zone | `domain_name`을 설정하고 `route53_zone_id`가 비어 있을 때만 생성 | 최초 25개까지 zone당 월 $0.50. 생성 후 12시간이 지나면 일할 계산하지 않음 |
+| 기존 퍼블릭 hosted zone | `route53_zone_id`를 설정하면 재사용 | 스택의 한계 비용은 $0. 전용 zone이면 기존 계정 비용을 배분 |
+| 퍼블릭 표준 DNS query | 도메인 활성화 후에만 발생 | 서울 리전 최초 10억 건은 100만 건당 $0.40. 대상 AWS 서비스를 지원하는 alias A/AAAA query는 무료 |
+| zone 하나의 record가 10,000개 초과 | 현재 예상하지 않음 | 초과 record 하나당 월 $0.0015 |
+| Route 53 `.com` 등록 | Terraform 관리 대상 아님 | 2026-08-13 확인 기준 등록 $16, 연간 갱신 $16, transfer $16 |
+| `us-east-1`의 프론트엔드 ACM 인증서 | 선택 사항, FQDN 1개 | Amplify에서 쓰는 현재 non-exportable public certificate는 $0 |
+| 서울 리전의 API ACM 인증서 | 선택 사항, FQDN 1개 | API Gateway에서 쓰는 현재 non-exportable public certificate는 $0 |
+| 향후 exportable ACM 인증서 사용 시 | 현재 미설정 | 발급과 갱신 시 일반 FQDN당 $7, wildcard당 $79 |
+| ACM Private CA/private certificate | 현재 미설정 | 비용은 $0이 아님. 활성화 전에 CA 운영비와 인증서 비용을 추가 |
+
+Route 53 도메인 등록, Route 53 hosted zone, ACM 인증서는 서로 다른 상품입니다. 도메인을 구매했다고 hosted zone 비용이 자동으로 포함되지 않으며, ACM 인증서를 요청해도 도메인이 등록되지는 않습니다. ACM 자동 갱신을 위해 DNS validation record는 유지됩니다. 검증이 실패하거나 대기 중이어도 hosted zone과 도메인 등록 비용은 계속 발생합니다.
+
+### 직접 고정비가 없는 리소스
+
+현재 설계에서 다음 Terraform 리소스에는 독립적인 월 고정비가 없습니다. VPC, subnet, route table, internet gateway, security group, IAM role/policy, GitHub OIDC provider, 태스크가 실행되지 않는 ECS cluster/service/task definition, 비어 있는 ECR repository metadata, 사용하지 않는 API Gateway/API mapping, ACM DNS validation resource, 저장·전송이 없는 Amplify app/branch metadata, DB subnet group, EFS mount target/access point.
+
+“직접 고정비가 없음”은 “비용을 만들 수 없음”이 아닙니다. 이 리소스가 과금 서비스로 트래픽을 보내거나 유료 용량 생성을 허용할 수 있습니다.
+
+## 포함하지 않은 비용
+
+- 부가세, 환전 스프레드, AWS 크레딧, 프로모션 Free Tier, Savings Plans, Reserved Instances, 기업 할인
+- Expo EAS, Apple Developer, Google Play, GitHub Actions, Route 53 외 registrar, AWS 외 모니터링, 사용자 단말
+- 장애 대응 중 만든 snapshot, restore, data export, 리전 간 복제, support plan, 수동 생성 리소스
+- 실제 청구 사용량. 배포 후 Cost Explorer 또는 Cost and Usage Report로 확인해야 함
+
+## 필수 갱신 절차
+
+과금 리소스, 리전, 용량, 보존 기간, 스케일링 규칙, 배포 수, 도메인, 인증서 유형, 스토리지 클래스, 백업 정책, 로그 발생 방식, 데이터 경로를 바꾸는 모든 PR은 이 한국어 원장과 [영문 원장](README.md)을 같은 커밋에서 갱신해야 합니다.
+
+1. 적용일, Terraform 기준 커밋, 리전, 값의 성격(`Configured`, `Observed`, `Estimated`, `Invoiced`)을 기록합니다.
+2. Terraform plan과 런타임 소유 값을 함께 확인합니다. 최소한 RDS class/topology/storage/version, ECS desired/running count와 task CPU/memory, public IP, EFS byte/storage class/backup, ECR byte, Amplify byte/transfer/build, 로그 수집·저장량, request count, hosted zone/domain, certificate, S3 version, KMS 순환 횟수를 확인합니다.
+3. 영향을 받는 모든 단가를 AWS Price List API 또는 아래 공식 가격 페이지에서 다시 조회합니다. 표를 유지하려고 오래된 단가를 남기면 안 됩니다.
+4. 기준 시나리오, 24시간 실행 시나리오, 증감액, 연간·일회성 비용, 세금 제외 여부를 다시 계산하고 가정을 적습니다.
+5. 아래 변경 이력에 새 행을 추가합니다. Apply했다면 적용 후 관측값을 기록하고, 월 청구가 마감되면 추정치를 덮어쓰지 말고 Cost Explorer/CUR 대사 행을 별도로 추가합니다.
+6. 한국어와 영어 문서의 수치를 같게 유지합니다. 링크와 공식을 검토한 뒤 저장소 검증 명령을 실행합니다.
+
+읽기 전용 가격 갱신 명령 예시는 다음과 같습니다.
+
+```bash
+# 선택한 TLD의 Route 53 registrar 단가.
+aws route53domains list-prices --region us-east-1 --tld com
+
+# 서울 리전 PostgreSQL 온디맨드 SKU 예시.
+aws pricing get-products --region us-east-1 \
+  --service-code AmazonRDS \
+  --filters \
+    Type=TERM_MATCH,Field=location,Value='Asia Pacific (Seoul)' \
+    Type=TERM_MATCH,Field=databaseEngine,Value=PostgreSQL \
+    Type=TERM_MATCH,Field=deploymentOption,Value='Single-AZ' \
+    Type=TERM_MATCH,Field=instanceType,Value=db.t4g.micro
+
+# 계정 전체 비용 대사. 마감된 월 경계를 사용하고 결과는 커밋하지 않습니다.
+aws ce get-cost-and-usage \
+  --time-period Start=YYYY-MM-01,End=YYYY-MM-01 \
+  --granularity MONTHLY \
+  --metrics UnblendedCost AmortizedCost \
+  --group-by Type=DIMENSION,Key=SERVICE
+```
+
+## 변경 이력
+
+새 아키텍처를 표현하려고 기존 행을 수정하면 안 됩니다. 새 행을 추가하고 커밋 또는 PR을 연결합니다.
+
+| 적용일 | 근거 상태 | 변경 | 월 추정액 또는 관측 청구액 | 연간/일회성 비용 | 근거 |
+| --- | --- | --- | ---: | ---: | --- |
+| 2026-08-13 | 구성 확인 및 읽기 전용 관측 | 커밋된 Terraform의 최초 원장. 조사한 AWS CLI 컨텍스트에서 PharmNote 실제 리소스를 찾지 못함 | 정확한 청구액은 확인 불가. 적용 후 idle $22.77, 태스크 1개 24시간 실행 시 사용량 제외 $47.24 | 현재 없음 | Terraform `69094e2`, 2026-08-13 AWS Price List API 확인. Cost Explorer 미조회 |
+| `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
+
+## AWS 공식 가격 출처
+
+- [AWS Price List Query API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-price-list-query-api.html)
+- [RDS for PostgreSQL 요금](https://aws.amazon.com/rds/postgresql/pricing/)
+- [AWS Fargate 요금](https://aws.amazon.com/fargate/pricing/)
+- [Amazon VPC 요금](https://aws.amazon.com/vpc/pricing/)
+- [API Gateway 요금](https://aws.amazon.com/api-gateway/pricing/)
+- [AWS Cloud Map 요금](https://aws.amazon.com/cloud-map/pricing/)
+- [EFS 요금](https://aws.amazon.com/efs/pricing/), [AWS Backup 요금](https://aws.amazon.com/backup/pricing/)
+- [Amplify 요금](https://aws.amazon.com/amplify/pricing/)
+- [ECR 요금](https://aws.amazon.com/ecr/pricing/)
+- [CloudWatch 요금](https://aws.amazon.com/cloudwatch/pricing/)
+- [Secrets Manager 요금](https://aws.amazon.com/secrets-manager/pricing/)
+- [KMS 요금](https://aws.amazon.com/kms/pricing/)
+- [S3 요금](https://aws.amazon.com/s3/pricing/)
+- [Route 53 요금](https://aws.amazon.com/route53/pricing/)
+- [ACM 요금](https://aws.amazon.com/certificate-manager/pricing/)

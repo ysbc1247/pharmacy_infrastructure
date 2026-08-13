@@ -91,6 +91,8 @@ The following are deliberately omitted:
 
 These omissions are explicit cost decisions, not invisible security gaps. Revisit them when real traffic, recovery objectives, compliance, or availability targets require them.
 
+The dated unit prices, baseline and active scenarios, upgrade deltas, and cost-change recording procedure live in the [bilingual infrastructure cost ledger](../../operations/infrastructure-costs/README.md). Any change to the cost boundary must update that ledger in English and Korean.
+
 ## Deployment contracts
 
 | Repository | Quality gate | Delivery target | Protected environment |
