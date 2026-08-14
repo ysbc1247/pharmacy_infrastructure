@@ -90,6 +90,16 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "Cloud Map must omit the non-persistent empty custom health configuration so subsequent plans remain replacement-free."
   }
 
+  assert {
+    condition = (
+      length(aws_amplify_app.web.custom_rule) == 1 &&
+      one(aws_amplify_app.web.custom_rule).status == "200" &&
+      one(aws_amplify_app.web.custom_rule).target == "/index.html" &&
+      strcontains(one(aws_amplify_app.web.custom_rule).source, "css|gif|ico|jpg|jpeg|js|png")
+    )
+    error_message = "Amplify must return index.html with HTTP 200 for extensionless SPA routes without rewriting static assets."
+  }
+
 }
 
 run "managed_custom_domain" {
