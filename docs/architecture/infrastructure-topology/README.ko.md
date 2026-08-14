@@ -73,6 +73,8 @@ flowchart LR
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 
+Task definition은 프로토타입 전용 비밀번호 없는 데모 관리자 바로가기를 명시적으로 활성화합니다. 고정된 `demo` tenant와 관리자 계정, 정확한 frontend origin 검사, IP별 rate limit, security audit는 애플리케이션이 계속 강제합니다. 애플리케이션 기본값은 비활성화 상태이므로 이 Terraform 예외가 production 기본값으로 확장되지 않습니다.
+
 ## 2. VPC, subnet, route, 보안 경계
 
 ```mermaid

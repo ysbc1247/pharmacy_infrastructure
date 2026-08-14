@@ -49,6 +49,8 @@ ECS owns Cloud Map instance registration and deregistration for task lifecycle. 
 
 The ECS service begins at desired count zero so Terraform does not depend on a bootstrap image. The first successful deployment raises it to one. The task has a public IP only for outbound HTTPS access without a NAT Gateway; its security group accepts port 8080 only from the VPC Link security group.
 
+Only this prototype task definition enables the backend's passwordless demonstration-admin shortcut. The backend keeps the shortcut disabled by default and enforces the fixed demo identity, exact Amplify origin, per-IP rate limit, and security audit before issuing an ordinary session.
+
 ### Data
 
 RDS and EFS live in isolated private subnets across two availability zones. RDS is non-public and accepts PostgreSQL only from ECS. The prototype keeps one small single-AZ database instance, but enables seven-day automated backups, deletion protection, encryption, controlled maintenance windows, and a final snapshot requirement.
