@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 2026-08-13 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
+상태: 2026-08-14 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
 
 이 문서는 `bootstrap/`과 `environments/prototype/`의 Terraform 전체를 시각적으로 설명합니다. 구성된 아키텍처를 나타내며, 해당 리소스가 현재 배포되어 있다는 증거는 아닙니다. 서비스 선정 이유는 [플랫폼 결정 문서](../prototype-platform/README.md), 운영 방법은 [배포 런북](../../implementations/prototype-deployment/README.md), 비용은 [비용 원장](../../operations/infrastructure-costs/README.ko.md)에서 확인합니다.
 
@@ -69,7 +69,7 @@ flowchart LR
     style external fill:#D9D9D9,stroke:#B3B3B3
 ```
 
-브라우저는 Amplify에서 정적 Vite SPA를 받은 뒤, 네이티브 앱과 같은 API base URL을 호출합니다. API Gateway는 백엔드의 유일한 퍼블릭 진입점입니다. `$default` route는 VPC Link와 Cloud Map service ARN을 사용하는 HTTP proxy integration입니다. ECS는 `pharmnote-prototype.internal` 프라이빗 namespace에 task IP와 port를 등록하고 해제합니다.
+브라우저는 Amplify에서 정적 Vite SPA를 받습니다. 확장자가 없는 client-side route는 HTTP 200으로 `/index.html`에 rewrite되고 정적 asset 확장자는 제외되므로, React Router route를 직접 열어도 누락된 asset 오류를 숨기지 않고 정상적으로 로드합니다. 브라우저와 네이티브 앱은 같은 API base URL을 호출합니다. API Gateway는 백엔드의 유일한 퍼블릭 진입점입니다. `$default` route는 VPC Link와 Cloud Map service ARN을 사용하는 HTTP proxy integration입니다. ECS는 `pharmnote-prototype.internal` 프라이빗 namespace에 task IP와 port를 등록하고 해제합니다.
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 

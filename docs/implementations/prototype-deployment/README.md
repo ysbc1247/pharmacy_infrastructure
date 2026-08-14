@@ -84,6 +84,8 @@ Set these in both infrastructure GitHub environments:
 
 The manual apply workflow accepts only the exact confirmation `APPLY` and uses the dedicated `prototype-apply` environment. Never configure AWS access keys.
 
+Amplify must keep the Terraform-managed `200` SPA rewrite from extensionless client routes to `/index.html`. The source expression excludes JavaScript, CSS, images, fonts, source maps, and other static file extensions so a missing asset remains an error. After apply, verify both `/` and a nested React Router path such as `/admin/products` return HTTP 200 and the same current `index.html`; an Amplify job marked `SUCCEED` is insufficient if nested navigation still returns 404.
+
 GitHub may issue either a legacy name-based OIDC subject or an immutable subject containing the owner and repository numeric IDs. The trust policies contain both exact forms and no wildcard IDs. Verify the configured IDs before changing repository ownership or replacing a repository:
 
 ```bash

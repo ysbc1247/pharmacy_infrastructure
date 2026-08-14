@@ -4,6 +4,7 @@
 
 - Keep this repository limited to the PharmNote prototype deployment platform. Application code belongs in the backend, frontend, and mobile repositories.
 - Use AWS Amplify Hosting for the static web build, API Gateway HTTPS through a VPC Link and AWS Cloud Map service discovery to ECS Fargate for the API, RDS PostgreSQL for relational data, ECR for images, and EFS for persisted private signature data. Do not add an ALB for the single prototype service.
+- Configure Amplify's SPA fallback as a `200` rewrite from extensionless client routes to `/index.html`, excluding static asset extensions. Never use a `404` or `404-200` fallback for React Router paths because direct navigation must return HTTP 200.
 - Use Expo EAS for native mobile builds, over-the-air updates, and store submission; mobile delivery configuration remains in the mobile repository.
 - Keep the prototype in `ap-northeast-2` by default and deliberately cost-minimal. ECS tasks may use public subnets and public IPs to avoid a NAT gateway, while API Gateway is the public API boundary and security groups keep the VPC Link, application, and database access narrow.
 - Keep the VPC Link, RDS, and EFS in isolated private subnets. Keep RDS non-public; only the ECS task security group may reach PostgreSQL.
