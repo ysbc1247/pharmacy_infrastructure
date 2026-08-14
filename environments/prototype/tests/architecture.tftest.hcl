@@ -100,6 +100,14 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "Amplify must return index.html with HTTP 200 for extensionless SPA routes without rewriting static assets."
   }
 
+  assert {
+    condition = one([
+      for entry in local.backend_environment : entry.value
+      if entry.name == "AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED"
+    ]) == "true"
+    error_message = "The prototype ECS task must explicitly enable the gated admin shortcut."
+  }
+
 }
 
 run "managed_custom_domain" {

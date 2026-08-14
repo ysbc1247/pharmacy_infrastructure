@@ -30,6 +30,7 @@
 - Start the ECS service at desired count zero so the first Terraform apply does not require a pre-existing image. The backend deployment workflow publishes the first image and raises desired count to one.
 - Use Liquibase `dev` contexts only for this prototype so the approved demonstration accounts and sample data exist. This must not become a production default.
 - Enable the backend tenant header for the prototype because Amplify and native mobile clients cannot rely on per-tenant DNS during this phase.
+- Enable `AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED` only in this prototype task definition. It exposes a passwordless demonstration-admin session only through the backend's fixed tenant/user, exact CORS origin, rate limit, and security-audit controls; never copy the flag into a production environment.
 - Persist `/var/lib/pharmnote/private-data` on EFS. Do not place private signature content in the container layer or a public object store.
 
 ## Architecture documentation

@@ -73,6 +73,8 @@ The browser receives the static Vite SPA from Amplify. Extensionless client-side
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 
+The task definition explicitly enables the prototype-only, passwordless demonstration-admin shortcut. The application remains responsible for its fixed `demo` tenant and administrator identity, exact frontend-origin check, per-IP rate limit, and security audit; the application default stays disabled so this Terraform exception cannot silently become a production default.
+
 ## 2. VPC, subnet, route, and security boundaries
 
 ```mermaid
