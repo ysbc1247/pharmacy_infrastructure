@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: source-backed documentation of the committed prototype architecture as of 2026-08-13.
+Status: source-backed documentation of the committed prototype architecture as of 2026-08-14.
 
 This document is the complete visual map of the Terraform in `bootstrap/` and `environments/prototype/`. It describes configured architecture, not proof that the resources are currently deployed. The [platform decision](../prototype-platform/README.md) explains why these services were selected, the [deployment runbook](../../implementations/prototype-deployment/README.md) explains how to operate them, and the [cost ledger](../../operations/infrastructure-costs/README.md) records their prices.
 
@@ -69,7 +69,7 @@ flowchart LR
     style external fill:#D9D9D9,stroke:#B3B3B3
 ```
 
-The browser receives the static Vite SPA from Amplify, then the browser and native app call the same API base URL. API Gateway exposes the only public backend ingress. Its `$default` route uses an HTTP proxy integration over the VPC Link and the Cloud Map service ARN. ECS registers and deregisters task IP/port targets in the `pharmnote-prototype.internal` private namespace.
+The browser receives the static Vite SPA from Amplify. Extensionless client-side routes are rewritten to `/index.html` with HTTP 200 while static asset extensions are excluded, so direct React Router navigation succeeds without masking a missing asset. The browser and native app then call the same API base URL. API Gateway exposes the only public backend ingress. Its `$default` route uses an HTTP proxy integration over the VPC Link and the Cloud Map service ARN. ECS registers and deregisters task IP/port targets in the `pharmnote-prototype.internal` private namespace.
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 

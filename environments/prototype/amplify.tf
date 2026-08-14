@@ -4,8 +4,8 @@ resource "aws_amplify_app" "web" {
   platform    = "WEB"
 
   custom_rule {
-    source = "/<*>"
-    status = "404-200"
+    source = "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>"
+    status = "200"
     target = "/index.html"
   }
 
