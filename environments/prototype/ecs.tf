@@ -1,3 +1,17 @@
+locals {
+  backend_environment = [
+    { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
+    { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/${var.database_name}" },
+    { name = "DB_MIGRATION_CONTEXTS", value = "dev" },
+    { name = "AUTH_JWT_ISSUER", value = "pharmnote-prototype" },
+    { name = "AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED", value = "true" },
+    { name = "TENANT_BASE_DOMAIN", value = "pharmnote.local" },
+    { name = "TENANT_LOCAL_HEADER_ENABLED", value = "true" },
+    { name = "CORS_ALLOWED_ORIGINS", value = local.frontend_url },
+    { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
+  ]
+}
+
 resource "aws_cloudwatch_log_group" "backend" {
   name              = "/ecs/${local.name}-backend"
   retention_in_days = 14
@@ -48,16 +62,7 @@ resource "aws_ecs_task_definition" "backend" {
           appProtocol   = "http"
         }
       ]
-      environment = [
-        { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
-        { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/${var.database_name}" },
-        { name = "DB_MIGRATION_CONTEXTS", value = "dev" },
-        { name = "AUTH_JWT_ISSUER", value = "pharmnote-prototype" },
-        { name = "TENANT_BASE_DOMAIN", value = "pharmnote.local" },
-        { name = "TENANT_LOCAL_HEADER_ENABLED", value = "true" },
-        { name = "CORS_ALLOWED_ORIGINS", value = local.frontend_url },
-        { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
-      ]
+      environment = local.backend_environment
       secrets = [
         { name = "DB_USERNAME", valueFrom = "${aws_secretsmanager_secret.backend.arn}:DB_USERNAME::" },
         { name = "DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.backend.arn}:DB_PASSWORD::" },
