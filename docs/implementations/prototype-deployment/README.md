@@ -71,7 +71,7 @@ aws iam list-open-id-connect-providers
 github_oidc_provider_arn = "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
 ```
 
-When that input is empty, bootstrap creates the provider. The bootstrap always creates KMS-encrypted state storage and the infrastructure role. Secure its local state; it is the recovery record for the remote-state control plane.
+When that input is empty, bootstrap creates the provider. The bootstrap always creates KMS-encrypted state storage and the infrastructure role. The role can manage the exact prototype tunnel operator group and only users under the dedicated operator path/name prefix, including their group policies, managed-policy attachment, and membership. It cannot create access keys or manage account-wide IAM users/groups. Secure bootstrap's local state; it is the recovery record for the remote-state control plane.
 
 ## 4. Configure infrastructure environments
 

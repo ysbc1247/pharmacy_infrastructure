@@ -219,6 +219,8 @@ flowchart LR
     oidc -->|"Exact subjects"| frontendRole
     terraformRole -->|"Plan and apply"| prototype
     terraformRole -->|"State and lock"| stateBucket
+    terraformRole -->|"Scoped user lifecycle"| tunnelUser
+    terraformRole -->|"Scoped group lifecycle"| tunnelGroup
     backendRole -->|"Push and scan"| ecr
     backendRole -->|"Register and update"| ecsService
     frontendRole -->|"Manual artifact deploy"| amplifyApp
@@ -233,7 +235,7 @@ flowchart LR
     style externalDelivery fill:#D9D9D9,stroke:#B3B3B3
 ```
 
-Bootstrap creates or reuses the account-wide GitHub OIDC provider, then creates the encrypted state bucket, KMS key/alias, and infrastructure role. The main environment uses the S3 backend key `prototype/terraform.tfstate` with native S3 locking; DynamoDB locking is intentionally absent.
+Bootstrap creates or reuses the account-wide GitHub OIDC provider, then creates the encrypted state bucket, KMS key/alias, and infrastructure role. The role may manage only the exact prototype tunnel operator group and dedicated operator user path/name prefix; this includes Terraform's group policy, managed-policy attachment, membership, and user lifecycle, but excludes access-key creation and account-wide user/group management. The main environment uses the S3 backend key `prototype/terraform.tfstate` with native S3 locking; DynamoDB locking is intentionally absent.
 
 The infrastructure repository exposes manual plan and apply workflows. Both use short-lived OIDC credentials. Apply additionally requires the exact text `APPLY` and the `prototype-apply` GitHub environment. The backend and frontend repositories use different roles with exact legacy and immutable GitHub subject claims:
 
@@ -314,7 +316,7 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
 | Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and the tunnel sidecar's four ECS Exec message-channel actions through task role |
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
-| Deployment identity | Repository-scoped backend and frontend OIDC roles/policies | No static AWS credentials |
+| Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |
 
