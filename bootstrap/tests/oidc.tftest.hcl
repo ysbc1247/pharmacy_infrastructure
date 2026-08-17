@@ -61,4 +61,17 @@ run "reuse_account_provider" {
     )
     error_message = "Infrastructure trust must allow exact legacy and immutable GitHub subjects without wildcard IDs."
   }
+
+  assert {
+    condition = (
+      contains(local.rds_tunnel_operator_group_actions, "iam:CreateGroup") &&
+      contains(local.rds_tunnel_operator_group_actions, "iam:PutGroupPolicy") &&
+      contains(local.rds_tunnel_operator_group_actions, "iam:AttachGroupPolicy") &&
+      contains(local.rds_tunnel_operator_user_actions, "iam:CreateUser") &&
+      contains(local.rds_tunnel_operator_user_actions, "iam:TagUser") &&
+      !contains(local.rds_tunnel_operator_user_actions, "iam:CreateAccessKey") &&
+      !contains(local.rds_tunnel_operator_group_actions, "iam:AttachRolePolicy")
+    )
+    error_message = "The Terraform role must manage only the scoped tunnel operator user/group lifecycle and must not create access keys or expand role attachments."
+  }
 }

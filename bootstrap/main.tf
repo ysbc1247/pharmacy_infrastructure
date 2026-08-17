@@ -9,6 +9,30 @@ locals {
     "repo:${var.github_owner}@${var.github_owner_id}/${var.infrastructure_repository}@${var.infrastructure_repository_id}:environment:prototype",
     "repo:${var.github_owner}@${var.github_owner_id}/${var.infrastructure_repository}@${var.infrastructure_repository_id}:environment:prototype-apply"
   ]
+  rds_tunnel_operator_group_actions = [
+    "iam:AddUserToGroup",
+    "iam:AttachGroupPolicy",
+    "iam:CreateGroup",
+    "iam:DeleteGroup",
+    "iam:DeleteGroupPolicy",
+    "iam:DetachGroupPolicy",
+    "iam:GetGroup",
+    "iam:GetGroupPolicy",
+    "iam:ListAttachedGroupPolicies",
+    "iam:ListGroupPolicies",
+    "iam:PutGroupPolicy",
+    "iam:RemoveUserFromGroup",
+    "iam:UpdateGroup"
+  ]
+  rds_tunnel_operator_user_actions = [
+    "iam:CreateUser",
+    "iam:DeleteUser",
+    "iam:GetUser",
+    "iam:ListGroupsForUser",
+    "iam:TagUser",
+    "iam:UntagUser",
+    "iam:UpdateUser"
+  ]
 }
 
 data "tls_certificate" "github_actions" {
@@ -167,6 +191,17 @@ data "aws_iam_policy_document" "terraform_iam_management" {
     ]
   }
 
+  statement {
+    sid       = "ManageRdsTunnelOperatorGroup"
+    actions   = local.rds_tunnel_operator_group_actions
+    resources = ["arn:aws:iam::*:group/${var.project_name}/prototype/${var.project_name}-prototype-rds-tunnel-operators"]
+  }
+
+  statement {
+    sid       = "ManageRdsTunnelOperatorUsers"
+    actions   = local.rds_tunnel_operator_user_actions
+    resources = ["arn:aws:iam::*:user/${var.project_name}/prototype/operators/${var.project_name}-prototype-rds-tunnel-*"]
+  }
 
   statement {
     sid       = "CreateRequiredServiceLinkedRoles"
