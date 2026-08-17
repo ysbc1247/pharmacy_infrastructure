@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+case "${5:-} ${6:-}" in
+  "sts get-caller-identity")
+    printf '876340401311\n'
+    ;;
+  "rds describe-db-instances")
+    printf 'mock.private.rds.amazonaws.com\t5432\tpharmnote\tpharmnote_app\tFalse\tavailable\n'
+    ;;
+  "secretsmanager get-secret-value")
+    printf '{"DB_USERNAME":"pharmnote_app","DB_PASSWORD":"test-only-password"}\n'
+    ;;
+  "ecs describe-services")
+    printf 'True\t1\t1\tACTIVE\n'
+    ;;
+  "ecs list-tasks")
+    printf '{"taskArns":["arn:aws:ecs:ap-northeast-2:876340401311:task/pharmnote-prototype/mock-task-id"]}\n'
+    ;;
+  "ecs describe-tasks")
+    jq -nc --arg agent_status "${MOCK_TASK_AGENT_STATUS:-STOPPED}" '{
+      tasks: [
+        {
+          taskArn: "arn:aws:ecs:ap-northeast-2:876340401311:task/pharmnote-prototype/mock-task-id",
+          lastStatus: "RUNNING",
+          enableExecuteCommand: true,
+          containers: [
+            {
+              name: "rds-tunnel",
+              runtimeId: "mock-task-id-1234567890",
+              managedAgents: [
+                {
+                  name: "ExecuteCommandAgent",
+                  lastStatus: $agent_status
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }'
+    ;;
+  *)
+    printf 'Unexpected mocked AWS call: %s\n' "$*" >&2
+    exit 1
+    ;;
+esac

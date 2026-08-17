@@ -7,7 +7,7 @@ readonly DEFAULT_REGION="ap-northeast-2"
 readonly DEFAULT_LOCAL_PORT="35432"
 readonly DEFAULT_CLUSTER="pharmnote-prototype"
 readonly DEFAULT_SERVICE="backend"
-readonly DEFAULT_CONTAINER="backend"
+readonly DEFAULT_CONTAINER="rds-tunnel"
 readonly DEFAULT_DB_IDENTIFIER="pharmnote-prototype-postgres"
 readonly DEFAULT_SECRET_ID="pharmnote-prototype/backend"
 
@@ -214,12 +214,17 @@ find_exec_task() {
       [
         .tasks[]
         | select(.lastStatus == "RUNNING" and .enableExecuteCommand == true)
+        | . as $task
+        | .containers[]
+        | select(.name == $container)
+        | select(any(.managedAgents[]?; .name == "ExecuteCommandAgent" and .lastStatus == "RUNNING"))
         | {
-            task_id: (.taskArn | split("/") | last),
-            runtime_id: ([.containers[] | select(.name == $container) | .runtimeId][0])
+            task_id: ($task.taskArn | split("/") | last),
+            runtime_id: .runtimeId
           }
         | select(.runtime_id != null and .runtime_id != "")
       ][0]
+      | select(. != null)
       | [.task_id, .runtime_id]
       | @tsv
     ')" || return 1
@@ -229,8 +234,8 @@ find_exec_task() {
 
 if ! exec_task_details="$(find_exec_task)"; then
   [[ "$refresh_task" == true ]] \
-    || die "No running ECS task has ECS Exec enabled. Re-run with --refresh-task to replace the task."
-  printf 'Replacing the backend task so it inherits ECS Exec...\n'
+    || die "No running RDS tunnel sidecar has a ready ECS Exec agent. Re-run with --refresh-task to replace the task."
+  printf 'Replacing the service task so the tunnel sidecar inherits ECS Exec...\n'
   aws_cmd ecs update-service \
     --cluster "$cluster_name" \
     --service "$service_name" \
@@ -238,10 +243,12 @@ if ! exec_task_details="$(find_exec_task)"; then
     --output json >/dev/null
   aws_cmd ecs wait services-stable --cluster "$cluster_name" --services "$service_name"
   exec_task_details="$(find_exec_task)" \
-    || die "The replacement task is running but ECS Exec is still unavailable"
+    || die "The replacement task is running but the RDS tunnel sidecar agent is still unavailable"
 fi
 
 IFS=$'\t' read -r task_id runtime_id <<<"$exec_task_details"
+[[ -n "$task_id" && -n "$runtime_id" ]] \
+  || die "ECS task selection returned an incomplete Session Manager target"
 printf 'ECS task:        %s\n' "$task_id"
 
 if [[ "$mode" == "check" ]]; then
