@@ -22,6 +22,7 @@ mock_provider "aws" {
       api_endpoint = "https://mock.execute-api.ap-northeast-2.amazonaws.com"
     }
   }
+
 }
 
 mock_provider "aws" {
@@ -147,6 +148,30 @@ run "aws_endpoints_without_domain_cost" {
   assert {
     condition     = output.rds_tunnel_container_name == "rds-tunnel"
     error_message = "RDS tunnel clients must target the dedicated writable sidecar."
+  }
+
+  assert {
+    condition = (
+      output.rds_tunnel_operator_iam_usernames["taechantnc"] == "pharmnote-prototype-rds-tunnel-taechantnc" &&
+      aws_iam_group_policy_attachment.rds_tunnel_local_login.policy_arn == "arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess"
+    )
+    error_message = "The invited teammate must receive a dedicated short-term local-login identity instead of a long-lived access key."
+  }
+
+  assert {
+    condition = (
+      local.rds_tunnel_operator_mfa_condition.variable == "aws:MultiFactorAuthPresent" &&
+      local.rds_tunnel_operator_mfa_condition.values == ["true"] &&
+      local.rds_tunnel_operator_session_document == "AWS-StartPortForwardingSessionToRemoteHost" &&
+      toset(local.rds_tunnel_operator_session_actions) == toset([
+        "ssm:StartSession",
+        "ssm:TerminateSession",
+        "ssmmessages:OpenDataChannel"
+      ]) &&
+      !contains(local.rds_tunnel_operator_read_actions, "ecs:UpdateService") &&
+      !contains(local.rds_tunnel_operator_read_actions, "ecs:ExecuteCommand")
+    )
+    error_message = "Teammate tunnel access must require MFA, use only the port-forwarding document and database secret, and exclude ECS mutation or shell execution."
   }
 
 }

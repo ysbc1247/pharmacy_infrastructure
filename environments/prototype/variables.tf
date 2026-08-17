@@ -90,6 +90,19 @@ variable "database_username" {
   default     = "pharmnote_app"
 }
 
+variable "rds_tunnel_operator_usernames" {
+  description = "GitHub usernames receiving dedicated IAM users for MFA-gated private RDS tunnel access. Login profiles are bootstrapped out of band so passwords never enter Terraform state."
+  type        = set(string)
+  default     = ["taechantnc"]
+
+  validation {
+    condition = alltrue([
+      for username in var.rds_tunnel_operator_usernames : can(regex("^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$", username))
+    ])
+    error_message = "Each RDS tunnel operator username must be a lowercase GitHub-style identifier up to 39 characters."
+  }
+}
+
 variable "database_instance_class" {
   description = "Minimal RDS instance class for the prototype."
   type        = string

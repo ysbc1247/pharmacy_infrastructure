@@ -58,6 +58,11 @@ output "rds_tunnel_container_name" {
   value       = local.rds_tunnel_container_name
 }
 
+output "rds_tunnel_operator_iam_usernames" {
+  description = "Dedicated IAM usernames allowed to authenticate locally and use the private RDS tunnel after MFA enrollment."
+  value       = { for github_user, operator in aws_iam_user.rds_tunnel_operator : github_user => operator.name }
+}
+
 output "database_endpoint" {
   description = "Private RDS PostgreSQL endpoint consumed through the approved ECS Session Manager tunnel."
   value       = aws_db_instance.postgres.address
