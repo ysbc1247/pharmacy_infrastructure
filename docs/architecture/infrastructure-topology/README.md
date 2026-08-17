@@ -160,6 +160,7 @@ Security groups are stateful, so response traffic is permitted without reverse i
 flowchart LR
     subgraph actors ["Operators and GitHub workflows"]
         operator["Authorized operator"]
+        dbOperator["Invited database operator"]
         infraActions["Infrastructure Actions"]
         backendActions["Backend Actions"]
         frontendActions["Frontend Actions"]
@@ -178,9 +179,12 @@ flowchart LR
         stateLock["Native S3 lockfile"]
     end
 
-    subgraph deploy ["Repository-scoped deployment roles"]
+    subgraph deploy ["Deployment and human access identities"]
         backendRole["Backend deploy role"]
         frontendRole["Frontend deploy role"]
+        tunnelUser["Dedicated tunnel IAM user"]
+        tunnelGroup["MFA-gated tunnel operator group"]
+        localLogin["AWS login temporary credentials"]
     end
 
     subgraph targets ["Deployment targets"]
@@ -188,6 +192,7 @@ flowchart LR
         ecr[("Immutable ECR images")]
         ecsService["ECS service and task definition"]
         amplifyApp["Amplify app and main branch"]
+        tunnelTarget["One DB secret and approved tunnel session"]
     end
 
     subgraph externalDelivery ["External mobile delivery"]
@@ -195,6 +200,10 @@ flowchart LR
     end
 
     operator -->|"Explicit apply"| bootstrapApply
+    dbOperator -->|"Password and MFA"| localLogin
+    tunnelUser -->|"Authorizes"| localLogin
+    tunnelUser -->|"Member"| tunnelGroup
+    localLogin -->|"Temporary credentials"| tunnelGroup
     bootstrapApply --> stateBucket
     bootstrapApply --> stateKey
     bootstrapApply --> oidc
@@ -213,6 +222,7 @@ flowchart LR
     backendRole -->|"Push and scan"| ecr
     backendRole -->|"Register and update"| ecsService
     frontendRole -->|"Manual artifact deploy"| amplifyApp
+    tunnelGroup -->|"Read and start session"| tunnelTarget
     prototype -.->|"Exports API URL"| expoEas
 
     style actors fill:#C2E5FF,stroke:#3DADFF
@@ -232,9 +242,11 @@ The infrastructure repository exposes manual plan and apply workflows. Both use 
 - the ECS execution role pulls the image, writes logs, and reads the one secret;
 - the ECS task role may mount and write only through the configured EFS access point and open the four required `ssmmessages` control/data channels used by the tunnel sidecar's ECS Exec agent.
 
+Human database operators are separate from deployment identities. Terraform creates one dedicated IAM user per approved GitHub username and places it in the tunnel operator group. The user changes a one-time console password, enrolls MFA, and uses AWS CLI `aws login` to receive temporary local credentials. The MFA-gated group can discover the one prototype service and RDS instance, read the one database secret, and start or terminate only its own `AWS-StartPortForwardingSessionToRemoteHost` sessions. It has no access key, ECS update, ECS interactive shell, deployment, or Terraform permission.
+
 Native mobile delivery remains outside Terraform and AWS deployment IAM. The mobile repository uses Expo EAS for builds, runtime-compatible updates, and store submission, and consumes the same `mobile_api_base_url` output as the web client.
 
-No workflow stores a long-lived AWS access key. Terraform outputs supply repository workflows with role ARNs, repository/app/cluster identifiers, and public URLs.
+No workflow or human operator stores a long-lived AWS access key. Terraform outputs supply repository workflows with role ARNs, repository/app/cluster identifiers, public URLs, and the generated tunnel operator IAM usernames.
 
 ## 4. Optional Route 53 and ACM domain path
 
@@ -301,6 +313,7 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Private files | Encrypted EFS, two mount targets, access point, automatic backup policy | General Purpose/bursting; Standard-IA transition after 30 days |
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
 | Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and the tunnel sidecar's four ECS Exec message-channel actions through task role |
+| Human database identity | Dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Temporary browser-authenticated local credentials; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
 | Deployment identity | Repository-scoped backend and frontend OIDC roles/policies | No static AWS credentials |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |

@@ -214,7 +214,7 @@ Route 53 도메인 등록, Route 53 hosted zone, ACM 인증서는 서로 다른 
 
 ### 직접 고정비가 없는 리소스
 
-현재 설계에서 다음 Terraform 리소스에는 독립적인 월 고정비가 없습니다. VPC, subnet, route table, internet gateway, security group, IAM role/policy, GitHub OIDC provider, 태스크가 실행되지 않는 ECS cluster/service/task definition, 비어 있는 ECR repository metadata, 사용하지 않는 API Gateway/API mapping, ACM DNS validation resource, 저장·전송이 없는 Amplify app/branch metadata, DB subnet group, EFS mount target/access point.
+현재 설계에서 다음 Terraform 리소스에는 독립적인 월 고정비가 없습니다. VPC, subnet, route table, internet gateway, security group, IAM user/group/role/policy, browser 기반 AWS local login, GitHub OIDC provider, 태스크가 실행되지 않는 ECS cluster/service/task definition, 비어 있는 ECR repository metadata, 사용하지 않는 API Gateway/API mapping, ACM DNS validation resource, 저장·전송이 없는 Amplify app/branch metadata, DB subnet group, EFS mount target/access point.
 
 “직접 고정비가 없음”은 “비용을 만들 수 없음”이 아닙니다. 이 리소스가 과금 서비스로 트래픽을 보내거나 유료 용량 생성을 허용할 수 있습니다.
 
@@ -270,6 +270,7 @@ aws ce get-cost-and-usage \
 | 2026-08-13 | 구성 확인 및 읽기 전용 관측 | 커밋된 Terraform의 최초 원장. 조사한 AWS CLI 컨텍스트에서 PharmNote 실제 리소스를 찾지 못함 | 정확한 청구액은 확인 불가. 적용 후 idle $22.77, 태스크 1개 24시간 실행 시 사용량 제외 $47.24 | 현재 없음 | Terraform `69094e2`, 2026-08-13 AWS Price List API 확인. Cost Explorer 미조회 |
 | 2026-08-17 | 구성 확인 및 읽기 전용 관측 | ECS Exec/Systems Manager private RDS 터널 추가. 올바른 profile에서 live RDS와 실행 중인 ECS task 1개 관측 | 별도 터널 고정비 없음. Task를 시작해야 할 때만 기존 Fargate/public IPv4 실행 시간 단가 적용 | 없음 | `feat/rds-session-tunnel-infrastructure`, `feat/rds-session-tunnel-cli`; 2026-08-17 AWS ECS, Fargate, Systems Manager 가격 확인. Cost Explorer 미조회 |
 | 2026-08-17 | 구성 수정 | AWS가 read-only backend container의 ECS Exec을 지원하지 않아 쓰기 가능한 non-essential sidecar로 분리 | 새 task capacity나 고정비 없음. Sidecar는 기존 Fargate 할당 공유 | 없음 | `fix/rds-tunnel-sidecar`, `fix/rds-tunnel-task-target`; Cost Explorer 미조회 |
+| 2026-08-17 | 접근 제어 구성 | Browser 기반 AWS CLI 임시 credential을 사용하는 MFA 강제 전용 IAM tunnel operator 추가 | IAM identity, policy, MFA 강제, AWS local login의 직접 고정비 없음 | 없음 | `feat/rds-tunnel-operator-iam`, `docs/rds-tunnel-teammate-onboarding`; Cost Explorer 미조회 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처
