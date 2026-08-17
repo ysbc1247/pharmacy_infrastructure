@@ -1,4 +1,9 @@
 locals {
+  backend_readonly_root_filesystem    = true
+  rds_tunnel_container_name           = "rds-tunnel"
+  rds_tunnel_image                    = "public.ecr.aws/amazonlinux/amazonlinux@sha256:97daa826f6597bd39ab9dee373290b6ce8220f1686fce5e83b51294a45f7484d"
+  rds_tunnel_readonly_root_filesystem = false
+
   backend_environment = [
     { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
     { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/${var.database_name}" },
@@ -81,7 +86,7 @@ resource "aws_ecs_task_definition" "backend" {
           readOnly      = false
         }
       ]
-      readonlyRootFilesystem = true
+      readonlyRootFilesystem = local.backend_readonly_root_filesystem
       linuxParameters = {
         initProcessEnabled = true
       }
@@ -99,6 +104,24 @@ resource "aws_ecs_task_definition" "backend" {
         timeout     = 5
         retries     = 3
         startPeriod = 90
+      }
+    },
+    {
+      name                   = local.rds_tunnel_container_name
+      image                  = local.rds_tunnel_image
+      essential              = false
+      command                = ["/bin/sh", "-c", "trap : TERM INT; sleep infinity & wait"]
+      readonlyRootFilesystem = local.rds_tunnel_readonly_root_filesystem
+      linuxParameters = {
+        initProcessEnabled = true
+      }
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.backend.name
+          awslogs-region        = var.aws_region
+          awslogs-stream-prefix = "rds-tunnel"
+        }
       }
     }
   ])

@@ -53,6 +53,11 @@ output "ecs_container_name" {
   value       = "backend"
 }
 
+output "rds_tunnel_container_name" {
+  description = "Writable sidecar container used only as the ECS Exec target for private RDS tunnels."
+  value       = local.rds_tunnel_container_name
+}
+
 output "database_endpoint" {
   description = "Private RDS PostgreSQL endpoint consumed through the approved ECS Session Manager tunnel."
   value       = aws_db_instance.postgres.address
