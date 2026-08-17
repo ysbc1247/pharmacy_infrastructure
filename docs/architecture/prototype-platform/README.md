@@ -23,7 +23,8 @@ flowchart LR
   GitHub["GitHub Actions via OIDC"] --> ECR["Immutable ECR images"]
   ECR --> ECS
   Operator["Authorized local DB operator"] --> SSM["Systems Manager port forwarding"]
-  SSM --> ECS
+  SSM --> Tunnel["Writable tunnel sidecar"]
+  Tunnel --> RDS
   GitHub --> Amplify
   GitHub --> Terraform["Terraform state in S3"]
   Expo["Expo EAS"] --> Mobile
@@ -57,7 +58,7 @@ Only this prototype task definition enables the backend's passwordless demonstra
 
 RDS and EFS live in isolated private subnets across two availability zones. RDS is non-public and accepts PostgreSQL only from ECS. The prototype keeps one small single-AZ database instance, but enables seven-day automated backups, deletion protection, encryption, controlled maintenance windows, and a final snapshot requirement.
 
-Local database administration reuses that same ECS-to-RDS path. An IAM-authenticated Systems Manager port-forwarding session targets an ECS task with ECS Exec enabled, and the operator connects only to the registered local loopback port. This was selected over a public RDS endpoint, bastion, Client VPN, or temporary security-group ingress because it adds no public database path or always-on infrastructure. Secrets Manager remains the credential source; the [RDS access runbook](../../operations/rds-access/README.md) defines the command and handling rules.
+Local database administration reuses that same task-to-RDS network path. An IAM-authenticated Systems Manager port-forwarding session targets the task's writable `rds-tunnel` sidecar, and the operator connects only to the registered local loopback port. The backend root filesystem remains read-only because AWS does not support ECS Exec on read-only container filesystems. The non-essential sidecar has a digest-pinned image, no application secrets, and no persistent mounts. This was selected over a public RDS endpoint, bastion, Client VPN, or temporary security-group ingress because it adds no public database path or always-on infrastructure. Secrets Manager remains the credential source; the [RDS access runbook](../../operations/rds-access/README.md) defines the command and handling rules.
 
 Private signatures live behind an encrypted EFS access point mounted at `/var/lib/pharmnote/private-data`. EFS automatic backups and `prevent_destroy` protect that data from task replacement and accidental Terraform teardown.
 

@@ -218,7 +218,7 @@ Route 53 도메인 등록, Route 53 hosted zone, ACM 인증서는 서로 다른 
 
 “직접 고정비가 없음”은 “비용을 만들 수 없음”이 아닙니다. 이 리소스가 과금 서비스로 트래픽을 보내거나 유료 용량 생성을 허용할 수 있습니다.
 
-ECS Exec과 Systems Manager 포트 포워딩 control path에는 별도의 ECS orchestration 요금이 없습니다. 이미 실행 중인 task를 통과하는 터널은 새 provisioned resource를 추가하지 않습니다. `scripts/rds-tunnel.sh --start-service`가 desired count를 `0`에서 `1`로 올리면 해당 task의 실행 시간 동안 기존 Fargate vCPU/memory와 public IPv4 단가가 적용되고 Fargate 최소 과금 시간 1분이 적용됩니다. 세션이 끝나면 script가 이전 desired count를 복원합니다. 이 터널은 bastion, NAT Gateway, Client VPN endpoint, public RDS 주소를 만들지 않습니다.
+ECS Exec과 Systems Manager 포트 포워딩 control path에는 별도의 ECS orchestration 요금이 없습니다. 쓰기 가능한 tunnel sidecar는 기존 0.5-vCPU/1-GiB task 할당 안에서 실행되므로 이미 실행 중인 task를 통과하는 터널은 새 provisioned resource나 task-level capacity 비용을 추가하지 않습니다. `scripts/rds-tunnel.sh --start-service`가 desired count를 `0`에서 `1`로 올리면 해당 task의 실행 시간 동안 기존 Fargate vCPU/memory와 public IPv4 단가가 적용되고 Fargate 최소 과금 시간 1분이 적용됩니다. 세션이 끝나면 script가 이전 desired count를 복원합니다. 이 터널은 bastion, NAT Gateway, Client VPN endpoint, public RDS 주소를 만들지 않습니다.
 
 ## 포함하지 않은 비용
 
@@ -269,6 +269,7 @@ aws ce get-cost-and-usage \
 | --- | --- | --- | ---: | ---: | --- |
 | 2026-08-13 | 구성 확인 및 읽기 전용 관측 | 커밋된 Terraform의 최초 원장. 조사한 AWS CLI 컨텍스트에서 PharmNote 실제 리소스를 찾지 못함 | 정확한 청구액은 확인 불가. 적용 후 idle $22.77, 태스크 1개 24시간 실행 시 사용량 제외 $47.24 | 현재 없음 | Terraform `69094e2`, 2026-08-13 AWS Price List API 확인. Cost Explorer 미조회 |
 | 2026-08-17 | 구성 확인 및 읽기 전용 관측 | ECS Exec/Systems Manager private RDS 터널 추가. 올바른 profile에서 live RDS와 실행 중인 ECS task 1개 관측 | 별도 터널 고정비 없음. Task를 시작해야 할 때만 기존 Fargate/public IPv4 실행 시간 단가 적용 | 없음 | `feat/rds-session-tunnel-infrastructure`, `feat/rds-session-tunnel-cli`; 2026-08-17 AWS ECS, Fargate, Systems Manager 가격 확인. Cost Explorer 미조회 |
+| 2026-08-17 | 구성 수정 | AWS가 read-only backend container의 ECS Exec을 지원하지 않아 쓰기 가능한 non-essential sidecar로 분리 | 새 task capacity나 고정비 없음. Sidecar는 기존 Fargate 할당 공유 | 없음 | `fix/rds-tunnel-sidecar`, `fix/rds-tunnel-task-target`; Cost Explorer 미조회 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처

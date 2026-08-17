@@ -218,7 +218,7 @@ The following Terraform resources do not add a standalone monthly line under the
 
 “No direct fixed charge” does not mean “cannot cause cost”: these resources can route traffic to metered services or authorize creation of billable capacity.
 
-ECS Exec and its Systems Manager port-forwarding control path add no separate ECS orchestration fee. A tunnel through an already-running task adds no new provisioned resource. If `scripts/rds-tunnel.sh --start-service` raises desired count from `0` to `1`, the existing Fargate vCPU/memory and public IPv4 rates accrue for that task's runtime, subject to Fargate's one-minute minimum; the script restores the previous desired count when the session exits. The tunnel does not create a bastion, NAT Gateway, Client VPN endpoint, or public RDS address.
+ECS Exec and its Systems Manager port-forwarding control path add no separate ECS orchestration fee. The writable tunnel sidecar runs inside the existing 0.5-vCPU/1-GiB task allocation, so a tunnel through an already-running task adds no new provisioned resource or task-level capacity charge. If `scripts/rds-tunnel.sh --start-service` raises desired count from `0` to `1`, the existing Fargate vCPU/memory and public IPv4 rates accrue for that task's runtime, subject to Fargate's one-minute minimum; the script restores the previous desired count when the session exits. The tunnel does not create a bastion, NAT Gateway, Client VPN endpoint, or public RDS address.
 
 ## What is not included
 
@@ -269,6 +269,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | --- | --- | --- | ---: | ---: | --- |
 | 2026-08-13 | Configured and read-only observed | Initial ledger for committed Terraform; no matching live PharmNote resources found in the inspected AWS CLI context | Exact charge unavailable; $22.77 if applied idle; $47.24 with one 24/7 task, before usage | None active | Terraform at `69094e2`; AWS Price List API checked 2026-08-13; Cost Explorer not queried |
 | 2026-08-17 | Configured and read-only observed | Added ECS Exec/Systems Manager private RDS tunnel; live RDS and one running ECS task observed in the intended profile | No separate fixed tunnel charge; existing Fargate/public IPv4 runtime rates apply only when a task must be started | None | `feat/rds-session-tunnel-infrastructure` and `feat/rds-session-tunnel-cli`; AWS ECS, Fargate, and Systems Manager pricing checked 2026-08-17; Cost Explorer not queried |
+| 2026-08-17 | Configured correction | Isolated ECS Exec in a writable, non-essential sidecar because AWS does not support it on the read-only backend container | No new task capacity or fixed charge; sidecar shares the existing Fargate allocation | None | `fix/rds-tunnel-sidecar` and `fix/rds-tunnel-task-target`; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources

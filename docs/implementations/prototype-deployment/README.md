@@ -39,6 +39,7 @@ terraform -chdir=environments/prototype test
 bash -n scripts/rds-tunnel.sh
 shellcheck scripts/rds-tunnel.sh
 ./scripts/rds-tunnel.sh --help
+scripts/tests/rds-tunnel.sh
 tflint --init
 tflint --recursive --format compact
 trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
@@ -112,10 +113,17 @@ Capture outputs:
 terraform -chdir=environments/prototype output
 ```
 
-After apply, an existing task must be replaced before it can inherit ECS Exec. Run the read-only check first, then use the documented rolling replacement only when requested:
+Terraform registers a new task-definition revision containing the `rds-tunnel` sidecar, while the backend deployment workflow owns the service's runtime task definition and application image. After applying a sidecar change, run the backend `Deploy prototype backend` workflow once so it renders the current immutable application image into the latest infrastructure definition and updates the service. Then run the read-only tunnel check:
 
 ```bash
+gh workflow run deploy-ecs.yml --repo ysbc1247/pharmacy_backend --ref main
+gh run list --repo ysbc1247/pharmacy_backend --workflow deploy-ecs.yml --limit 1
 ./scripts/rds-tunnel.sh check
+```
+
+If a task definition already contains the sidecar but the running task predates ECS Exec, use the documented rolling replacement:
+
+```bash
 ./scripts/rds-tunnel.sh start --refresh-task
 ```
 
