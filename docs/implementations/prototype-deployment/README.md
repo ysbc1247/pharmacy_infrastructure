@@ -1,6 +1,6 @@
 # Prototype deployment runbook
 
-This is the operator boundary for PharmNote infrastructure. Repository validation is safe; AWS writes require separate explicit authorization.
+This is the operator boundary for PharmNote infrastructure. Repository validation is safe; AWS writes require separate explicit authorization. Local database access is documented in the [private RDS access runbook](../../operations/rds-access/README.md).
 
 ## 1. Prerequisites
 
@@ -36,13 +36,16 @@ terraform -chdir=bootstrap test
 terraform -chdir=environments/prototype init -backend=false -input=false
 terraform -chdir=environments/prototype validate
 terraform -chdir=environments/prototype test
+bash -n scripts/rds-tunnel.sh
+shellcheck scripts/rds-tunnel.sh
+./scripts/rds-tunnel.sh --help
 tflint --init
 tflint --recursive --format compact
 trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, and an existing hosted zone is reused rather than duplicated.
+The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public.
 
 ## 3. Bootstrap — explicit authorization required
 
@@ -108,6 +111,15 @@ Capture outputs:
 ```bash
 terraform -chdir=environments/prototype output
 ```
+
+After apply, an existing task must be replaced before it can inherit ECS Exec. Run the read-only check first, then use the documented rolling replacement only when requested:
+
+```bash
+./scripts/rds-tunnel.sh check
+./scripts/rds-tunnel.sh start --refresh-task
+```
+
+Do not use AWS CLI to make RDS public or add a temporary database security-group rule. The [RDS access runbook](../../operations/rds-access/README.md) is the only approved local database path.
 
 ## 6. Activate a domain later
 

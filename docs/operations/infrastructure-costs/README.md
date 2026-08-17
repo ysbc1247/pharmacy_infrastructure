@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: configuration estimate; no PharmNote deployment was found in the AWS CLI context inspected on 2026-08-13.
+Status: configuration estimate with live RDS/ECS topology observed in the intended AWS profile on 2026-08-17; this is not an invoice.
 
 This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
 
@@ -10,7 +10,7 @@ This ledger is the cost companion to the [prototype architecture](../../architec
 
 | Item | Recorded value |
 | --- | --- |
-| Price verification date | 2026-08-13, Asia/Seoul |
+| Price verification date | 2026-08-13, Asia/Seoul; affected ECS/Systems Manager behavior rechecked 2026-08-17 |
 | Terraform baseline | `main` at `69094e2` before this ledger was added |
 | Primary region | Asia Pacific (Seoul), `ap-northeast-2` |
 | Secondary certificate region | US East (N. Virginia), `us-east-1` |
@@ -218,6 +218,8 @@ The following Terraform resources do not add a standalone monthly line under the
 
 “No direct fixed charge” does not mean “cannot cause cost”: these resources can route traffic to metered services or authorize creation of billable capacity.
 
+ECS Exec and its Systems Manager port-forwarding control path add no separate ECS orchestration fee. A tunnel through an already-running task adds no new provisioned resource. If `scripts/rds-tunnel.sh --start-service` raises desired count from `0` to `1`, the existing Fargate vCPU/memory and public IPv4 rates accrue for that task's runtime, subject to Fargate's one-minute minimum; the script restores the previous desired count when the session exits. The tunnel does not create a bastion, NAT Gateway, Client VPN endpoint, or public RDS address.
+
 ## What is not included
 
 - VAT, foreign-exchange spread, AWS credits, promotional Free Tier, Savings Plans, Reserved Instances, and enterprise discounts;
@@ -266,6 +268,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | Effective date | Evidence state | Change | Monthly estimate or observed charge | Annual/one-time charge | Source |
 | --- | --- | --- | ---: | ---: | --- |
 | 2026-08-13 | Configured and read-only observed | Initial ledger for committed Terraform; no matching live PharmNote resources found in the inspected AWS CLI context | Exact charge unavailable; $22.77 if applied idle; $47.24 with one 24/7 task, before usage | None active | Terraform at `69094e2`; AWS Price List API checked 2026-08-13; Cost Explorer not queried |
+| 2026-08-17 | Configured and read-only observed | Added ECS Exec/Systems Manager private RDS tunnel; live RDS and one running ECS task observed in the intended profile | No separate fixed tunnel charge; existing Fargate/public IPv4 runtime rates apply only when a task must be started | None | `feat/rds-session-tunnel-infrastructure` and `feat/rds-session-tunnel-cli`; AWS ECS, Fargate, and Systems Manager pricing checked 2026-08-17; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources
@@ -273,6 +276,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 - [AWS Price List Query API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-price-list-query-api.html)
 - [RDS for PostgreSQL pricing](https://aws.amazon.com/rds/postgresql/pricing/)
 - [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/)
+- [AWS Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/)
 - [Amazon VPC pricing](https://aws.amazon.com/vpc/pricing/)
 - [API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/)
 - [AWS Cloud Map pricing](https://aws.amazon.com/cloud-map/pricing/)

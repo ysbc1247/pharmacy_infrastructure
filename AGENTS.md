@@ -8,6 +8,7 @@
 - Use Expo EAS for native mobile builds, over-the-air updates, and store submission; mobile delivery configuration remains in the mobile repository.
 - Keep the prototype in `ap-northeast-2` by default and deliberately cost-minimal. ECS tasks may use public subnets and public IPs to avoid a NAT gateway, while API Gateway is the public API boundary and security groups keep the VPC Link, application, and database access narrow.
 - Keep the VPC Link, RDS, and EFS in isolated private subnets. Keep RDS non-public; only the ECS task security group may reach PostgreSQL.
+- Route local PostgreSQL access only through the ECS Exec and Systems Manager tunnel in `scripts/rds-tunnel.sh`. Never add a bastion host, public RDS endpoint, database ingress CIDR, SSH key, or alternate unregistered local port for routine operator access.
 - Let ECS manage Cloud Map task registration and deregistration. Do not add an empty `health_check_custom_config` block: AWS omits it on read and Terraform then proposes a destructive Cloud Map replacement on every subsequent plan.
 - Custom domains are optional. With no `domain_name`, retain the managed Amplify and API Gateway endpoints and create no public Route 53 or ACM resources. When enabled, use Route 53 DNS, an ACM certificate in `us-east-1` for Amplify, and a regional ACM certificate for API Gateway.
 
@@ -58,6 +59,9 @@ terraform -chdir=bootstrap validate
 terraform -chdir=bootstrap test
 terraform -chdir=environments/prototype init -backend=false
 terraform -chdir=environments/prototype validate
+terraform -chdir=environments/prototype test
+bash -n scripts/rds-tunnel.sh
+./scripts/rds-tunnel.sh --help
 ```
 
-Run the repository lint and security workflow as well when available. Record any check that cannot run rather than presenting it as passed.
+Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflow, and `./scripts/rds-tunnel.sh check` against the intended AWS profile when available. The live check is read-only but requires an applied ECS Exec configuration. Record any check that cannot run rather than presenting it as passed.

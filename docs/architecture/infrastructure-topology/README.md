@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: source-backed documentation of the committed prototype architecture as of 2026-08-14.
+Status: source-backed documentation of the committed prototype architecture as of 2026-08-17.
 
 This document is the complete visual map of the Terraform in `bootstrap/` and `environments/prototype/`. It describes configured architecture, not proof that the resources are currently deployed. The [platform decision](../prototype-platform/README.md) explains why these services were selected, the [deployment runbook](../../implementations/prototype-deployment/README.md) explains how to operate them, and the [cost ledger](../../operations/infrastructure-costs/README.md) records their prices.
 
@@ -22,6 +22,7 @@ flowchart LR
     subgraph client ["Clients"]
         browser["Web browser"]
         mobile["Expo mobile app"]
+        operator["Authorized local DB operator"]
     end
 
     subgraph gateway ["Public delivery"]
@@ -46,11 +47,14 @@ flowchart LR
     subgraph external ["External lifecycle and dependencies"]
         backups["AWS Backup"]
         dependencies["AWS APIs and HTTPS dependencies"]
+        sessionManager["Systems Manager port forwarding"]
     end
 
     browser -->|"Loads SPA"| amplify
     browser -->|"HTTPS API"| apiGateway
     mobile -->|"HTTPS API"| apiGateway
+    operator -->|"IAM-authenticated session"| sessionManager
+    sessionManager -->|"ECS Exec tunnel"| ecsBackend
     apiGateway -->|"HTTP proxy"| vpcLink
     vpcLink -->|"Discovers targets"| cloudMap
     cloudMap -->|"Registers SRV target"| ecsBackend
@@ -73,6 +77,8 @@ The browser receives the static Vite SPA from Amplify. Extensionless client-side
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 
+Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to an ECS task with ECS Exec enabled. The task resolves and connects to the private RDS endpoint over the existing backend-to-database security-group rule; the local client sees only `127.0.0.1:35432`. The password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
+
 The task definition explicitly enables the prototype-only, passwordless demonstration-admin shortcut. The application remains responsible for its fixed `demo` tenant and administrator identity, exact frontend-origin check, per-IP rate limit, and security audit; the application default stays disabled so this Terraform exception cannot silently become a production default.
 
 ## 2. VPC, subnet, route, and security boundaries
@@ -80,8 +86,10 @@ The task definition explicitly enables the prototype-only, passwordless demonstr
 ```mermaid
 flowchart LR
     internetClient["Internet clients"]
+    localOperator["Authorized local operator"]
     publicApi["Regional API Gateway"]
     awsEndpoints["AWS APIs and HTTPS dependencies"]
+    sessionManager["Systems Manager"]
 
     subgraph vpc ["VPC 10.42.0.0/16 in two availability zones"]
         internetGateway["Internet Gateway"]
@@ -103,6 +111,8 @@ flowchart LR
     end
 
     internetClient -->|"HTTPS"| publicApi
+    localOperator -->|"IAM session"| sessionManager
+    sessionManager -->|"ECS Exec data channels"| ecsTasks
     publicApi -->|"Private integration"| linkEnis
     linkEnis -->|"SG 8080"| ecsTasks
     ecsTasks -->|"SG 5432"| rdsInstance
@@ -126,6 +136,8 @@ flowchart LR
 The two public and two private subnet CIDRs are derived from the VPC CIDR and the first two available AZs. Public subnets map public IPs and share a route table with `0.0.0.0/0` through the internet gateway. Private subnets share a route table with no default route. There is no NAT Gateway and no interface VPC endpoint.
 
 Fargate uses public subnets and a public IP only for outbound HTTPS. A public IP does not make port `8080` publicly reachable because the backend security group accepts it only from the VPC Link security group. RDS remains non-public and Single-AZ, although its subnet group spans both private subnets. EFS has one private mount target per AZ.
+
+ECS Exec uses the task's existing outbound HTTPS path to Systems Manager; it adds no inbound security-group rule. Port-forwarded PostgreSQL traffic originates inside the backend task network boundary and reaches RDS through the same TCP `5432` rule as the application. No direct Internet-to-RDS path exists.
 
 ### Security-group contract
 
@@ -216,7 +228,7 @@ The infrastructure repository exposes manual plan and apply workflows. Both use 
 - the backend role may publish and inspect the one ECR repository, register task definitions, update the one ECS service, and pass only the execution and task roles;
 - the frontend role may create/start Amplify deployments and read jobs only for the app, `main` branch, deployments, and jobs;
 - the ECS execution role pulls the image, writes logs, and reads the one secret;
-- the ECS task role may mount and write only through the configured EFS access point.
+- the ECS task role may mount and write only through the configured EFS access point and open the four required `ssmmessages` control/data channels for ECS Exec.
 
 Native mobile delivery remains outside Terraform and AWS deployment IAM. The mobile repository uses Expo EAS for builds, runtime-compatible updates, and store submission, and consumes the same `mobile_api_base_url` output as the web client.
 
@@ -280,13 +292,13 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Network | VPC, internet gateway, two public subnets, two private subnets, public/private route tables and associations | `ap-northeast-2`, first two available AZs |
 | Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | Public API to private integration; 50 requests/second rate and 100 burst |
 | Web | Amplify app and `main` branch | Static manual artifact deployment; auto-build disabled |
-| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition, Fargate service, backend log group | Desired count starts at `0`; deployment owns later count and revisions |
+| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition, ECS-Exec-enabled Fargate service, backend log group | Desired count starts at `0`; deployment owns later count and revisions |
 | Discovery | Cloud Map private DNS namespace and SRV service | ECS owns instance registration and deregistration |
 | Images | Immutable ECR repository and lifecycle policy | Scan on push; retain most recent 20 images |
 | Relational data | DB subnet group and encrypted RDS PostgreSQL | Private, Single-AZ, 20 GiB gp3, autoscaling ceiling 50 GiB, seven-day backups |
 | Private files | Encrypted EFS, two mount targets, access point, automatic backup policy | General Purpose/bursting; Standard-IA transition after 30 days |
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
-| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS access through task role |
+| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and four ECS Exec message-channel actions through task role |
 | Deployment identity | Repository-scoped backend and frontend OIDC roles/policies | No static AWS credentials |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |
@@ -316,6 +328,7 @@ If one of these components is introduced, update both topology documents, the pl
 | RDS, EFS, secrets, ECR, and Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | Optional domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
 | Deployment roles and exported contracts | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
+| Private RDS operator access | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |
 
 Every architecture change must update Mermaid nodes and edges from source, keep this file synchronized with [the Korean version](README.ko.md), and distinguish current, optional, runtime-owned, and explicitly absent components. Do not add a node merely because an AWS service is mentioned in prose; it must be created, called, or required by the committed configuration.

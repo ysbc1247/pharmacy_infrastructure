@@ -35,6 +35,12 @@ jobs:
       - name: Check formatting
         run: terraform fmt -check -recursive
 
+      - name: Validate operator scripts
+        run: |
+          bash -n scripts/rds-tunnel.sh
+          shellcheck scripts/rds-tunnel.sh
+          ./scripts/rds-tunnel.sh --help >/dev/null
+
       - name: Initialize and validate bootstrap
         run: |
           terraform -chdir=bootstrap init -backend=false -input=false

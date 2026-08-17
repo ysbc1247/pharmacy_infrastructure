@@ -1,0 +1,104 @@
+# Private RDS access from a local Mac
+
+Status: operational contract for the PharmNote prototype as of 2026-08-17.
+
+PharmNote PostgreSQL is intentionally private. It has no public route or public security-group ingress. Local access uses AWS Systems Manager port forwarding through the running ECS backend task, which already has the only approved security-group path to RDS. This avoids a bastion host, VPN, NAT Gateway, SSH key, and public database endpoint.
+
+## Connection settings
+
+| Client field | Value |
+| --- | --- |
+| AWS profile | `theokim-personal` |
+| AWS region | `ap-northeast-2` |
+| Host after the tunnel starts | `127.0.0.1` |
+| Local port | `35432` |
+| Database | `pharmnote` |
+| Username | `pharmnote_app` |
+| Password | Key `DB_PASSWORD` in Secrets Manager secret `pharmnote-prototype/backend` |
+| SSL mode | `require` |
+
+The RDS hostname and password are discovered at runtime and are not committed. The script also verifies that the RDS master username matches the secret before it opens a tunnel.
+
+## Prerequisites
+
+- AWS CLI authenticated through the `theokim-personal` profile.
+- Session Manager plugin for the AWS CLI.
+- `jq`, `lsof`, and macOS `pbcopy` for password copying.
+- The merged infrastructure configuration must have been applied so the ECS service has ECS Exec enabled and its task role has the four `ssmmessages` channel permissions.
+
+Verify the local tools:
+
+```bash
+aws --version
+session-manager-plugin --version
+jq --version
+aws sts get-caller-identity --profile theokim-personal
+```
+
+## Connect
+
+From the infrastructure repository:
+
+```bash
+cd /Users/theokim/Documents/github/pharmacy_project/pharmacy_infrastructure
+
+# Read-only readiness check; never prints the password.
+./scripts/rds-tunnel.sh check
+
+# Copy the current password to the macOS clipboard without printing it.
+./scripts/rds-tunnel.sh password
+
+# Open the tunnel in the foreground.
+./scripts/rds-tunnel.sh start
+```
+
+Keep the tunnel terminal open. In a second terminal or a database GUI, connect to `127.0.0.1:35432`, database `pharmnote`, user `pharmnote_app`, with SSL mode `require`. For `psql`:
+
+```bash
+psql 'host=127.0.0.1 port=35432 dbname=pharmnote user=pharmnote_app sslmode=require'
+```
+
+Paste the clipboard password when prompted. Press Ctrl-C in the first terminal to close the tunnel.
+
+### When the backend is stopped
+
+The script does not start billable compute unless explicitly requested. To start one task for the session and automatically restore desired count `0` when the tunnel closes:
+
+```bash
+./scripts/rds-tunnel.sh start --start-service
+```
+
+### When a pre-change task is still running
+
+After the first infrastructure apply, an already-running task can still lack ECS Exec. Replace it once, then open the tunnel:
+
+```bash
+./scripts/rds-tunnel.sh start --refresh-task
+```
+
+This performs an ECS rolling deployment. Use it only when the readiness check reports that no running task has ECS Exec enabled.
+
+## GUI example
+
+Use these values in DataGrip, DBeaver, TablePlus, or another PostgreSQL client:
+
+- host: `127.0.0.1`
+- port: `35432`
+- database: `pharmnote`
+- user: `pharmnote_app`
+- password: run `./scripts/rds-tunnel.sh password`, then paste
+- SSL: require encryption; hostname verification is not used because the client connects to loopback
+
+Do not use the private RDS hostname as the GUI host. The GUI must connect to the local end of the Session Manager tunnel.
+
+## Safety and troubleshooting
+
+- Never commit the password, place it in shell history, or store it in a `.env` file. Retrieve it when needed from Secrets Manager.
+- Local port `35432` is immutable for this project. If another process occupies it, stop that process; do not silently choose another project port. A one-off override is available as `--local-port`, but it does not change the registered project port.
+- `ECS Exec is disabled`: merge and explicitly apply the infrastructure change before retrying.
+- `No running ECS task has ECS Exec enabled`: retry with `--refresh-task` after the service-level change is applied.
+- `desired count is zero`: retry with `--start-service`; the script restores the prior count on exit.
+- `TargetNotConnected`: confirm the task is healthy, its public-subnet HTTPS egress works, and its task role contains the four `ssmmessages` actions.
+- `AccessDeniedException`: the selected AWS identity needs read-only RDS/ECS discovery, `secretsmanager:GetSecretValue`, Session Manager start/terminate permissions, and the ECS update permissions only when using `--start-service` or `--refresh-task`.
+
+The tunnel creates no database ingress rule. Session Manager traffic is authenticated through AWS IAM and CloudTrail records the control-plane session activity. Database authorization still uses the current RDS username and password.
