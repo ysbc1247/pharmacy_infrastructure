@@ -55,27 +55,40 @@ data "aws_iam_policy_document" "rds_tunnel_operator_self_service" {
     sid = "ViewOwnCredentialRequirements"
     actions = [
       "iam:GetAccountPasswordPolicy",
+      "iam:GetAccountSummary",
+      "iam:ListAccountAliases",
       "iam:ListVirtualMFADevices"
     ]
     resources = ["*"]
   }
 
   statement {
-    sid = "ManageOwnPasswordAndMFA"
+    sid = "ManageOwnPassword"
     actions = [
       "iam:ChangePassword",
+      "iam:GetUser"
+    ]
+    resources = ["arn:aws:iam::*:user/${var.project_name}/${var.environment}/operators/$${aws:username}"]
+  }
+
+  statement {
+    sid = "CreateOwnVirtualMFADevice"
+    actions = [
       "iam:CreateVirtualMFADevice",
+      "iam:DeleteVirtualMFADevice"
+    ]
+    resources = ["arn:aws:iam::*:mfa/$${aws:username}"]
+  }
+
+  statement {
+    sid = "ManageOwnUserMFA"
+    actions = [
       "iam:DeactivateMFADevice",
-      "iam:DeleteVirtualMFADevice",
       "iam:EnableMFADevice",
-      "iam:GetUser",
       "iam:ListMFADevices",
       "iam:ResyncMFADevice"
     ]
-    resources = [
-      "arn:aws:iam::*:mfa/$${aws:username}",
-      "arn:aws:iam::*:user/${var.project_name}/${var.environment}/operators/$${aws:username}"
-    ]
+    resources = ["arn:aws:iam::*:user/${var.project_name}/${var.environment}/operators/$${aws:username}"]
   }
 }
 
