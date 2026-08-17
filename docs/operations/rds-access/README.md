@@ -8,7 +8,7 @@ PharmNote PostgreSQL is intentionally private. It has no public route or public 
 
 | Client field | Value |
 | --- | --- |
-| AWS profile | `theokim-personal` |
+| AWS profile | Owner: `theokim-personal`; invited operator: `pharmnote-tunnel` |
 | AWS region | `ap-northeast-2` |
 | Host after the tunnel starts | `127.0.0.1` |
 | Local port | `35432` |
@@ -18,6 +18,8 @@ PharmNote PostgreSQL is intentionally private. It has no public route or public 
 | SSL mode | `require` |
 
 The RDS hostname and password are discovered at runtime and are not committed. The script also verifies that the RDS master username matches the secret before it opens a tunnel.
+
+Invited operators must follow the [teammate setup README](teammate/README.md). Their dedicated IAM identity and tunnel permissions are persistent and remain available until the operator is deliberately removed from Terraform. For each work session, they authenticate through browser-based `aws login`; the renewable local session credentials expire, but the operator's access does not. MFA is required before any database metadata, secret, or Session Manager action is authorized. Operators cannot scale or redeploy the ECS service.
 
 ## Prerequisites
 
@@ -101,5 +103,25 @@ Do not use the private RDS hostname as the GUI host. The GUI must connect to the
 - `desired count is zero`: retry with `--start-service`; the script restores the prior count on exit.
 - `TargetNotConnected`: confirm the task is healthy, its public-subnet HTTPS egress works, and its task role contains the four `ssmmessages` actions.
 - `AccessDeniedException`: the selected AWS identity needs read-only RDS/ECS discovery, `secretsmanager:GetSecretValue`, Session Manager start/terminate permissions, and the ECS update permissions only when using `--start-service` or `--refresh-task`.
+
+## Owner: bootstrap a new operator login
+
+Terraform owns the IAM user, group membership, and policies. It intentionally does not own a console password, because putting a login profile in Terraform would place password material in Terraform state. After the IAM change is merged and applied, create the one-time login profile without printing the password:
+
+```bash
+operator_username='pharmnote-prototype-rds-tunnel-taechantnc'
+one_time_password="$(openssl rand -base64 32)"
+
+aws iam create-login-profile \
+  --profile theokim-personal \
+  --user-name "$operator_username" \
+  --password "$one_time_password" \
+  --password-reset-required >/dev/null
+
+printf '%s' "$one_time_password" | pbcopy
+unset one_time_password
+```
+
+Send the console URL, IAM username, and clipboard password through a private channel. The operator must change it and enroll MFA immediately. Never create an IAM access key for this user.
 
 The tunnel creates no database ingress rule. Session Manager traffic is authenticated through AWS IAM and CloudTrail records the control-plane session activity. Database authorization still uses the current RDS username and password.

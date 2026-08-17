@@ -214,7 +214,7 @@ Route 53 registration, Route 53 hosted zones, and ACM certificates are three dif
 
 ### Resources with no direct fixed charge
 
-The following Terraform resources do not add a standalone monthly line under the current design: VPC, subnets, route tables, internet gateway, security groups, IAM roles/policies, GitHub OIDC provider, ECS cluster/service/task definition while no task runs, ECR repository metadata while empty, API Gateway/API mapping while unused, ACM DNS validation resources, Amplify app/branch metadata before storage or transfer, DB subnet group, and EFS mount targets/access point.
+The following Terraform resources do not add a standalone monthly line under the current design: VPC, subnets, route tables, internet gateway, security groups, IAM users/groups/roles/policies, browser-based AWS local login, GitHub OIDC provider, ECS cluster/service/task definition while no task runs, ECR repository metadata while empty, API Gateway/API mapping while unused, ACM DNS validation resources, Amplify app/branch metadata before storage or transfer, DB subnet group, and EFS mount targets/access point.
 
 “No direct fixed charge” does not mean “cannot cause cost”: these resources can route traffic to metered services or authorize creation of billable capacity.
 
@@ -270,6 +270,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | 2026-08-13 | Configured and read-only observed | Initial ledger for committed Terraform; no matching live PharmNote resources found in the inspected AWS CLI context | Exact charge unavailable; $22.77 if applied idle; $47.24 with one 24/7 task, before usage | None active | Terraform at `69094e2`; AWS Price List API checked 2026-08-13; Cost Explorer not queried |
 | 2026-08-17 | Configured and read-only observed | Added ECS Exec/Systems Manager private RDS tunnel; live RDS and one running ECS task observed in the intended profile | No separate fixed tunnel charge; existing Fargate/public IPv4 runtime rates apply only when a task must be started | None | `feat/rds-session-tunnel-infrastructure` and `feat/rds-session-tunnel-cli`; AWS ECS, Fargate, and Systems Manager pricing checked 2026-08-17; Cost Explorer not queried |
 | 2026-08-17 | Configured correction | Isolated ECS Exec in a writable, non-essential sidecar because AWS does not support it on the read-only backend container | No new task capacity or fixed charge; sidecar shares the existing Fargate allocation | None | `fix/rds-tunnel-sidecar` and `fix/rds-tunnel-task-target`; Cost Explorer not queried |
+| 2026-08-17 | Configured access control | Added a dedicated MFA-gated IAM tunnel operator using temporary browser-based AWS CLI login credentials | No direct fixed charge for IAM identity, policies, MFA enforcement, or AWS local login | None | `feat/rds-tunnel-operator-iam` and `docs/rds-tunnel-teammate-onboarding`; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources

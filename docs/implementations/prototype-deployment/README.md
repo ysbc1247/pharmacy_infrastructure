@@ -113,6 +113,8 @@ Capture outputs:
 terraform -chdir=environments/prototype output
 ```
 
+For a newly provisioned human RDS tunnel operator, create the one-time console login profile only after apply. Keep the generated password out of logs and Terraform state; use the exact owner command in the [RDS access runbook](../../operations/rds-access/README.md#owner-bootstrap-a-new-operator-login). The teammate then follows the [teammate setup README](../../operations/rds-access/teammate/README.md), changes the password, enrolls MFA, and uses temporary `aws login` credentials.
+
 Terraform registers a new task-definition revision containing the `rds-tunnel` sidecar, while the backend deployment workflow owns the service's runtime task definition and application image. After applying a sidecar change, run the backend `Deploy prototype backend` workflow once so it renders the current immutable application image into the latest infrastructure definition and updates the service. Then run the read-only tunnel check:
 
 ```bash

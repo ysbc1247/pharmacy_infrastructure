@@ -160,6 +160,7 @@ Security group은 stateful이므로 반대 방향 ingress rule 없이 응답 트
 flowchart LR
     subgraph actors ["운영자와 GitHub workflow"]
         operator["승인된 운영자"]
+        dbOperator["초대된 데이터베이스 운영자"]
         infraActions["Infrastructure Actions"]
         backendActions["Backend Actions"]
         frontendActions["Frontend Actions"]
@@ -178,9 +179,12 @@ flowchart LR
         stateLock["S3 native lockfile"]
     end
 
-    subgraph deploy ["저장소 범위 배포 role"]
+    subgraph deploy ["배포 및 사용자 접근 identity"]
         backendRole["Backend deploy role"]
         frontendRole["Frontend deploy role"]
+        tunnelUser["전용 tunnel IAM user"]
+        tunnelGroup["MFA가 강제된 tunnel operator group"]
+        localLogin["AWS login 임시 credential"]
     end
 
     subgraph targets ["배포 대상"]
@@ -188,6 +192,7 @@ flowchart LR
         ecr[("Immutable ECR image")]
         ecsService["ECS service와 task definition"]
         amplifyApp["Amplify app과 main branch"]
+        tunnelTarget["DB secret 하나와 승인된 tunnel session"]
     end
 
     subgraph externalDelivery ["외부 모바일 전달"]
@@ -195,6 +200,10 @@ flowchart LR
     end
 
     operator -->|"명시적 apply"| bootstrapApply
+    dbOperator -->|"Password와 MFA"| localLogin
+    tunnelUser -->|"인증"| localLogin
+    tunnelUser -->|"소속"| tunnelGroup
+    localLogin -->|"임시 credential"| tunnelGroup
     bootstrapApply --> stateBucket
     bootstrapApply --> stateKey
     bootstrapApply --> oidc
@@ -213,6 +222,7 @@ flowchart LR
     backendRole -->|"Push와 scan"| ecr
     backendRole -->|"등록과 update"| ecsService
     frontendRole -->|"수동 artifact 배포"| amplifyApp
+    tunnelGroup -->|"조회 및 session 시작"| tunnelTarget
     prototype -.->|"API URL output"| expoEas
 
     style actors fill:#C2E5FF,stroke:#3DADFF
@@ -232,9 +242,11 @@ Infrastructure 저장소는 수동 plan과 apply workflow를 제공합니다. �
 - ECS execution role은 image를 가져오고 로그를 기록하며 secret 하나를 읽습니다.
 - ECS task role은 지정된 EFS access point를 통해서만 mount와 write를 수행하고, tunnel sidecar의 ECS Exec agent가 사용하는 `ssmmessages` control/data channel 4개만 열 수 있습니다.
 
+사용자 데이터베이스 운영자는 배포 identity와 분리합니다. Terraform은 승인된 GitHub username마다 영구 전용 IAM user를 만들고 tunnel operator group에 포함하며, 운영자를 Terraform에서 명시적으로 제거할 때까지 이 접근 권한을 유지합니다. 사용자는 일회성 console password를 변경하고 MFA를 등록한 뒤 AWS CLI `aws login`으로 갱신 가능한 로컬 session credential을 받습니다. Login session이 만료되어도 운영자를 다시 provision하지 않고 재인증하면 됩니다. MFA가 강제된 group은 prototype service와 RDS instance를 조회하고, database secret 하나를 읽고, 본인이 시작한 `AWS-StartPortForwardingSessionToRemoteHost` session만 시작하거나 종료할 수 있습니다. Access key, ECS update, ECS interactive shell, 배포, Terraform 권한은 없습니다.
+
 Native mobile 전달은 Terraform과 AWS deployment IAM의 범위 밖입니다. Mobile 저장소는 build, runtime-compatible update, store submission에 Expo EAS를 사용하고, web client와 같은 `mobile_api_base_url` output을 사용합니다.
 
-어떤 workflow도 장기 AWS access key를 저장하지 않습니다. Terraform output이 각 저장소 workflow에 role ARN, repository/app/cluster 식별자, public URL을 제공합니다.
+어떤 workflow나 사용자 운영자도 장기 AWS access key를 저장하지 않습니다. Terraform output이 각 저장소 workflow에 role ARN, repository/app/cluster 식별자, public URL, 생성된 tunnel operator IAM username을 제공합니다.
 
 ## 4. 선택적 Route 53과 ACM 도메인 경로
 
@@ -301,6 +313,7 @@ Amplify 인증서는 `us-east-1`, Regional API Gateway 인증서는 `ap-northeas
 | Private file | 암호화된 EFS, mount target 2개, access point, 자동 backup policy | General Purpose/bursting, 30일 후 Standard-IA 전환 |
 | Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
 | Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 tunnel sidecar의 ECS Exec message-channel action 4개 수행 |
+| 사용자 데이터베이스 identity | 영구 전용 tunnel IAM user, operator group, MFA 강제 inline policy, `SignInLocalDevelopmentAccess` attachment | 갱신 가능한 browser 인증 로컬 session 사용. Secret 하나와 승인된 port-forwarding session만 허용. Console login profile은 Terraform state 외부에서 관리 |
 | Deployment identity | 저장소 범위 backend/frontend OIDC role과 policy | Static AWS credential 없음 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 선택적 DNS/TLS | 새 public hosted zone 또는 기존 zone, ACM 인증서 2개와 validation, Amplify domain association, API custom domain/mapping, A/AAAA alias | `domain_name`을 설정할 때만 생성 |
