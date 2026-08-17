@@ -219,6 +219,8 @@ flowchart LR
     oidc -->|"정확한 subject"| frontendRole
     terraformRole -->|"Plan과 apply"| prototype
     terraformRole -->|"State와 lock"| stateBucket
+    terraformRole -->|"범위 제한 user lifecycle"| tunnelUser
+    terraformRole -->|"범위 제한 group lifecycle"| tunnelGroup
     backendRole -->|"Push와 scan"| ecr
     backendRole -->|"등록과 update"| ecsService
     frontendRole -->|"수동 artifact 배포"| amplifyApp
@@ -233,7 +235,7 @@ flowchart LR
     style externalDelivery fill:#D9D9D9,stroke:#B3B3B3
 ```
 
-Bootstrap은 계정 공용 GitHub OIDC provider를 생성하거나 재사용한 뒤, 암호화된 state bucket, KMS key/alias, infrastructure role을 만듭니다. Main environment는 `prototype/terraform.tfstate` S3 backend key와 S3 native locking을 사용하며, DynamoDB locking은 의도적으로 사용하지 않습니다.
+Bootstrap은 계정 공용 GitHub OIDC provider를 생성하거나 재사용한 뒤, 암호화된 state bucket, KMS key/alias, infrastructure role을 만듭니다. 이 role은 정확한 prototype tunnel operator group과 전용 operator user path/name prefix만 관리할 수 있습니다. Terraform에 필요한 group policy, managed-policy attachment, membership, user lifecycle은 포함하지만 access key 생성과 account 전체 user/group 관리는 제외합니다. Main environment는 `prototype/terraform.tfstate` S3 backend key와 S3 native locking을 사용하며, DynamoDB locking은 의도적으로 사용하지 않습니다.
 
 Infrastructure 저장소는 수동 plan과 apply workflow를 제공합니다. 둘 다 단기 OIDC credential을 사용합니다. Apply는 정확한 문자열 `APPLY`와 `prototype-apply` GitHub environment 승인이 추가로 필요합니다. Backend와 frontend 저장소는 legacy 형식과 immutable 형식의 정확한 GitHub subject claim을 가진 서로 다른 role을 사용합니다.
 
@@ -314,7 +316,7 @@ Amplify 인증서는 `us-east-1`, Regional API Gateway 인증서는 `ap-northeas
 | Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
 | Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 tunnel sidecar의 ECS Exec message-channel action 4개 수행 |
 | 사용자 데이터베이스 identity | 영구 전용 tunnel IAM user, operator group, MFA 강제 inline policy, `SignInLocalDevelopmentAccess` attachment | 갱신 가능한 browser 인증 로컬 session 사용. Secret 하나와 승인된 port-forwarding session만 허용. Console login profile은 Terraform state 외부에서 관리 |
-| Deployment identity | 저장소 범위 backend/frontend OIDC role과 policy | Static AWS credential 없음 |
+| Deployment identity | 저장소 범위 infrastructure/backend/frontend OIDC role과 policy | Static AWS credential 없음. Infrastructure IAM 관리는 PharmNote role/policy와 정확한 tunnel operator group 및 전용 user prefix로 제한 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 선택적 DNS/TLS | 새 public hosted zone 또는 기존 zone, ACM 인증서 2개와 validation, Amplify domain association, API custom domain/mapping, A/AAAA alias | `domain_name`을 설정할 때만 생성 |
 
