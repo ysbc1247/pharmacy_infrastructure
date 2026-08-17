@@ -2,7 +2,7 @@
 
 Status: operational contract for the PharmNote prototype as of 2026-08-17.
 
-PharmNote PostgreSQL is intentionally private. It has no public route or public security-group ingress. Local access uses AWS Systems Manager port forwarding through the running ECS backend task, which already has the only approved security-group path to RDS. This avoids a bastion host, VPN, NAT Gateway, SSH key, and public database endpoint.
+PharmNote PostgreSQL is intentionally private. It has no public route or public security-group ingress. Local access uses AWS Systems Manager port forwarding through a writable, non-essential `rds-tunnel` sidecar in the running ECS backend task, which already has the only approved security-group path to RDS. The application container remains read-only and the tunnel sidecar receives no application secrets or persistent mounts. This avoids a bastion host, VPN, NAT Gateway, SSH key, and public database endpoint.
 
 ## Connection settings
 
@@ -24,7 +24,8 @@ The RDS hostname and password are discovered at runtime and are not committed. T
 - AWS CLI authenticated through the `theokim-personal` profile.
 - Session Manager plugin for the AWS CLI.
 - `jq`, `lsof`, and macOS `pbcopy` for password copying.
-- The merged infrastructure configuration must have been applied so the ECS service has ECS Exec enabled and its task role has the four `ssmmessages` channel permissions.
+- The merged infrastructure configuration must have been applied so the ECS service has ECS Exec enabled, its task role has the four `ssmmessages` channel permissions, and the task definition contains the writable `rds-tunnel` sidecar.
+- After the sidecar's first infrastructure apply, the backend deployment workflow must run once to combine the latest task-definition structure with the current immutable backend image and update the service.
 
 Verify the local tools:
 
@@ -70,13 +71,13 @@ The script does not start billable compute unless explicitly requested. To start
 
 ### When a pre-change task is still running
 
-After the first infrastructure apply, an already-running task can still lack ECS Exec. Replace it once, then open the tunnel:
+If the active task definition already contains `rds-tunnel` but the running task predates ECS Exec, replace it once, then open the tunnel:
 
 ```bash
 ./scripts/rds-tunnel.sh start --refresh-task
 ```
 
-This performs an ECS rolling deployment. Use it only when the readiness check reports that no running task has ECS Exec enabled.
+This performs an ECS rolling deployment. Use it only when the readiness check reports that no running tunnel sidecar has a ready ECS Exec agent. It cannot add a missing sidecar; apply the infrastructure and run the backend deployment first.
 
 ## GUI example
 
@@ -96,7 +97,7 @@ Do not use the private RDS hostname as the GUI host. The GUI must connect to the
 - Never commit the password, place it in shell history, or store it in a `.env` file. Retrieve it when needed from Secrets Manager.
 - Local port `35432` is immutable for this project. If another process occupies it, stop that process; do not silently choose another project port. A one-off override is available as `--local-port`, but it does not change the registered project port.
 - `ECS Exec is disabled`: merge and explicitly apply the infrastructure change before retrying.
-- `No running ECS task has ECS Exec enabled`: retry with `--refresh-task` after the service-level change is applied.
+- `No running RDS tunnel sidecar has a ready ECS Exec agent`: confirm the sidecar infrastructure was applied and the backend deployment completed; use `--refresh-task` only when the active task definition already contains the sidecar.
 - `desired count is zero`: retry with `--start-service`; the script restores the prior count on exit.
 - `TargetNotConnected`: confirm the task is healthy, its public-subnet HTTPS egress works, and its task role contains the four `ssmmessages` actions.
 - `AccessDeniedException`: the selected AWS identity needs read-only RDS/ECS discovery, `secretsmanager:GetSecretValue`, Session Manager start/terminate permissions, and the ECS update permissions only when using `--start-service` or `--refresh-task`.

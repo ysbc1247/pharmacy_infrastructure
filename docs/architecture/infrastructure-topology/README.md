@@ -34,6 +34,7 @@ flowchart LR
         vpcLink["API Gateway VPC Link"]
         cloudMap["Cloud Map discovery"]
         ecsBackend["ECS Fargate backend"]
+        rdsTunnel["Writable RDS tunnel sidecar"]
     end
 
     subgraph datastore ["State and telemetry"]
@@ -54,11 +55,12 @@ flowchart LR
     browser -->|"HTTPS API"| apiGateway
     mobile -->|"HTTPS API"| apiGateway
     operator -->|"IAM-authenticated session"| sessionManager
-    sessionManager -->|"ECS Exec tunnel"| ecsBackend
+    sessionManager -->|"ECS Exec tunnel"| rdsTunnel
     apiGateway -->|"HTTP proxy"| vpcLink
     vpcLink -->|"Discovers targets"| cloudMap
     cloudMap -->|"Registers SRV target"| ecsBackend
     ecsBackend -->|"SQL 5432"| postgres
+    rdsTunnel -->|"SQL 5432"| postgres
     ecsBackend -->|"NFS 2049"| signatures
     ecsBackend -->|"Reads at startup"| secrets
     ecsBackend -->|"Writes logs"| backendLogs
@@ -77,7 +79,7 @@ The browser receives the static Vite SPA from Amplify. Extensionless client-side
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 
-Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to an ECS task with ECS Exec enabled. The task resolves and connects to the private RDS endpoint over the existing backend-to-database security-group rule; the local client sees only `127.0.0.1:35432`. The password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
+Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to the task's non-essential `rds-tunnel` sidecar. ECS Exec requires a writable container root filesystem, so the application backend remains read-only while the digest-pinned sidecar is writable and carries no application secrets or persistent mounts. Both containers share the task ENI and security group, allowing the sidecar to reach the private RDS endpoint over the existing TCP `5432` rule. The local client sees only `127.0.0.1:35432`; the password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
 
 The task definition explicitly enables the prototype-only, passwordless demonstration-admin shortcut. The application remains responsible for its fixed `demo` tenant and administrator identity, exact frontend-origin check, per-IP rate limit, and security audit; the application default stays disabled so this Terraform exception cannot silently become a production default.
 
@@ -98,7 +100,7 @@ flowchart LR
         subgraph publicTier ["Public tier"]
             publicSubnets["Two public subnets"]
             publicRoute["Default route to IGW"]
-            ecsTasks["Fargate tasks with public IP"]
+            ecsTasks["Fargate task: read-only backend plus writable tunnel sidecar"]
         end
 
         subgraph privateTier ["Isolated private tier"]
@@ -137,7 +139,7 @@ The two public and two private subnet CIDRs are derived from the VPC CIDR and th
 
 Fargate uses public subnets and a public IP only for outbound HTTPS. A public IP does not make port `8080` publicly reachable because the backend security group accepts it only from the VPC Link security group. RDS remains non-public and Single-AZ, although its subnet group spans both private subnets. EFS has one private mount target per AZ.
 
-ECS Exec uses the task's existing outbound HTTPS path to Systems Manager; it adds no inbound security-group rule. Port-forwarded PostgreSQL traffic originates inside the backend task network boundary and reaches RDS through the same TCP `5432` rule as the application. No direct Internet-to-RDS path exists.
+ECS Exec uses the tunnel sidecar's existing outbound HTTPS path to Systems Manager; it adds no inbound security-group rule. Port-forwarded PostgreSQL traffic originates inside the shared Fargate task network boundary and reaches RDS through the same TCP `5432` rule as the application. No direct Internet-to-RDS path exists.
 
 ### Security-group contract
 
@@ -228,7 +230,7 @@ The infrastructure repository exposes manual plan and apply workflows. Both use 
 - the backend role may publish and inspect the one ECR repository, register task definitions, update the one ECS service, and pass only the execution and task roles;
 - the frontend role may create/start Amplify deployments and read jobs only for the app, `main` branch, deployments, and jobs;
 - the ECS execution role pulls the image, writes logs, and reads the one secret;
-- the ECS task role may mount and write only through the configured EFS access point and open the four required `ssmmessages` control/data channels for ECS Exec.
+- the ECS task role may mount and write only through the configured EFS access point and open the four required `ssmmessages` control/data channels used by the tunnel sidecar's ECS Exec agent.
 
 Native mobile delivery remains outside Terraform and AWS deployment IAM. The mobile repository uses Expo EAS for builds, runtime-compatible updates, and store submission, and consumes the same `mobile_api_base_url` output as the web client.
 
@@ -292,13 +294,13 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Network | VPC, internet gateway, two public subnets, two private subnets, public/private route tables and associations | `ap-northeast-2`, first two available AZs |
 | Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | Public API to private integration; 50 requests/second rate and 100 burst |
 | Web | Amplify app and `main` branch | Static manual artifact deployment; auto-build disabled |
-| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition, ECS-Exec-enabled Fargate service, backend log group | Desired count starts at `0`; deployment owns later count and revisions |
+| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition with a read-only backend and writable non-essential tunnel sidecar, ECS-Exec-enabled Fargate service, backend log group | Both containers share one task allocation; desired count starts at `0`; deployment owns later count and revisions |
 | Discovery | Cloud Map private DNS namespace and SRV service | ECS owns instance registration and deregistration |
 | Images | Immutable ECR repository and lifecycle policy | Scan on push; retain most recent 20 images |
 | Relational data | DB subnet group and encrypted RDS PostgreSQL | Private, Single-AZ, 20 GiB gp3, autoscaling ceiling 50 GiB, seven-day backups |
 | Private files | Encrypted EFS, two mount targets, access point, automatic backup policy | General Purpose/bursting; Standard-IA transition after 30 days |
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
-| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and four ECS Exec message-channel actions through task role |
+| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and the tunnel sidecar's four ECS Exec message-channel actions through task role |
 | Deployment identity | Repository-scoped backend and frontend OIDC roles/policies | No static AWS credentials |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |

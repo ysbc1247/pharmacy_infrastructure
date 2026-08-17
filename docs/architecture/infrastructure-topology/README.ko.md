@@ -34,6 +34,7 @@ flowchart LR
         vpcLink["API Gateway VPC Link"]
         cloudMap["Cloud Map 검색"]
         ecsBackend["ECS Fargate 백엔드"]
+        rdsTunnel["쓰기 가능한 RDS 터널 사이드카"]
     end
 
     subgraph datastore ["상태와 텔레메트리"]
@@ -54,11 +55,12 @@ flowchart LR
     browser -->|"HTTPS API"| apiGateway
     mobile -->|"HTTPS API"| apiGateway
     operator -->|"IAM 인증 세션"| sessionManager
-    sessionManager -->|"ECS Exec 터널"| ecsBackend
+    sessionManager -->|"ECS Exec 터널"| rdsTunnel
     apiGateway -->|"HTTP proxy"| vpcLink
     vpcLink -->|"대상 검색"| cloudMap
     cloudMap -->|"SRV 대상 등록"| ecsBackend
     ecsBackend -->|"SQL 5432"| postgres
+    rdsTunnel -->|"SQL 5432"| postgres
     ecsBackend -->|"NFS 2049"| signatures
     ecsBackend -->|"시작 시 읽기"| secrets
     ecsBackend -->|"로그 기록"| backendLogs
@@ -77,7 +79,7 @@ flowchart LR
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 
-권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 ECS Exec이 활성화된 ECS task에 IAM 인증 Systems Manager 세션을 엽니다. Task는 기존 backend-to-database security group rule을 통해 private RDS endpoint를 조회하고 연결하며, 로컬 클라이언트에는 `127.0.0.1:35432`만 보입니다. 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
+권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
 Task definition은 프로토타입 전용 비밀번호 없는 데모 관리자 바로가기를 명시적으로 활성화합니다. 고정된 `demo` tenant와 관리자 계정, 정확한 frontend origin 검사, IP별 rate limit, security audit는 애플리케이션이 계속 강제합니다. 애플리케이션 기본값은 비활성화 상태이므로 이 Terraform 예외가 production 기본값으로 확장되지 않습니다.
 
@@ -98,7 +100,7 @@ flowchart LR
         subgraph publicTier ["퍼블릭 계층"]
             publicSubnets["퍼블릭 subnet 2개"]
             publicRoute["IGW 기본 route"]
-            ecsTasks["퍼블릭 IP를 가진 Fargate task"]
+            ecsTasks["Read-only backend와 writable tunnel sidecar가 있는 Fargate task"]
         end
 
         subgraph privateTier ["격리된 프라이빗 계층"]
@@ -137,7 +139,7 @@ flowchart LR
 
 Fargate가 퍼블릭 subnet과 public IP를 쓰는 목적은 HTTPS 송신뿐입니다. Public IP가 있어도 backend security group이 VPC Link security group의 `8080`만 허용하므로 외부에서 `8080`으로 직접 접근할 수 없습니다. RDS subnet group은 두 프라이빗 subnet을 포함하지만 인스턴스는 비공개 Single-AZ입니다. EFS에는 AZ마다 프라이빗 mount target이 하나씩 있습니다.
 
-ECS Exec은 task의 기존 Systems Manager 대상 HTTPS 송신 경로를 사용하며 inbound security group rule을 추가하지 않습니다. 포트 포워딩된 PostgreSQL 트래픽은 backend task network boundary 내부에서 시작되어 애플리케이션과 같은 TCP `5432` rule로 RDS에 도달합니다. 인터넷에서 RDS로 직접 이어지는 경로는 없습니다.
+ECS Exec은 tunnel sidecar의 기존 Systems Manager 대상 HTTPS 송신 경로를 사용하며 inbound security group rule을 추가하지 않습니다. 포트 포워딩된 PostgreSQL 트래픽은 공유 Fargate task network boundary 내부에서 시작되어 애플리케이션과 같은 TCP `5432` rule로 RDS에 도달합니다. 인터넷에서 RDS로 직접 이어지는 경로는 없습니다.
 
 ### Security group 계약
 
@@ -228,7 +230,7 @@ Infrastructure 저장소는 수동 plan과 apply workflow를 제공합니다. �
 - Backend role은 ECR repository 하나의 image를 게시·검사하고, task definition을 등록하고, ECS service 하나를 update하며, execution role과 task role만 전달할 수 있습니다.
 - Frontend role은 app과 `main` branch, deployment, job 범위에서 Amplify deployment를 생성·시작하고 job을 조회할 수 있습니다.
 - ECS execution role은 image를 가져오고 로그를 기록하며 secret 하나를 읽습니다.
-- ECS task role은 지정된 EFS access point를 통해서만 mount와 write를 수행하고, ECS Exec에 필요한 `ssmmessages` control/data channel 4개만 열 수 있습니다.
+- ECS task role은 지정된 EFS access point를 통해서만 mount와 write를 수행하고, tunnel sidecar의 ECS Exec agent가 사용하는 `ssmmessages` control/data channel 4개만 열 수 있습니다.
 
 Native mobile 전달은 Terraform과 AWS deployment IAM의 범위 밖입니다. Mobile 저장소는 build, runtime-compatible update, store submission에 Expo EAS를 사용하고, web client와 같은 `mobile_api_base_url` output을 사용합니다.
 
@@ -292,13 +294,13 @@ Amplify 인증서는 `us-east-1`, Regional API Gateway 인증서는 `ap-northeas
 | Network | VPC, internet gateway, 퍼블릭 subnet 2개, 프라이빗 subnet 2개, public/private route table과 association | `ap-northeast-2`, 사용 가능한 첫 두 AZ |
 | Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | 퍼블릭 API에서 private integration으로 연결. 초당 rate 50, burst 100 |
 | Web | Amplify app과 `main` branch | 정적 수동 artifact 배포. Auto-build 비활성화 |
-| Compute | ECS cluster, 0.5-vCPU/1-GiB task definition, ECS Exec이 활성화된 Fargate service, backend log group | Desired count는 `0`에서 시작. 이후 count와 revision은 배포가 관리 |
+| Compute | ECS cluster, read-only backend와 writable non-essential tunnel sidecar를 포함한 0.5-vCPU/1-GiB task definition, ECS Exec이 활성화된 Fargate service, backend log group | 두 container가 하나의 task allocation을 공유. Desired count는 `0`에서 시작하고 이후 count와 revision은 배포가 관리 |
 | Discovery | Cloud Map private DNS namespace와 SRV service | ECS가 instance 등록과 해제를 소유 |
 | Image | Immutable ECR repository와 lifecycle policy | Push 시 scan, 최신 image 20개 유지 |
 | Relational data | DB subnet group과 암호화된 RDS PostgreSQL | 비공개 Single-AZ, gp3 20 GiB, 자동 확장 상한 50 GiB, 7일 백업 |
 | Private file | 암호화된 EFS, mount target 2개, access point, 자동 backup policy | General Purpose/bursting, 30일 후 Standard-IA 전환 |
 | Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
-| Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 ECS Exec message-channel action 4개 수행 |
+| Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 tunnel sidecar의 ECS Exec message-channel action 4개 수행 |
 | Deployment identity | 저장소 범위 backend/frontend OIDC role과 policy | Static AWS credential 없음 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 선택적 DNS/TLS | 새 public hosted zone 또는 기존 zone, ACM 인증서 2개와 validation, Amplify domain association, API custom domain/mapping, A/AAAA alias | `domain_name`을 설정할 때만 생성 |
