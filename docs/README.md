@@ -4,3 +4,4 @@
 - [Complete infrastructure topology](architecture/infrastructure-topology/README.md) ([한국어](architecture/infrastructure-topology/README.ko.md)): Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, optional DNS/TLS, and the full Terraform resource inventory.
 - [Prototype deployment runbook](implementations/prototype-deployment/README.md): bootstrap, validation, protected environments, domain activation, deployment order, verification, rollback, and teardown controls.
 - [Infrastructure cost ledger](operations/infrastructure-costs/README.md) ([한국어](operations/infrastructure-costs/README.ko.md)): dated AWS unit prices, idle and active scenarios, RDS upgrade costs, Route 53/domain/ACM lifecycle, variable-cost formulas, and mandatory change history.
+- [Private RDS access](operations/rds-access/README.md): exact local connection settings and the ECS Exec/Session Manager tunnel workflow that keeps PostgreSQL private.

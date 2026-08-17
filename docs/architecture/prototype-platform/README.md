@@ -22,6 +22,8 @@ flowchart LR
   ECS --> EFS["Encrypted EFS plus backups"]
   GitHub["GitHub Actions via OIDC"] --> ECR["Immutable ECR images"]
   ECR --> ECS
+  Operator["Authorized local DB operator"] --> SSM["Systems Manager port forwarding"]
+  SSM --> ECS
   GitHub --> Amplify
   GitHub --> Terraform["Terraform state in S3"]
   Expo["Expo EAS"] --> Mobile
@@ -54,6 +56,8 @@ Only this prototype task definition enables the backend's passwordless demonstra
 ### Data
 
 RDS and EFS live in isolated private subnets across two availability zones. RDS is non-public and accepts PostgreSQL only from ECS. The prototype keeps one small single-AZ database instance, but enables seven-day automated backups, deletion protection, encryption, controlled maintenance windows, and a final snapshot requirement.
+
+Local database administration reuses that same ECS-to-RDS path. An IAM-authenticated Systems Manager port-forwarding session targets an ECS task with ECS Exec enabled, and the operator connects only to the registered local loopback port. This was selected over a public RDS endpoint, bastion, Client VPN, or temporary security-group ingress because it adds no public database path or always-on infrastructure. Secrets Manager remains the credential source; the [RDS access runbook](../../operations/rds-access/README.md) defines the command and handling rules.
 
 Private signatures live behind an encrypted EFS access point mounted at `/var/lib/pharmnote/private-data`. EFS automatic backups and `prevent_destroy` protect that data from task replacement and accidental Terraform teardown.
 
@@ -91,6 +95,7 @@ The following are deliberately omitted:
 - Application Load Balancer: Cloud Map is sufficient for one ECS service.
 - WAF, multi-region, Kubernetes, Redis, and a second always-on task: no current traffic or availability evidence justifies them.
 - RDS Multi-AZ: single-AZ plus backups and deletion protection is the prototype compromise.
+- Bastion host, Client VPN, and public RDS ingress: ECS Exec and Systems Manager provide the required operator tunnel through the existing private path.
 - paid detailed API metrics and ECS Container Insights: retained logs and standard service metrics are sufficient initially.
 
 These omissions are explicit cost decisions, not invisible security gaps. Revisit them when real traffic, recovery objectives, compliance, or availability targets require them.
@@ -117,3 +122,4 @@ Terraform outputs are the only source for AWS identifiers and public URLs. Workf
 - [ACM overview and pricing behavior](https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html)
 - [GitHub Actions OIDC in AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 - [Terraform S3 backend and lockfiles](https://developer.hashicorp.com/terraform/language/backend/s3)
+- [Session Manager port forwarding through an ECS task](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html)

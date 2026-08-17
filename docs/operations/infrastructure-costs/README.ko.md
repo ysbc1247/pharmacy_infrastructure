@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 구성 기준 추정치. 2026-08-13에 확인한 AWS CLI 컨텍스트에는 PharmNote 배포 리소스가 없었습니다.
+상태: 구성 기준 추정치. 2026-08-17에 올바른 AWS profile에서 live RDS/ECS topology를 관측했지만 이 문서는 청구서가 아닙니다.
 
 이 문서는 [프로토타입 아키텍처](../../architecture/prototype-platform/README.md)에 대응하는 비용 원장입니다. 커밋된 Terraform 구성이 만들 비용을 기록하며, AWS 청구액을 보장하지는 않습니다. 실제 비용은 실행 중인 태스크 수, 저장 용량, 요청 수, 데이터 전송량, 할인, 크레딧, 세금, 이 저장소 밖에서 만든 리소스에 따라 달라집니다.
 
@@ -10,7 +10,7 @@
 
 | 항목 | 기록값 |
 | --- | --- |
-| 가격 확인일 | 2026-08-13, Asia/Seoul |
+| 가격 확인일 | 2026-08-13, Asia/Seoul. 영향받는 ECS/Systems Manager 동작은 2026-08-17 재확인 |
 | Terraform 기준 | 이 원장을 추가하기 전 `main`의 `69094e2` |
 | 기본 리전 | Asia Pacific (Seoul), `ap-northeast-2` |
 | 인증서 보조 리전 | US East (N. Virginia), `us-east-1` |
@@ -218,6 +218,8 @@ Route 53 도메인 등록, Route 53 hosted zone, ACM 인증서는 서로 다른 
 
 “직접 고정비가 없음”은 “비용을 만들 수 없음”이 아닙니다. 이 리소스가 과금 서비스로 트래픽을 보내거나 유료 용량 생성을 허용할 수 있습니다.
 
+ECS Exec과 Systems Manager 포트 포워딩 control path에는 별도의 ECS orchestration 요금이 없습니다. 이미 실행 중인 task를 통과하는 터널은 새 provisioned resource를 추가하지 않습니다. `scripts/rds-tunnel.sh --start-service`가 desired count를 `0`에서 `1`로 올리면 해당 task의 실행 시간 동안 기존 Fargate vCPU/memory와 public IPv4 단가가 적용되고 Fargate 최소 과금 시간 1분이 적용됩니다. 세션이 끝나면 script가 이전 desired count를 복원합니다. 이 터널은 bastion, NAT Gateway, Client VPN endpoint, public RDS 주소를 만들지 않습니다.
+
 ## 포함하지 않은 비용
 
 - 부가세, 환전 스프레드, AWS 크레딧, 프로모션 Free Tier, Savings Plans, Reserved Instances, 기업 할인
@@ -266,6 +268,7 @@ aws ce get-cost-and-usage \
 | 적용일 | 근거 상태 | 변경 | 월 추정액 또는 관측 청구액 | 연간/일회성 비용 | 근거 |
 | --- | --- | --- | ---: | ---: | --- |
 | 2026-08-13 | 구성 확인 및 읽기 전용 관측 | 커밋된 Terraform의 최초 원장. 조사한 AWS CLI 컨텍스트에서 PharmNote 실제 리소스를 찾지 못함 | 정확한 청구액은 확인 불가. 적용 후 idle $22.77, 태스크 1개 24시간 실행 시 사용량 제외 $47.24 | 현재 없음 | Terraform `69094e2`, 2026-08-13 AWS Price List API 확인. Cost Explorer 미조회 |
+| 2026-08-17 | 구성 확인 및 읽기 전용 관측 | ECS Exec/Systems Manager private RDS 터널 추가. 올바른 profile에서 live RDS와 실행 중인 ECS task 1개 관측 | 별도 터널 고정비 없음. Task를 시작해야 할 때만 기존 Fargate/public IPv4 실행 시간 단가 적용 | 없음 | `feat/rds-session-tunnel-infrastructure`, `feat/rds-session-tunnel-cli`; 2026-08-17 AWS ECS, Fargate, Systems Manager 가격 확인. Cost Explorer 미조회 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처
@@ -273,6 +276,7 @@ aws ce get-cost-and-usage \
 - [AWS Price List Query API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-price-list-query-api.html)
 - [RDS for PostgreSQL 요금](https://aws.amazon.com/rds/postgresql/pricing/)
 - [AWS Fargate 요금](https://aws.amazon.com/fargate/pricing/)
+- [AWS Systems Manager 요금](https://aws.amazon.com/systems-manager/pricing/)
 - [Amazon VPC 요금](https://aws.amazon.com/vpc/pricing/)
 - [API Gateway 요금](https://aws.amazon.com/api-gateway/pricing/)
 - [AWS Cloud Map 요금](https://aws.amazon.com/cloud-map/pricing/)
