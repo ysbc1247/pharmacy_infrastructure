@@ -10,6 +10,15 @@ data "aws_iam_policy_document" "ecs_tasks_trust" {
   }
 }
 
+locals {
+  ecs_exec_ssmmessages_actions = [
+    "ssmmessages:CreateControlChannel",
+    "ssmmessages:CreateDataChannel",
+    "ssmmessages:OpenControlChannel",
+    "ssmmessages:OpenDataChannel"
+  ]
+}
+
 resource "aws_iam_role" "ecs_execution" {
   name               = "${local.name}-ecs-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_trust.json
@@ -36,6 +45,19 @@ resource "aws_iam_role_policy" "ecs_read_secrets" {
 resource "aws_iam_role" "ecs_task" {
   name               = "${local.name}-ecs-task"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_trust.json
+}
+
+data "aws_iam_policy_document" "ecs_exec_messages" {
+  statement {
+    actions   = local.ecs_exec_ssmmessages_actions
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "ecs_exec_messages" {
+  name   = "ecs-exec-session-channels"
+  role   = aws_iam_role.ecs_task.id
+  policy = data.aws_iam_policy_document.ecs_exec_messages.json
 }
 
 data "aws_iam_policy_document" "ecs_efs_access" {

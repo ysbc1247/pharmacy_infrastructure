@@ -108,6 +108,26 @@ run "aws_endpoints_without_domain_cost" {
     error_message = "The prototype ECS task must explicitly enable the gated admin shortcut."
   }
 
+  assert {
+    condition     = aws_ecs_service.backend.enable_execute_command
+    error_message = "The backend ECS service must enable ECS Exec for private RDS Session Manager tunnels."
+  }
+
+  assert {
+    condition = toset(local.ecs_exec_ssmmessages_actions) == toset([
+      "ssmmessages:CreateControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:OpenDataChannel"
+    ])
+    error_message = "The ECS task role must expose only the four Session Manager message-channel actions required by ECS Exec."
+  }
+
+  assert {
+    condition     = output.database_name == var.database_name
+    error_message = "RDS tunnel clients must receive the configured database name from Terraform."
+  }
+
 }
 
 run "managed_custom_domain" {

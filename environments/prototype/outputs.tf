@@ -53,6 +53,21 @@ output "ecs_container_name" {
   value       = "backend"
 }
 
+output "database_endpoint" {
+  description = "Private RDS PostgreSQL endpoint consumed through the approved ECS Session Manager tunnel."
+  value       = aws_db_instance.postgres.address
+}
+
+output "database_name" {
+  description = "Prototype PostgreSQL database name."
+  value       = var.database_name
+}
+
+output "database_secret_arn" {
+  description = "Secrets Manager ARN containing the prototype database username and password."
+  value       = aws_secretsmanager_secret.backend.arn
+}
+
 output "backend_base_url" {
   description = "Public prototype API base URL."
   value       = local.backend_url
