@@ -114,6 +114,22 @@ run "aws_endpoints_without_domain_cost" {
   }
 
   assert {
+    condition = (
+      local.backend_readonly_root_filesystem == true &&
+      local.rds_tunnel_readonly_root_filesystem == false
+    )
+    error_message = "The application root filesystem must stay read-only while the ECS Exec tunnel sidecar remains writable."
+  }
+
+  assert {
+    condition = (
+      local.rds_tunnel_container_name == "rds-tunnel" &&
+      strcontains(local.rds_tunnel_image, "@sha256:")
+    )
+    error_message = "The RDS tunnel sidecar must use the stable name and a digest-pinned image."
+  }
+
+  assert {
     condition = toset(local.ecs_exec_ssmmessages_actions) == toset([
       "ssmmessages:CreateControlChannel",
       "ssmmessages:CreateDataChannel",
@@ -126,6 +142,11 @@ run "aws_endpoints_without_domain_cost" {
   assert {
     condition     = output.database_name == var.database_name
     error_message = "RDS tunnel clients must receive the configured database name from Terraform."
+  }
+
+  assert {
+    condition     = output.rds_tunnel_container_name == "rds-tunnel"
+    error_message = "RDS tunnel clients must target the dedicated writable sidecar."
   }
 
 }
