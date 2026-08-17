@@ -2,6 +2,8 @@
 
 This is the complete first-time setup for GitHub user `taechantnc`. The database remains private; your Mac connects through an MFA-authenticated AWS Session Manager tunnel.
 
+Your IAM identity and tunnel permission are ongoing, not a one-time grant. You can connect whenever you need to until the repository owner deliberately removes your access. Only the locally cached AWS login session expires; sign in again to renew it.
+
 ## What you receive from the repository owner
 
 Ask the owner for these three values through a private channel:
@@ -49,13 +51,13 @@ macOS already provides `lsof` and `pbcopy`, which the tunnel script uses.
 
 Database discovery, password retrieval, and tunnel sessions are denied until MFA is present.
 
-## 4. Create a temporary local AWS session
+## 4. Authenticate this local work session
 
 ```bash
 aws login --profile pharmnote-tunnel --region ap-northeast-2
 ```
 
-Complete the browser sign-in with the same IAM username, password, and MFA code. AWS stores temporary credentials—not a permanent access key—and refreshes them for the console session lifetime.
+Complete the browser sign-in with the same IAM username, password, and MFA code. AWS stores renewable session credentials—not a permanent access key—and refreshes them for up to 12 hours. When that session expires, run the same `aws login` command again. Your IAM user and tunnel permission remain active.
 
 Verify the identity:
 

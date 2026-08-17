@@ -19,7 +19,7 @@ PharmNote PostgreSQL is intentionally private. It has no public route or public 
 
 The RDS hostname and password are discovered at runtime and are not committed. The script also verifies that the RDS master username matches the secret before it opens a tunnel.
 
-Invited operators must follow the [teammate setup README](teammate/README.md). They authenticate as a dedicated IAM user through browser-based temporary `aws login` credentials and must enroll MFA before any database metadata, secret, or Session Manager action is authorized. They cannot scale or redeploy the ECS service.
+Invited operators must follow the [teammate setup README](teammate/README.md). Their dedicated IAM identity and tunnel permissions are persistent and remain available until the operator is deliberately removed from Terraform. For each work session, they authenticate through browser-based `aws login`; the renewable local session credentials expire, but the operator's access does not. MFA is required before any database metadata, secret, or Session Manager action is authorized. Operators cannot scale or redeploy the ECS service.
 
 ## Prerequisites
 
