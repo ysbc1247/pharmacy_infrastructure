@@ -11,7 +11,7 @@ This document is the complete visual map of the Terraform in `bootstrap/` and `e
 - Solid arrows show synchronous request, control, or data paths.
 - Dotted arrows show optional, external, lifecycle, or placement relationships.
 - A cylinder is durable or metered storage; a rectangle is a managed service, process, or boundary.
-- “Optional” means Terraform creates the node only when `domain_name` is non-empty.
+- `pharmnote.kr` is the configured default. DNS/TLS nodes disappear only when `domain_name` is explicitly set to empty for the AWS-managed endpoint fallback.
 - Terraform initially creates the ECS service with desired count `0`; the backend deployment workflow later raises it to `1` and owns task-definition and count changes.
 - Cloud Map participates in target discovery and registration. It is not a data proxy between the VPC Link and the ECS task.
 
@@ -250,30 +250,30 @@ Native mobile delivery remains outside Terraform and AWS deployment IAM. The mob
 
 No workflow or human operator stores a long-lived AWS access key. Terraform outputs supply repository workflows with role ARNs, repository/app/cluster identifiers, public URLs, and the generated tunnel operator IAM usernames.
 
-## 4. Optional Route 53 and ACM domain path
+## 4. Route 53 and ACM domain path
 
 ```mermaid
 flowchart LR
     start(["Evaluate domain inputs"])
-    domainEnabled{"domain_name set?"}
+    domainDisabled{"domain_name explicitly empty?"}
     managedEndpoints["Use Amplify and API Gateway endpoints"]
     zoneProvided{"route53_zone_id set?"}
     reuseZone["Reuse existing public zone"]
-    createZone["Create protected public zone"]
-    delegate["Delegate registrar name servers"]
+    createZone["Create protected pharmnote.kr public zone"]
+    delegate["Delegate name servers at the external .kr registrar"]
     zoneReady["Hosted zone ready"]
-    frontendCert["Request app certificate in us-east-1"]
-    apiCert["Request API certificate in Seoul"]
+    frontendCert["Request pharmnote.kr certificate in us-east-1"]
+    apiCert["Request api.pharmnote.kr certificate in Seoul"]
     frontendValidation["Create frontend validation record"]
     apiValidation["Create API validation record"]
-    amplifyDomain["Associate app subdomain with Amplify"]
+    amplifyDomain["Associate zone apex with Amplify"]
     apiDomain["Create Regional API custom domain"]
     apiAliases["Create A and AAAA aliases"]
-    customEndpoints["Publish custom URLs"]
+    customEndpoints["Publish pharmnote.kr and api.pharmnote.kr"]
 
-    start --> domainEnabled
-    domainEnabled -->|"No"| managedEndpoints
-    domainEnabled -->|"Yes"| zoneProvided
+    start --> domainDisabled
+    domainDisabled -->|"Yes"| managedEndpoints
+    domainDisabled -->|"No; pharmnote.kr default"| zoneProvided
     zoneProvided -->|"Yes"| reuseZone
     zoneProvided -->|"No"| createZone
     createZone --> delegate
@@ -289,15 +289,15 @@ flowchart LR
     amplifyDomain --> customEndpoints
     apiAliases --> customEndpoints
 
-    style domainEnabled fill:#FFECBD,stroke:#FFC943
+    style domainDisabled fill:#FFECBD,stroke:#FFC943
     style zoneProvided fill:#FFECBD,stroke:#FFC943
     style managedEndpoints fill:#CDF4D3,stroke:#66D575
     style customEndpoints fill:#CDF4D3,stroke:#66D575
 ```
 
-The default configuration creates no public hosted zone, public certificate, or custom domain. Clients use the managed Amplify URL and API Gateway endpoint. When a domain is supplied, Terraform either reuses `route53_zone_id` or creates a protected public hosted zone that may require registrar delegation before DNS validation can complete.
+The default configuration prepares `pharmnote.kr`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, or custom endpoint. Terraform either reuses `route53_zone_id` or creates a protected public hosted zone. Because `.kr` registration remains at an external registrar, a newly created zone must be applied first and its name servers delegated before DNS validation can complete.
 
-Amplify requires its certificate in `us-east-1`; the Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. The frontend association publishes `app.<domain>`. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases for `api.<domain>`. The original API Gateway endpoint remains enabled for mobile compatibility and rollback.
+Amplify requires the `pharmnote.kr` apex certificate in `us-east-1`; the `api.pharmnote.kr` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin remains allowed by both CORS layers during cutover, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
 
 ## Terraform resource inventory
 
@@ -318,7 +318,7 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
 | Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
-| Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |
+| Public DNS/TLS | `pharmnote.kr` public hosted zone or existing zone, two ACM certificates and validations, apex Amplify domain association, `api.pharmnote.kr` custom domain/mapping, A/AAAA aliases | Configured by default; omitted only by the explicit empty-domain fallback |
 
 ## Explicitly absent from the architecture
 
@@ -329,7 +329,7 @@ The diagrams intentionally do not show components that Terraform does not create
 - no second always-on ECS task, RDS Multi-AZ standby, or read replica;
 - no S3 bucket for private signatures; EFS is the persistence boundary;
 - no DynamoDB state lock table; the S3 backend lockfile is authoritative;
-- no Route 53 registrar resource; domain purchase and registrar delegation are operator actions;
+- no Route 53 registrar resource; `.kr` renewal and registrar delegation are operator actions outside AWS;
 - no automatic Terraform apply from pull requests and no long-lived AWS access keys.
 
 If one of these components is introduced, update both topology documents, the platform decision, the cost ledger, and the affected runbook in the same change.
@@ -343,7 +343,7 @@ If one of these components is introduced, update both topology documents, the pl
 | API and discovery path | [`api_gateway.tf`](../../../environments/prototype/api_gateway.tf), [`service_discovery.tf`](../../../environments/prototype/service_discovery.tf) |
 | ECS runtime and IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
 | RDS, EFS, secrets, ECR, and Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
-| Optional domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
+| Public domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
 | Deployment roles and exported contracts | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
 | Private RDS operator access | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |

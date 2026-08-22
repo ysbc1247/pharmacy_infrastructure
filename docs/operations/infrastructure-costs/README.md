@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: configuration estimate with live RDS/ECS topology observed in the intended AWS profile on 2026-08-17; this is not an invoice.
+Status: configuration estimate with the intended AWS account and the `pharmnote.kr` domain state rechecked read-only on 2026-08-23; the domain plan has not been applied and this is not an invoice.
 
 This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
 
@@ -10,16 +10,16 @@ This ledger is the cost companion to the [prototype architecture](../../architec
 
 | Item | Recorded value |
 | --- | --- |
-| Price verification date | 2026-08-13, Asia/Seoul; affected ECS/Systems Manager behavior rechecked 2026-08-17 |
-| Terraform baseline | `main` at `69094e2` before this ledger was added |
+| Price verification date | Core AWS rates 2026-08-13; Route 53, ACM, `.kr`, and exchange-rate evidence rechecked 2026-08-23, Asia/Seoul |
+| Terraform baseline | Remote prototype state matched `main` with no changes before the `pharmnote.kr` plan; planned configuration starts at `a66a9ad` |
 | Primary region | Asia Pacific (Seoul), `ap-northeast-2` |
 | Secondary certificate region | US East (N. Virginia), `us-east-1` |
-| Currency | USD list price, before tax |
+| Currency | AWS USD list price before tax; Gabia `.kr` price in KRW with VAT included |
 | Monthly convention | 730 hours; storage services use their published GB-month unit |
 | Discounts | None: no Free Tier, credits, Savings Plans, Reserved Instances, or private pricing |
 | Tax and exchange rate | Excluded. If Korean VAT applies, use `USD subtotal × invoice exchange rate × 1.10` |
-| Price evidence | AWS Price List API, AWS service pricing pages, and Route 53 Domains `list-prices` |
-| Live evidence | Read-only AWS CLI inventory found no matching PharmNote resources; Cost Explorer was not queried |
+| Price evidence | AWS Price List API/service pricing, Route 53 Domains live API, Gabia's public `.kr` price, and the latest available 2026-08-21 KB base exchange rate |
+| Live evidence | The intended AWS account contains the existing PharmNote stack but no `pharmnote.kr` hosted zone, certificate, or API custom domain. Cost Explorer was not queried |
 
 The Terraform defaults that drive this estimate are:
 
@@ -30,23 +30,25 @@ The Terraform defaults that drive this estimate are:
 - two CloudWatch log groups with 14-day retention;
 - one secret, one ECR repository retaining at most 20 images, and one Amplify static web app;
 - one S3 state bucket encrypted by one automatically rotating customer-managed KMS key;
-- one Cloud Map private DNS namespace; public Route 53 and two ACM certificates exist only when a domain is enabled.
+- one Cloud Map private DNS namespace;
+- `pharmnote.kr` at the Amplify zone apex and `api.pharmnote.kr` at API Gateway, backed by one public Route 53 hosted zone and two non-exportable ACM certificates after apply.
 
 ## Monthly scenario summary
 
 These totals include fixed or capacity-based charges that can be calculated without traffic or byte counts. The variable formulas in the next section must be added.
 
-| Scenario | RDS | KMS | Secret | Private DNS zone | Fargate | Public IPv4 | Cloud Map task | Estimated monthly subtotal |
+| Scenario | RDS | KMS | Secret | DNS zones | Fargate | Public IPv4 | Cloud Map task | Estimated monthly subtotal |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Not applied | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | **$0.00** |
-| Applied, backend stopped (`desired_count = 0`) | $20.87 | $1.00 | $0.40 | $0.50 | $0.00 | $0.00 | $0.00 | **$22.77** |
-| Applied, one backend task running 24/7 | $20.87 | $1.00 | $0.40 | $0.50 | $20.72 | $3.65 | $0.10 | **$47.24** |
-| One task plus a new public hosted zone | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
-| Previous row plus a Route 53 `.com` registration, monthly equivalent | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$49.08 equivalent** |
+| Explicit no-domain fallback, backend stopped | $20.87 | $1.00 | $0.40 | $0.50 | $0.00 | $0.00 | $0.00 | **$22.77** |
+| Explicit no-domain fallback, one task running 24/7 | $20.87 | $1.00 | $0.40 | $0.50 | $20.72 | $3.65 | $0.10 | **$47.24** |
+| Configured `pharmnote.kr`, backend stopped | $20.87 | $1.00 | $0.40 | $1.00 | $0.00 | $0.00 | $0.00 | **$23.27** |
+| Configured `pharmnote.kr`, one task running 24/7 | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
 
 Important lifecycle adjustments:
 
-- The `.com` registration is billed as **$16.00 at registration and $16.00 at annual renewal**, not as $1.33 every month. The equivalent is shown only for budgeting. Registration is not managed by the current Terraform.
+- Route 53 Domains does not support `.kr`, so `pharmnote.kr` remains at Gabia. Its public standard `.kr` annual price was **₩23,100 including VAT** on 2026-08-23; the authenticated renewal checkout remains the final amount.
+- The public Route 53 hosted zone is **$0.50/month = $6.00/year before tax**. Domain-specific fixed cost is therefore **₩23,100 + $6.00/year**, while both ACM certificates and the `api` subdomain add $0 fixed cost. At the 2026-08-21 KB base rate of ₩1,387.90/USD, $6 is about ₩8,327 before AWS tax, so the mixed-currency total is about ₩31,427 before any AWS VAT or card spread.
 - `enable_key_rotation = true` makes the state KMS key approximately $2/month after its first rotation and $3/month after its second rotation; the rotation surcharge is capped after that. Add $1 and then $2 to every applied scenario as those dates pass.
 - The active-task total assumes exactly one task for all 730 hours. Deployments, replacements, and partial-month runtime make the invoice differ.
 - An existing public hosted zone has $0 marginal creation cost in this stack, but its $0.50 account-level charge still exists and should be allocated if the zone is dedicated to PharmNote.
@@ -195,22 +197,23 @@ S3 versioning is intentional. Old state versions and delete markers must be meas
 
 ### Route 53, domain registration, and ACM
 
-Current configuration: [`domains.tf`](../../../environments/prototype/domains.tf). The default `domain_name = ""` creates no public domain resources.
+Current configuration: [`domains.tf`](../../../environments/prototype/domains.tf). The default `domain_name = "pharmnote.kr"` creates the public DNS/TLS path; setting it explicitly to empty restores the no-domain fallback.
 
 | Item | Current state | Price and effect |
 | --- | --- | --- |
 | Cloud Map private hosted zone | Created with the base environment | $0.50/month; private-zone DNS queries have no additional Route 53 query charge |
-| New public hosted zone | Created only when `domain_name` is set and `route53_zone_id` is empty | $0.50/month for the first 25 zones; not prorated after 12 hours |
+| New `pharmnote.kr` public hosted zone | Planned because `route53_zone_id` is empty | $0.50/month for the first 25 zones; $6/year; not prorated after 12 hours |
 | Existing public hosted zone | Reused when `route53_zone_id` is set | $0 marginal stack charge; allocate the existing zone's account cost if dedicated |
-| Public standard DNS queries | Only after domain activation | Seoul price $0.40/million for the first billion; eligible AWS alias A/AAAA queries are free |
+| Public standard DNS queries | After domain activation | $0.40/million for the first billion. Matching alias A/AAAA queries to API Gateway and CloudFront are free; unmatched record types and non-alias records remain billable |
 | Records over 10,000 in one zone | Not expected | $0.0015 per extra record-month |
-| Route 53 `.com` registration | Not managed by Terraform | $16 registration, $16 annual renewal, $16 transfer as verified on 2026-08-13 |
-| Frontend ACM certificate in `us-east-1` | Optional, one FQDN | $0 for the current non-exportable public certificate used by Amplify |
-| API ACM certificate in Seoul | Optional, one FQDN | $0 for the current non-exportable public certificate used by API Gateway |
+| Gabia `.kr` registration/renewal | External prerequisite; not manageable by Route 53 Domains or Terraform | Public standard price ₩23,100/year including VAT, verified 2026-08-23; renew the existing registration before the deletion deadline |
+| `api.pharmnote.kr` subdomain and API Gateway custom domain | Planned | $0 separate registration, hosted-zone, or custom-domain fixed fee; existing API Gateway request, log, transfer, and public-zone charges still apply |
+| Frontend ACM certificate in `us-east-1` | Planned for `pharmnote.kr` | $0 for the non-exportable public certificate used by Amplify |
+| API ACM certificate in Seoul | Planned for `api.pharmnote.kr` | $0 for the non-exportable public certificate used by API Gateway |
 | Exportable ACM certificate, if enabled later | Not configured | $7 per standard FQDN or $79 per wildcard at issuance and renewal |
 | ACM Private CA/private certificates | Not configured | Not $0; add CA operation and certificate charges before enabling |
 
-Route 53 registration, Route 53 hosted zones, and ACM certificates are three different products. Buying a domain does not create the hosted zone cost, and requesting an ACM certificate does not register a domain. DNS validation records remain so ACM can renew certificates. A failed or pending validation still leaves the hosted zone and registration billable.
+Registrar renewal, Route 53 DNS hosting, and ACM certificates are three different products. `.kr` is unsupported by Route 53 Domains but fully usable with Route 53 authoritative DNS. DNS validation records remain so ACM can renew certificates. A failed or pending validation still leaves the hosted zone and registrar renewal billable.
 
 ### Resources with no direct fixed charge
 
@@ -223,7 +226,7 @@ ECS Exec and its Systems Manager port-forwarding control path add no separate EC
 ## What is not included
 
 - VAT, foreign-exchange spread, AWS credits, promotional Free Tier, Savings Plans, Reserved Instances, and enterprise discounts;
-- Expo EAS, Apple Developer, Google Play, GitHub Actions, registrar fees outside Route 53, monitoring outside AWS, and user devices;
+- Expo EAS, Apple Developer, Google Play, GitHub Actions, registrar fees other than the documented `pharmnote.kr` renewal, monitoring outside AWS, and user devices;
 - incident-driven snapshots, restores, data exports, cross-region copies, support plans, or resources created manually;
 - exact billed usage. Use Cost Explorer or the Cost and Usage Report after deployment.
 
@@ -271,6 +274,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | 2026-08-17 | Configured and read-only observed | Added ECS Exec/Systems Manager private RDS tunnel; live RDS and one running ECS task observed in the intended profile | No separate fixed tunnel charge; existing Fargate/public IPv4 runtime rates apply only when a task must be started | None | `feat/rds-session-tunnel-infrastructure` and `feat/rds-session-tunnel-cli`; AWS ECS, Fargate, and Systems Manager pricing checked 2026-08-17; Cost Explorer not queried |
 | 2026-08-17 | Configured correction | Isolated ECS Exec in a writable, non-essential sidecar because AWS does not support it on the read-only backend container | No new task capacity or fixed charge; sidecar shares the existing Fargate allocation | None | `fix/rds-tunnel-sidecar` and `fix/rds-tunnel-task-target`; Cost Explorer not queried |
 | 2026-08-17 | Configured access control | Added a dedicated MFA-gated IAM tunnel operator using temporary browser-based AWS CLI login credentials | No direct fixed charge for IAM identity, policies, MFA enforcement, or AWS local login | None | `feat/rds-tunnel-operator-iam` and `docs/rds-tunnel-teammate-onboarding`; Cost Explorer not queried |
+| 2026-08-23 | Planned and read-only observed | Configure `pharmnote.kr` at the Amplify apex and `api.pharmnote.kr` at API Gateway; no AWS apply. Intended-account baseline plan had no changes; domain plan is 13 add, 1 change, 1 destroy for an immutable task-definition revision | Public zone adds $0.50/month: idle $23.27 or one 24/7 task $47.74, before usage | Gabia `.kr` ₩23,100/year including VAT + Route 53 $6/year before tax; ACM and API subdomain $0 fixed | `a66a9ad`; AWS Route 53/ACM and Gabia prices checked 2026-08-23; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources
@@ -290,4 +294,6 @@ Never edit an old row to represent a new architecture. Append a new row and link
 - [KMS pricing](https://aws.amazon.com/kms/pricing/)
 - [S3 pricing](https://aws.amazon.com/s3/pricing/)
 - [Route 53 pricing](https://aws.amazon.com/route53/pricing/)
+- [Route 53 supported registration TLDs](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/registrar-tld-list.html)
 - [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/)
+- [Gabia domain pricing and `.kr` policy](https://domain.gabia.com/regist/regist_domain.php)

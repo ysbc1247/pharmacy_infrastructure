@@ -10,7 +10,8 @@ The target platform is intentionally small:
 - PostgreSQL on Amazon RDS
 - private signature storage on Amazon EFS
 - container images in Amazon ECR
-- optional Route 53 DNS and regional ACM certificates when a domain is supplied
+- Route 53 DNS for `pharmnote.kr`, with the web app at the zone apex and the API at `api.pharmnote.kr`
+- non-exportable ACM certificates in `us-east-1` for Amplify and `ap-northeast-2` for API Gateway
 - GitHub Actions authentication to AWS through OpenID Connect
 - Expo EAS Build, Update, and Submit for the React Native application
 
@@ -28,5 +29,5 @@ Terraform is split into a one-time bootstrap and a prototype environment. No inf
 
 Run formatting and validation freely. Do not run `terraform apply`, create cloud resources, or configure repository secrets unless the operator explicitly authorizes it.
 
-The default plan creates no public hosted zone or certificate. Domain resources activate only after `domain_name` is supplied. The current implementation has been validated without contacting an AWS account. Begin with the [prototype operations runbook](docs/implementations/prototype-deployment/README.md) when an apply is authorized, and review the [infrastructure cost ledger](docs/operations/infrastructure-costs/README.md) before changing billable capacity or enabling a domain.
+The default plan now prepares `pharmnote.kr` DNS/TLS, but it does not purchase or renew the domain and no apply is automatic. Route 53 Domains cannot register or renew `.kr`; renew the existing registration at its registrar before creating the Route 53 hosted zone and delegating its name servers. The explicit empty-domain fallback still creates no public hosted zone or certificate. Begin with the [PharmNote domain plan](docs/implementations/pharmnote-domain/README.md) and [prototype operations runbook](docs/implementations/prototype-deployment/README.md) before any apply.
 Terraform and deployment automation for the PharmNote prototype

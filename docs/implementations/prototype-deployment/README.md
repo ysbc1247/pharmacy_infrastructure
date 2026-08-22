@@ -8,7 +8,7 @@ This is the operator boundary for PharmNote infrastructure. Repository validatio
 - An authenticated administrative AWS identity for the one-time bootstrap.
 - GitHub environments `prototype` and `prototype-apply` in the infrastructure repository. Add required review to `prototype-apply` when the repository billing plan supports private-repository environment protection.
 - A globally unique state-bucket name.
-- A registered domain and its public hosted zone ID only when custom domains are activated.
+- A renewed `pharmnote.kr` registration at its external `.kr` registrar before any DNS/TLS apply. Route 53 Domains cannot register or renew `.kr`.
 - Expo, Apple Developer, and Google Play access only when native delivery is activated.
 
 ### Repository-scoped workflow runner
@@ -71,7 +71,7 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public.
+The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plans the `pharmnote.kr` apex/API domains and both region-specific certificates, the explicit empty-domain fallback creates no public Route 53 or ACM resources, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public.
 
 ## 3. Bootstrap — explicit authorization required
 
@@ -108,8 +108,8 @@ Set these in both infrastructure GitHub environments:
 | `AWS_ROLE_ARN` | `terraform_github_role_arn` |
 | `TF_STATE_BUCKET` | `state_bucket_name` |
 | `OIDC_PROVIDER_ARN` | `github_oidc_provider_arn` |
-| `DOMAIN_NAME` | empty until a registered domain is ready |
-| `ROUTE53_ZONE_ID` | empty without a domain; an existing public zone ID when available |
+| `DOMAIN_NAME` | optional override; workflow default is `pharmnote.kr` |
+| `ROUTE53_ZONE_ID` | empty while Terraform owns the new `pharmnote.kr` zone; set only to reuse an independently existing zone |
 
 The manual apply workflow accepts only the exact confirmation `APPLY` and uses the dedicated `prototype-apply` environment. Never configure AWS access keys.
 
@@ -128,7 +128,7 @@ On GitHub plans that do not support protection rules for private-repository envi
 
 ## 5. Plan and apply the base environment
 
-Run **Terraform Plan** and review the complete remote-state plan. The default must show no public hosted zone, ACM certificate, or custom domain. When separately authorized, run **Terraform Apply**, type `APPLY`, approve the environment, and review the plan produced immediately before apply.
+Run **Terraform Plan** and review the complete remote-state plan. The default now includes the `pharmnote.kr` public zone, two ACM certificates and validations, the Amplify apex association, the API Gateway custom domain/mapping, A/AAAA aliases, the CORS update, and a new immutable ECS task-definition revision. When separately authorized, use the two-phase domain procedure below rather than applying the full plan before registrar delegation.
 
 The first apply creates the VPC, public ECS egress subnets, isolated private subnets, API Gateway/VPC Link/Cloud Map path, ECS/ECR, protected RDS and EFS, Amplify, secrets, logs, and deployment roles. ECS remains at desired count zero until the first image exists.
 
@@ -156,20 +156,22 @@ If a task definition already contains the sidecar but the running task predates 
 
 Do not use AWS CLI to make RDS public or add a temporary database security-group rule. The [RDS access runbook](../../operations/rds-access/README.md) is the only approved local database path.
 
-## 6. Activate a domain later
+## 6. Activate `pharmnote.kr` after approval
 
-Preferred path for an already registered Route 53 domain:
+The 2026-08-23 read-only check found that the existing Gabia registration expired on 2026-08-17 and is suspended during the `.kr` renewal window. Renew it at Gabia before the registry deletion deadline, then recheck WHOIS. Registration renewal is not a Terraform or AWS action.
 
-1. Confirm the registrar and authoritative Route 53 public hosted zone.
-2. Set `DOMAIN_NAME` to the lowercase root without a trailing dot and set `ROUTE53_ZONE_ID` to that zone ID in both infrastructure environments.
-3. Run and review Terraform Plan, then separately authorize Terraform Apply.
-4. Copy the new URL outputs into the backend, frontend, and mobile protected environments.
-5. Deploy backend first so its latest task definition receives the custom CORS origin, then frontend, then a compatible EAS update/build.
-6. Verify both custom URLs before considering retirement of the AWS-provided API endpoint.
+The intended AWS account had no `pharmnote.kr` hosted zone, ACM certificate, or API Gateway custom domain on 2026-08-23. Keep `ROUTE53_ZONE_ID` empty so Terraform owns one protected zone. Certificate validation cannot finish until the registrar delegates that zone, so use a reviewed two-phase apply:
 
-If Terraform must create a hosted zone, leave `ROUTE53_ZONE_ID` empty. Delegate the registrar to the `route53_name_servers` output before certificate validation can complete; this may require a reviewed two-phase apply. Do not create a second hosted zone for a domain that already has one.
+1. Renew `pharmnote.kr` at Gabia and confirm the domain is active.
+2. Re-run the complete Terraform plan and verify that its only replacement is the expected immutable ECS task-definition revision caused by the additive CORS origin.
+3. With separate apply authorization, create only `aws_route53_zone.public[0]` from the same reviewed configuration. Do not create a manual duplicate zone.
+4. Read `route53_name_servers` and replace the Gabia name servers with exactly those four Route 53 values.
+5. Wait until public `NS pharmnote.kr` answers with all four Route 53 servers from multiple resolvers.
+6. Re-run a fresh complete plan; do not reuse the pre-delegation saved plan.
+7. Apply the complete plan, then verify ACM issuance, the Amplify apex association, `api.pharmnote.kr` A/AAAA aliases, TLS 1.2, API mapping, and CORS from both the managed Amplify URL and `https://pharmnote.kr`.
+8. Copy the new URL outputs into the backend, frontend, and mobile protected environments. Deploy backend, then frontend, then a compatible EAS update/build.
 
-The resulting defaults are `app.<domain>` and `api.<domain>`. Changing those labels is a reviewed Terraform variable change, not a runtime guess.
+The resulting public URLs are `https://pharmnote.kr` and `https://api.pharmnote.kr`. The managed Amplify origin and API Gateway endpoint remain available during migration and rollback; retiring them is a separate reviewed change.
 
 ## 7. Configure application repositories
 
@@ -215,8 +217,8 @@ Create keys under **repository Settings → Environments → the named environme
 
 | Repository | Environment | Store | Key names |
 | --- | --- | --- | --- |
-| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`; omit `DOMAIN_NAME` and `ROUTE53_ZONE_ID` for the current TODO |
-| `pharmacy_infrastructure` | `prototype-apply` | variables | same four required keys; omit the two domain keys for the current TODO |
+| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`; omit `DOMAIN_NAME` to use `pharmnote.kr`; omit `ROUTE53_ZONE_ID` while Terraform owns the zone |
+| `pharmacy_infrastructure` | `prototype-apply` | variables | same four required keys; the same domain defaults and zone-ownership rule apply |
 | `pharmacy_backend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`, `ECS_TASK_FAMILY`, `ECS_CONTAINER_NAME`, `BACKEND_HEALTH_URL` |
 | `pharmacy_frontend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `AMPLIFY_APP_ID`, `AMPLIFY_BRANCH`, `VITE_API_BASE_URL`, `FRONTEND_URL` |
 | `pharmacy_mobile` | `prototype` | variables | `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL` |
