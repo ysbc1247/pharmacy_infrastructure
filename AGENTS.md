@@ -27,6 +27,7 @@
 - Keep the backend deployment role repository-scoped while allowing the exact ECR read, upload, manifest publication, image description, and scan actions required by Docker Buildx and digest-pinned deployment. In particular, retain `ecr:BatchGetImage`; Buildx reads the published manifest during push finalization.
 - Keep the frontend deployment role limited to Amplify `CreateDeployment`, `StartDeployment`, and `GetJob` on the app, the `main` branch, and that branch's `deployments/*` and `jobs/*` resources. Do not replace these exact resources with account-wide Amplify access.
 - Keep mock Terraform tests for both the no-domain default and enabled-domain plans, and validate every workflow with actionlint in CI.
+- Run every infrastructure GitHub Actions job on the repository-scoped `[self-hosted, macOS, ARM64, pharmnote-infrastructure]` runner. Keep `.github/actionlint.yaml` synchronized with the custom label, verify the runner is online before merging workflow changes, and never fall back to a GitHub-hosted label to bypass an unavailable runner.
 
 ## Prototype application assumptions
 

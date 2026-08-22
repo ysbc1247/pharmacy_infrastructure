@@ -107,6 +107,11 @@ The dated unit prices, baseline and active scenarios, upgrade deltas, and cost-c
 
 ## Deployment contracts
 
+All `pharmacy_infrastructure` CI, security, plan, and apply jobs execute on the
+repository-scoped `pharmnote-infrastructure-mac` self-hosted macOS ARM64 runner.
+Runner availability is an explicit delivery prerequisite; workflows do not
+fall back to GitHub-hosted capacity.
+
 | Repository | Quality gate | Delivery target | Protected environment |
 | --- | --- | --- | --- |
 | `pharmacy_backend` | Gradle build/tests, image build and scan | ECR and ECS | `prototype` |
