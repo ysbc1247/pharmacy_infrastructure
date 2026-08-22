@@ -41,6 +41,10 @@ case "${5:-} ${6:-}" in
       ]
     }'
     ;;
+  "ssm start-session")
+    sleep "${MOCK_SESSION_DURATION:-0}"
+    printf 'Mock Session Manager tunnel closed.\n'
+    ;;
   *)
     printf 'Unexpected mocked AWS call: %s\n' "$*" >&2
     exit 1

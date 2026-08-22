@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+printf '%s\n' "$*" >>"${MOCK_NC_LOG:?MOCK_NC_LOG is required}"
