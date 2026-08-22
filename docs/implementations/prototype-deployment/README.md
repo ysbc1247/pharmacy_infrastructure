@@ -11,6 +11,31 @@ This is the operator boundary for PharmNote infrastructure. Repository validatio
 - A registered domain and its public hosted zone ID only when custom domains are activated.
 - Expo, Apple Developer, and Google Play access only when native delivery is activated.
 
+### Repository-scoped workflow runner
+
+Every infrastructure workflow job runs on the repository-scoped
+`pharmnote-infrastructure-mac` runner with the exact labels `self-hosted`,
+`macOS`, `ARM64`, and `pharmnote-infrastructure`. The runner is installed as a
+user LaunchAgent from
+`/Users/theokim/.github-runners/pharmacy_infrastructure`; it must be online
+before CI, security scans, manual plans, or approved applies can start. Do not
+replace the labels with a GitHub-hosted runner when the local service is
+unavailable.
+
+Verify both GitHub registration and the local service without exposing its
+credentials:
+
+```bash
+gh api repos/ysbc1247/pharmacy_infrastructure/actions/runners \
+  --jq '.runners[] | {name,status,busy,labels:[.labels[].name]}'
+launchctl list | grep actions.runner.ysbc1247-pharmacy_infrastructure
+```
+
+If the service is stopped, restart it from its runner directory with
+`./svc.sh start`. Re-registration requires a fresh short-lived token obtained
+through GitHub's runner administration API; never print, document, or commit
+that token or the runner's generated credential files.
+
 Confirm the intended account and region before any cloud write:
 
 ```bash

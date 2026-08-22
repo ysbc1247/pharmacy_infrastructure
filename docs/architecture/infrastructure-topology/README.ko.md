@@ -161,7 +161,7 @@ flowchart LR
     subgraph actors ["운영자와 GitHub workflow"]
         operator["승인된 운영자"]
         dbOperator["초대된 데이터베이스 운영자"]
-        infraActions["Infrastructure Actions"]
+        infraActions["Infrastructure Actions<br/>저장소 전용 self-hosted macOS runner"]
         backendActions["Backend Actions"]
         frontendActions["Frontend Actions"]
         mobileActions["Mobile Actions"]
@@ -237,7 +237,7 @@ flowchart LR
 
 Bootstrap은 계정 공용 GitHub OIDC provider를 생성하거나 재사용한 뒤, 암호화된 state bucket, KMS key/alias, infrastructure role을 만듭니다. 이 role은 정확한 prototype tunnel operator group과 전용 operator user path/name prefix만 관리할 수 있습니다. Terraform에 필요한 group policy, managed-policy attachment, membership, user lifecycle은 포함하지만 access key 생성과 account 전체 user/group 관리는 제외합니다. Main environment는 `prototype/terraform.tfstate` S3 backend key와 S3 native locking을 사용하며, DynamoDB locking은 의도적으로 사용하지 않습니다.
 
-Infrastructure 저장소는 수동 plan과 apply workflow를 제공합니다. 둘 다 단기 OIDC credential을 사용합니다. Apply는 정확한 문자열 `APPLY`와 `prototype-apply` GitHub environment 승인이 추가로 필요합니다. Backend와 frontend 저장소는 legacy 형식과 immutable 형식의 정확한 GitHub subject claim을 가진 서로 다른 role을 사용합니다.
+Infrastructure 저장소의 CI, security, 수동 plan, 수동 apply job은 GitHub-hosted fallback 없이 저장소 전용 `pharmnote-infrastructure-mac` self-hosted macOS ARM64 runner에서 실행됩니다. Plan과 apply는 단기 OIDC credential을 사용합니다. Apply는 정확한 문자열 `APPLY`와 `prototype-apply` GitHub environment 승인이 추가로 필요합니다. Backend와 frontend 저장소는 legacy 형식과 immutable 형식의 정확한 GitHub subject claim을 가진 서로 다른 role을 사용합니다.
 
 - Backend role은 ECR repository 하나의 image를 게시·검사하고, task definition을 등록하고, ECS service 하나를 update하며, execution role과 task role만 전달할 수 있습니다.
 - Frontend role은 app과 `main` branch, deployment, job 범위에서 Amplify deployment를 생성·시작하고 job을 조회할 수 있습니다.

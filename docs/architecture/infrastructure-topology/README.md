@@ -161,7 +161,7 @@ flowchart LR
     subgraph actors ["Operators and GitHub workflows"]
         operator["Authorized operator"]
         dbOperator["Invited database operator"]
-        infraActions["Infrastructure Actions"]
+        infraActions["Infrastructure Actions<br/>Repository-scoped self-hosted macOS runner"]
         backendActions["Backend Actions"]
         frontendActions["Frontend Actions"]
         mobileActions["Mobile Actions"]
@@ -237,7 +237,7 @@ flowchart LR
 
 Bootstrap creates or reuses the account-wide GitHub OIDC provider, then creates the encrypted state bucket, KMS key/alias, and infrastructure role. The role may manage only the exact prototype tunnel operator group and dedicated operator user path/name prefix; this includes Terraform's group policy, managed-policy attachment, membership, and user lifecycle, but excludes access-key creation and account-wide user/group management. The main environment uses the S3 backend key `prototype/terraform.tfstate` with native S3 locking; DynamoDB locking is intentionally absent.
 
-The infrastructure repository exposes manual plan and apply workflows. Both use short-lived OIDC credentials. Apply additionally requires the exact text `APPLY` and the `prototype-apply` GitHub environment. The backend and frontend repositories use different roles with exact legacy and immutable GitHub subject claims:
+The infrastructure repository runs CI, security, manual plan, and manual apply jobs on its repository-scoped `pharmnote-infrastructure-mac` self-hosted macOS ARM64 runner, with no GitHub-hosted fallback. Plan and apply use short-lived OIDC credentials. Apply additionally requires the exact text `APPLY` and the `prototype-apply` GitHub environment. The backend and frontend repositories use different roles with exact legacy and immutable GitHub subject claims:
 
 - the backend role may publish and inspect the one ECR repository, register task definitions, update the one ECS service, and pass only the execution and task roles;
 - the frontend role may create/start Amplify deployments and read jobs only for the app, `main` branch, deployments, and jobs;
