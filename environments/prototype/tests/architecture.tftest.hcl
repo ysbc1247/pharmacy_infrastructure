@@ -38,14 +38,18 @@ variables {
 run "aws_endpoints_without_domain_cost" {
   command = plan
 
+  variables {
+    domain_name = ""
+  }
+
   assert {
     condition     = !local.custom_domain_enabled
-    error_message = "Custom domains must remain disabled by default."
+    error_message = "An explicit empty domain must retain the AWS-managed endpoint fallback."
   }
 
   assert {
     condition     = length(aws_route53_zone.public) == 0 && length(aws_acm_certificate.api) == 0 && length(aws_acm_certificate.frontend) == 0
-    error_message = "The default plan must not create Route 53 or ACM resources."
+    error_message = "The no-domain fallback must not create Route 53 or ACM resources."
   }
 
   assert {
@@ -176,16 +180,12 @@ run "aws_endpoints_without_domain_cost" {
 
 }
 
-run "managed_custom_domain" {
+run "pharmnote_domain_default" {
   command = plan
 
-  variables {
-    domain_name = "example.com"
-  }
-
   assert {
-    condition     = local.custom_domain_enabled && local.create_route53_zone
-    error_message = "A domain without an existing zone ID must create a hosted zone."
+    condition     = local.custom_domain_enabled && local.create_route53_zone && var.domain_name == "pharmnote.kr"
+    error_message = "The prototype default must activate pharmnote.kr and create its Route 53 hosted zone."
   }
 
   assert {
@@ -194,8 +194,13 @@ run "managed_custom_domain" {
   }
 
   assert {
-    condition     = output.frontend_url == "https://app.example.com" && output.backend_base_url == "https://api.example.com"
-    error_message = "Custom domains must become the public application URLs."
+    condition     = output.frontend_url == "https://pharmnote.kr" && output.backend_base_url == "https://api.pharmnote.kr"
+    error_message = "The zone apex and api subdomain must become the public application URLs."
+  }
+
+  assert {
+    condition     = length(local.frontend_origins) == 2 && local.frontend_origins[1] == "https://pharmnote.kr"
+    error_message = "CORS must retain the managed Amplify origin during the custom-domain cutover."
   }
 }
 
