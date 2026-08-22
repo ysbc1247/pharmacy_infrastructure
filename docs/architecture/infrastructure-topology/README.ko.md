@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 2026-08-17 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
+상태: 2026-08-22 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
 
 이 문서는 `bootstrap/`과 `environments/prototype/`의 Terraform 전체를 시각적으로 설명합니다. 구성된 아키텍처를 나타내며, 해당 리소스가 현재 배포되어 있다는 증거는 아닙니다. 서비스 선정 이유는 [플랫폼 결정 문서](../prototype-platform/README.md), 운영 방법은 [배포 런북](../../implementations/prototype-deployment/README.md), 비용은 [비용 원장](../../operations/infrastructure-costs/README.ko.md)에서 확인합니다.
 
@@ -49,12 +49,14 @@ flowchart LR
         backups["AWS Backup"]
         dependencies["AWS API와 HTTPS 의존성"]
         sessionManager["Systems Manager 포트 포워딩"]
+        sessionPreferences["세션 설정<br/>유휴 60분 / 최대 360분"]
     end
 
     browser -->|"SPA 로드"| amplify
     browser -->|"HTTPS API"| apiGateway
     mobile -->|"HTTPS API"| apiGateway
     operator -->|"IAM 인증 세션"| sessionManager
+    sessionPreferences -.->|"계정 정책"| sessionManager
     sessionManager -->|"ECS Exec 터널"| rdsTunnel
     apiGateway -->|"HTTP proxy"| vpcLink
     vpcLink -->|"대상 검색"| cloudMap
@@ -79,7 +81,7 @@ flowchart LR
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 
-권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
+권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. Terraform은 유휴 상한 60분과 최대 360분의 계정 세션 설정을 관리하고, foreground script는 10분마다 loopback database probe를 보낸 뒤 종료 시 helper를 정리합니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
 Task definition은 프로토타입 전용 비밀번호 없는 데모 관리자 바로가기를 명시적으로 활성화합니다. 고정된 `demo` tenant와 관리자 계정, 정확한 frontend origin 검사, IP별 rate limit, security audit는 애플리케이션이 계속 강제합니다. 애플리케이션 기본값은 비활성화 상태이므로 이 Terraform 예외가 production 기본값으로 확장되지 않습니다.
 
@@ -316,6 +318,7 @@ Amplify 인증서는 `us-east-1`, Regional API Gateway 인증서는 `ap-northeas
 | Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
 | Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 tunnel sidecar의 ECS Exec message-channel action 4개 수행 |
 | 사용자 데이터베이스 identity | 영구 전용 tunnel IAM user, operator group, MFA 강제 inline policy, `SignInLocalDevelopmentAccess` attachment | 갱신 가능한 browser 인증 로컬 session 사용. Secret 하나와 승인된 port-forwarding session만 허용. Console login profile은 Terraform state 외부에서 관리 |
+| Session 제어 | `SSM-SessionManagerRunShell` Session 설정 문서 | 계정 단위 유휴 상한 60분과 최대 360분. Local script는 열린 동안 10분마다 probe 수행 |
 | Deployment identity | 저장소 범위 infrastructure/backend/frontend OIDC role과 policy | Static AWS credential 없음. Infrastructure IAM 관리는 PharmNote role/policy와 정확한 tunnel operator group 및 전용 user prefix로 제한 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 선택적 DNS/TLS | 새 public hosted zone 또는 기존 zone, ACM 인증서 2개와 validation, Amplify domain association, API custom domain/mapping, A/AAAA alias | `domain_name`을 설정할 때만 생성 |
@@ -345,7 +348,7 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 | RDS, EFS, secret, ECR, Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | 선택적 domain과 certificate | [`domains.tf`](../../../environments/prototype/domains.tf) |
 | Deployment role과 export 계약 | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
-| Private RDS 운영자 접근 | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS 접근 런북](../../operations/rds-access/README.md) |
+| Private RDS 운영자 접근과 session 정책 | [`session_manager.tf`](../../../environments/prototype/session_manager.tf), [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS 접근 런북](../../operations/rds-access/README.md) |
 | Plan, apply, lint, security gate | [`.github/workflows/`](../../../.github/workflows/) |
 
 모든 아키텍처 변경은 소스를 근거로 Mermaid node와 edge를 갱신하고, 이 문서와 [영문 문서](README.md)를 같은 상태로 유지해야 합니다. 현재 구성, 선택 사항, 런타임 소유, 명시적으로 없는 구성을 구분해야 합니다. AWS service가 문장에 등장한다는 이유만으로 node를 추가하지 말고, 커밋된 구성에서 생성되거나 호출되거나 필수인 경우에만 표시합니다.

@@ -1,6 +1,6 @@
 # Private RDS access from a local Mac
 
-Status: operational contract for the PharmNote prototype as of 2026-08-17.
+Status: operational contract for the PharmNote prototype as of 2026-08-22.
 
 PharmNote PostgreSQL is intentionally private. It has no public route or public security-group ingress. Local access uses AWS Systems Manager port forwarding through a writable, non-essential `rds-tunnel` sidecar in the running ECS backend task, which already has the only approved security-group path to RDS. The application container remains read-only and the tunnel sidecar receives no application secrets or persistent mounts. This avoids a bastion host, VPN, NAT Gateway, SSH key, and public database endpoint.
 
@@ -25,7 +25,7 @@ Invited operators must follow the [teammate setup README](teammate/README.md). T
 
 - AWS CLI authenticated through the `theokim-personal` profile.
 - Session Manager plugin for the AWS CLI.
-- `jq`, `lsof`, and macOS `pbcopy` for password copying.
+- `jq`, `lsof`, `nc`, and macOS `pbcopy` for password copying.
 - The merged infrastructure configuration must have been applied so the ECS service has ECS Exec enabled, its task role has the four `ssmmessages` channel permissions, and the task definition contains the writable `rds-tunnel` sidecar.
 - After the sidecar's first infrastructure apply, the backend deployment workflow must run once to combine the latest task-definition structure with the current immutable backend image and update the service.
 
@@ -62,6 +62,12 @@ psql 'host=127.0.0.1 port=35432 dbname=pharmnote user=pharmnote_app sslmode=requ
 ```
 
 Paste the clipboard password when prompted. Press Ctrl-C in the first terminal to close the tunnel.
+
+### Session duration
+
+The applied Session Manager preference allows each tunnel to remain open for at most six hours. AWS closes it when that maximum is reached, so reconnect for a later work period. The AWS idle ceiling is 60 minutes, and the foreground script opens a lightweight loopback database connection every ten minutes so a healthy tunnel does not expire merely because the SQL client is quiet. The helper stops automatically when the foreground session exits; it never retries or replaces a closed Session Manager session.
+
+The six-hour ceiling becomes active only after the merged Terraform is applied. Updating an AWS login or role credential does not retroactively change an already established session, but a new tunnel still requires valid credentials. Run `./scripts/rds-tunnel.sh check` after apply, then open a new tunnel to use the new policy.
 
 ### When the backend is stopped
 
@@ -103,6 +109,7 @@ Do not use the private RDS hostname as the GUI host. The GUI must connect to the
 - `desired count is zero`: retry with `--start-service`; the script restores the prior count on exit.
 - `TargetNotConnected`: confirm the task is healthy, its public-subnet HTTPS egress works, and its task role contains the four `ssmmessages` actions.
 - `AccessDeniedException`: the selected AWS identity needs read-only RDS/ECS discovery, `secretsmanager:GetSecretValue`, Session Manager start/terminate permissions, and the ECS update permissions only when using `--start-service` or `--refresh-task`.
+- A tunnel still closing near 20 idle minutes after this change indicates that the Session Manager preference has not been applied in the target account. Apply the reviewed infrastructure plan and open a new session; existing sessions do not adopt preference changes.
 
 ## Owner: bootstrap a new operator login
 

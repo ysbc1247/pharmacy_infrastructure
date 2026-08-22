@@ -46,7 +46,7 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public.
+The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plan creates no public Route 53 or ACM resources, the managed-domain plan creates both region-specific certificates, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public. They also lock the Session Manager preference to a 60-minute idle ceiling and a 360-minute maximum.
 
 ## 3. Bootstrap — explicit authorization required
 
@@ -105,7 +105,7 @@ On GitHub plans that do not support protection rules for private-repository envi
 
 Run **Terraform Plan** and review the complete remote-state plan. The default must show no public hosted zone, ACM certificate, or custom domain. When separately authorized, run **Terraform Apply**, type `APPLY`, approve the environment, and review the plan produced immediately before apply.
 
-The first apply creates the VPC, public ECS egress subnets, isolated private subnets, API Gateway/VPC Link/Cloud Map path, ECS/ECR, protected RDS and EFS, Amplify, secrets, logs, and deployment roles. ECS remains at desired count zero until the first image exists.
+The first apply creates the VPC, public ECS egress subnets, isolated private subnets, API Gateway/VPC Link/Cloud Map path, ECS/ECR, protected RDS and EFS, Amplify, secrets, logs, deployment roles, and the account-level Session Manager preference used by the private RDS tunnel. ECS remains at desired count zero until the first image exists.
 
 Capture outputs:
 

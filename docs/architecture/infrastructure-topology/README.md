@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: source-backed documentation of the committed prototype architecture as of 2026-08-17.
+Status: source-backed documentation of the committed prototype architecture as of 2026-08-22.
 
 This document is the complete visual map of the Terraform in `bootstrap/` and `environments/prototype/`. It describes configured architecture, not proof that the resources are currently deployed. The [platform decision](../prototype-platform/README.md) explains why these services were selected, the [deployment runbook](../../implementations/prototype-deployment/README.md) explains how to operate them, and the [cost ledger](../../operations/infrastructure-costs/README.md) records their prices.
 
@@ -49,12 +49,14 @@ flowchart LR
         backups["AWS Backup"]
         dependencies["AWS APIs and HTTPS dependencies"]
         sessionManager["Systems Manager port forwarding"]
+        sessionPreferences["Session preferences<br/>60m idle / 360m maximum"]
     end
 
     browser -->|"Loads SPA"| amplify
     browser -->|"HTTPS API"| apiGateway
     mobile -->|"HTTPS API"| apiGateway
     operator -->|"IAM-authenticated session"| sessionManager
+    sessionPreferences -.->|"Account policy"| sessionManager
     sessionManager -->|"ECS Exec tunnel"| rdsTunnel
     apiGateway -->|"HTTP proxy"| vpcLink
     vpcLink -->|"Discovers targets"| cloudMap
@@ -79,7 +81,7 @@ The browser receives the static Vite SPA from Amplify. Extensionless client-side
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 
-Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to the task's non-essential `rds-tunnel` sidecar. ECS Exec requires a writable container root filesystem, so the application backend remains read-only while the digest-pinned sidecar is writable and carries no application secrets or persistent mounts. Both containers share the task ENI and security group, allowing the sidecar to reach the private RDS endpoint over the existing TCP `5432` rule. The local client sees only `127.0.0.1:35432`; the password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
+Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to the task's non-essential `rds-tunnel` sidecar. Terraform manages the account preference with a 60-minute idle ceiling and a 360-minute maximum, while the foreground script sends a loopback database probe every ten minutes and stops that helper on exit. ECS Exec requires a writable container root filesystem, so the application backend remains read-only while the digest-pinned sidecar is writable and carries no application secrets or persistent mounts. Both containers share the task ENI and security group, allowing the sidecar to reach the private RDS endpoint over the existing TCP `5432` rule. The local client sees only `127.0.0.1:35432`; the password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
 
 The task definition explicitly enables the prototype-only, passwordless demonstration-admin shortcut. The application remains responsible for its fixed `demo` tenant and administrator identity, exact frontend-origin check, per-IP rate limit, and security audit; the application default stays disabled so this Terraform exception cannot silently become a production default.
 
@@ -316,6 +318,7 @@ Amplify requires its certificate in `us-east-1`; the Regional API Gateway certif
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
 | Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and the tunnel sidecar's four ECS Exec message-channel actions through task role |
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
+| Session control | `SSM-SessionManagerRunShell` Session preference document | Account-level 60-minute idle ceiling and 360-minute maximum; local script probes every ten minutes while open |
 | Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Optional DNS/TLS | Public hosted zone or existing zone, two ACM certificates and validations, Amplify domain association, API custom domain/mapping, A/AAAA aliases | Created only when `domain_name` is set |
@@ -345,7 +348,7 @@ If one of these components is introduced, update both topology documents, the pl
 | RDS, EFS, secrets, ECR, and Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | Optional domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
 | Deployment roles and exported contracts | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
-| Private RDS operator access | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
+| Private RDS operator access and session policy | [`session_manager.tf`](../../../environments/prototype/session_manager.tf), [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |
 
 Every architecture change must update Mermaid nodes and edges from source, keep this file synchronized with [the Korean version](README.ko.md), and distinguish current, optional, runtime-owned, and explicitly absent components. Do not add a node merely because an AWS service is mentioned in prose; it must be created, called, or required by the committed configuration.
