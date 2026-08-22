@@ -22,7 +22,7 @@ env:
 jobs:
   plan:
     name: Plan prototype infrastructure
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 30
     environment: prototype
     steps:

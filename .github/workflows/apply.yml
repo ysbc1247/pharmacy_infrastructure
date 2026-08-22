@@ -28,7 +28,7 @@ jobs:
   apply:
     name: Plan and apply approved prototype infrastructure
     if: inputs.confirmation == 'APPLY'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 45
     environment: prototype-apply
     steps:

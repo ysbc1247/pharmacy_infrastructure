@@ -18,7 +18,7 @@ env:
 jobs:
   terraform:
     name: Format, validate, and lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -78,7 +78,7 @@ jobs:
 
   security:
     name: Terraform security scan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 10
     steps:
       - name: Check out repository
