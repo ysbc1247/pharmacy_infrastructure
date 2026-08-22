@@ -18,7 +18,7 @@ env:
 jobs:
   terraform:
     name: Format, validate, and lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -71,6 +71,9 @@ jobs:
       - name: Run TFLint
         run: tflint --recursive --format compact
 
+      - name: Prefer compatible Node 22 runtime
+        run: echo "/opt/homebrew/opt/node@22/bin" >> "$GITHUB_PATH"
+
       - name: Validate GitHub Actions workflows
         uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2
         with:
@@ -78,7 +81,7 @@ jobs:
 
   security:
     name: Terraform security scan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 10
     steps:
       - name: Check out repository
