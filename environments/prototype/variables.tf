@@ -116,9 +116,9 @@ variable "database_allocated_storage" {
 }
 
 variable "domain_name" {
-  description = "Optional registered root domain. Leave empty to use the AWS-provided endpoints without Route 53 or ACM resources."
+  description = "Registered root domain for the prototype. Set empty only to fall back to the AWS-provided endpoints without Route 53 or ACM resources."
   type        = string
-  default     = ""
+  default     = "pharmnote.kr"
 
   validation {
     condition     = var.domain_name == "" || (can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", var.domain_name)) && !endswith(var.domain_name, "."))
@@ -138,13 +138,13 @@ variable "route53_zone_id" {
 }
 
 variable "frontend_subdomain" {
-  description = "Frontend label created below domain_name."
+  description = "Optional frontend label below domain_name. Leave empty to serve the web application at the zone apex."
   type        = string
-  default     = "app"
+  default     = ""
 
   validation {
-    condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.frontend_subdomain))
-    error_message = "frontend_subdomain must be a valid lowercase DNS label."
+    condition     = var.frontend_subdomain == "" || can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.frontend_subdomain))
+    error_message = "frontend_subdomain must be empty or a valid lowercase DNS label."
   }
 }
 

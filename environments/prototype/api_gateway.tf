@@ -16,7 +16,7 @@ resource "aws_apigatewayv2_api" "backend" {
   cors_configuration {
     allow_headers = ["Authorization", "Content-Type", "X-Tenant-Subdomain"]
     allow_methods = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
-    allow_origins = [local.frontend_url]
+    allow_origins = local.frontend_origins
     max_age       = 3600
   }
 
