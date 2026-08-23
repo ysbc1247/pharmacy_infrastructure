@@ -11,7 +11,7 @@
 - 실선 화살표는 동기 요청, 제어, 데이터 경로를 나타냅니다.
 - 점선 화살표는 선택 사항, 외부 연동, 수명 주기, 배치 관계를 나타냅니다.
 - 원통형은 영속 또는 사용량 기반 스토리지이고, 사각형은 관리형 서비스, 프로세스, 경계입니다.
-- `pharm-note.com`이 기본 구성입니다. `domain_name`을 명시적으로 비워 AWS 기본 endpoint fallback을 선택할 때만 DNS/TLS node가 사라집니다.
+- `pharm-note.com`이 구성된 root이고 웹 앱은 apex와 `dapharm.pharm-note.com`에서 제공됩니다. `domain_name`을 명시적으로 비워 AWS 기본 endpoint fallback을 선택할 때만 DNS/TLS node가 사라집니다.
 - Terraform은 ECS service의 desired count를 처음에 `0`으로 만듭니다. 이후 백엔드 배포 workflow가 `1`로 올리고 task definition과 count 변경을 소유합니다.
 - Cloud Map은 대상 검색과 등록에 관여하지만 VPC Link와 ECS task 사이의 데이터 proxy는 아닙니다.
 
@@ -263,14 +263,14 @@ flowchart LR
     createZone["외부 등록 도메인 override용 보호 public zone 생성"]
     delegate["해당 외부 registrar에서 위임"]
     zoneReady["Hosted zone 준비"]
-    frontendCert["us-east-1에 pharm-note.com 인증서 요청"]
+    frontendCert["us-east-1에 dapharm SAN을 포함한 pharm-note.com 인증서 요청"]
     apiCert["서울 리전에 api.pharm-note.com 인증서 요청"]
-    frontendValidation["Frontend validation record 생성"]
+    frontendValidation["Apex와 dapharm validation record 생성"]
     apiValidation["API validation record 생성"]
-    amplifyDomain["Zone apex를 Amplify와 연결"]
+    amplifyDomain["Apex와 dapharm을 Amplify main과 연결"]
     apiDomain["Regional API custom domain 생성"]
     apiAliases["A와 AAAA alias 생성"]
-    customEndpoints["pharm-note.com과 api.pharm-note.com 공개"]
+    customEndpoints["pharm-note.com, dapharm.pharm-note.com, api.pharm-note.com 공개"]
 
     start --> domainDisabled
     domainDisabled -->|"예"| managedEndpoints
@@ -299,7 +299,7 @@ flowchart LR
 
 기본 구성은 `pharm-note.com`을 준비합니다. 퍼블릭 hosted zone, certificate, custom endpoint를 만들지 않는 경로는 `domain_name`을 명시적으로 비운 fallback뿐입니다. Route 53 Domains는 명시적인 등록 구매 과정에서 hosted zone을 자동으로 만들고 위임합니다. 최종 Terraform plan에는 이 `route53_zone_id`를 입력해 기존 zone을 재사용해야 합니다. 보호된 zone을 새로 만들고 직접 위임하는 경로는 외부 registrar 도메인 override에만 유지하며, 중복 zone을 만들 수 있는 등록 전 `pharm-note.com` 검토 plan은 apply하지 않습니다.
 
-Amplify용 `pharm-note.com` apex 인증서는 `us-east-1`, `api.pharm-note.com` Regional API Gateway 인증서는 `ap-northeast-2`에 있어야 합니다. 둘 다 DNS validation 방식의 non-exportable public ACM certificate입니다. API Gateway는 TLS 1.2, `$default` stage mapping, dual-stack Route 53 A/AAAA alias를 사용합니다. 전환 중에는 Amplify 기본 origin도 두 CORS 계층에서 계속 허용하고, 기존 API Gateway endpoint도 모바일 호환성과 rollback을 위해 활성화합니다.
+Amplify에는 `pharm-note.com` apex와 subject alternative name `dapharm.pharm-note.com`을 포함한 `us-east-1` 인증서가 필요하고, `api.pharm-note.com` Regional API Gateway 인증서는 `ap-northeast-2`에 있어야 합니다. 둘 다 DNS validation 방식의 non-exportable public ACM certificate입니다. Amplify association은 빈 apex prefix와 `dapharm`을 모두 기존 `main` branch에 연결합니다. API Gateway는 TLS 1.2, `$default` stage mapping, dual-stack Route 53 A/AAAA alias를 사용합니다. Amplify 기본 origin, apex, Dapharm 회사 origin은 두 CORS 계층에서 계속 허용하고, 기존 API Gateway endpoint도 모바일 호환성과 rollback을 위해 활성화합니다.
 
 ## Terraform 리소스 인벤토리
 
@@ -309,7 +309,7 @@ Amplify용 `pharm-note.com` apex 인증서는 `us-east-1`, `api.pharm-note.com` 
 | Bootstrap identity | 선택적 GitHub OIDC provider, Terraform GitHub role과 policy | 입력된 계정 provider가 있으면 재사용 |
 | Network | VPC, internet gateway, 퍼블릭 subnet 2개, 프라이빗 subnet 2개, public/private route table과 association | `ap-northeast-2`, 사용 가능한 첫 두 AZ |
 | Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | 퍼블릭 API에서 private integration으로 연결. 초당 rate 50, burst 100 |
-| Web | Amplify app과 `main` branch | 정적 수동 artifact 배포. Auto-build 비활성화 |
+| Web | Apex와 `dapharm.pharm-note.com`의 Amplify app 및 `main` branch | 정적 수동 artifact 배포. Auto-build 비활성화 |
 | Compute | ECS cluster, read-only backend와 writable non-essential tunnel sidecar를 포함한 0.5-vCPU/1-GiB task definition, ECS Exec이 활성화된 Fargate service, backend log group | 두 container가 하나의 task allocation을 공유. Desired count는 `0`에서 시작하고 이후 count와 revision은 배포가 관리 |
 | Discovery | Cloud Map private DNS namespace와 SRV service | ECS가 instance 등록과 해제를 소유 |
 | Image | Immutable ECR repository와 lifecycle policy | Push 시 scan, 최신 image 20개 유지 |
@@ -320,7 +320,7 @@ Amplify용 `pharm-note.com` apex 인증서는 `us-east-1`, `api.pharm-note.com` 
 | 사용자 데이터베이스 identity | 영구 전용 tunnel IAM user, operator group, MFA 강제 inline policy, `SignInLocalDevelopmentAccess` attachment | 갱신 가능한 browser 인증 로컬 session 사용. Secret 하나와 승인된 port-forwarding session만 허용. Console login profile은 Terraform state 외부에서 관리 |
 | Deployment identity | 저장소 범위 infrastructure/backend/frontend OIDC role과 policy | Static AWS credential 없음. Infrastructure IAM 관리는 PharmNote role/policy와 정확한 tunnel operator group 및 전용 user prefix로 제한 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
-| 퍼블릭 DNS/TLS | ID로 재사용하는 Route 53 등록 생성 `pharm-note.com` zone, ACM 인증서 2개와 validation, apex Amplify domain association, `api.pharm-note.com` custom domain/mapping, A/AAAA alias | 기본 구성. 명시적인 empty-domain fallback에서만 생략 |
+| 퍼블릭 DNS/TLS | ID로 재사용하는 Route 53 등록 생성 `pharm-note.com` zone, ACM 인증서 2개와 validation, apex 및 `dapharm.pharm-note.com` Amplify association, `api.pharm-note.com` custom domain/mapping, A/AAAA alias | 기본 구성. 회사 hostname은 `tenant_frontend_subdomain`을 명시적으로 비워 끌 수 있고, 모든 custom resource는 empty-domain fallback에서 생략 |
 
 ## 아키텍처에 명시적으로 없는 구성
 

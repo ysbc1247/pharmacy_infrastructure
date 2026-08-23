@@ -1,17 +1,17 @@
 # `pharm-note.com` DNS and TLS rollout
 
-Status: registered, applied, deployed, and independently verified on 2026-08-23 (Asia/Seoul). Email hosting and mail DNS records were intentionally excluded.
+Status: the apex/API rollout was registered, applied, deployed, and independently verified on 2026-08-23 (Asia/Seoul). The additive `dapharm.pharm-note.com` company hostname is configured and locally tested but has not been applied or deployed. Email hosting and mail DNS records were intentionally excluded.
 
 ## Outcome
 
-The public web URL is `https://pharm-note.com`; the backend URL is `https://api.pharm-note.com`. The existing architecture remains API Gateway HTTP API → private VPC Link → Cloud Map → ECS Fargate. This change did not add an ALB, public ECS port, public RDS endpoint, or another always-on compute service.
+The canonical public web URL is `https://pharm-note.com`, the configured company entry point is `https://dapharm.pharm-note.com`, and the backend URL is `https://api.pharm-note.com`. Both web hostnames map to the same Amplify `main` branch. The frontend resolves the Dapharm hostname to the existing internal `demo` workspace, avoiding a backend tenant rename. The existing architecture remains API Gateway HTTP API → private VPC Link → Cloud Map → ECS Fargate. This change did not add an ALB, public ECS port, public RDS endpoint, or another always-on compute service.
 
 Route 53 and ACM responsibilities are split deliberately:
 
 - Route 53 Domains is the registrar and renewal authority for `pharm-note.com`.
 - Route 53 automatically creates and delegates a public hosted zone when the domain is registered.
 - Terraform reuses that hosted zone and manages DNS records and service associations.
-- ACM issues non-exportable public certificates for the Amplify apex in `us-east-1` and the Regional API Gateway domain in `ap-northeast-2`.
+- ACM issues a non-exportable public certificate for the Amplify apex plus Dapharm subject alternative name in `us-east-1`, and a separate certificate for the Regional API Gateway domain in `ap-northeast-2`.
 
 The non-refundable registration purchase and registrant contact data remain outside this Terraform stack. This avoids committing personal data or persisting it in the prototype state and prevents routine infrastructure destroy operations from owning the domain-registration lifecycle. See [Route 53 domain registration](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html), [API Gateway Regional custom domains](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-regional-api-custom-domain-create.html), and [Amplify custom certificates](https://docs.aws.amazon.com/amplify/latest/userguide/using-certificates.html).
 
@@ -28,6 +28,18 @@ The live AWS checks in account `876340401311` found:
 - the hosted zone contains no MX or TXT records, so no mailbox, SPF, DKIM, or DMARC configuration was added.
 
 The live Route 53 Domains price at registration time was $16 for one year and $16 for annual renewal before tax. Registration and renewal are non-refundable and remain outside Terraform.
+
+### Dapharm hostname extension
+
+Source inspection and DNS checks on 2026-08-23 established that `demo` was only the seeded backend workspace key and that `dapharm.pharm-note.com` did not resolve. The reviewed extension therefore keeps `demo` internal and adds the public hostname explicitly:
+
+- `tenant_frontend_subdomain = "dapharm"` adds `dapharm.pharm-note.com` as a subject alternative name on the Amplify certificate;
+- a second DNS validation record covers that exact name;
+- the existing Amplify domain association maps both the empty apex prefix and `dapharm` to `main`;
+- API Gateway and backend CORS allow the managed Amplify origin, the apex, and `https://dapharm.pharm-note.com`;
+- `tenant_frontend_url` exposes the company URL without changing the canonical `frontend_url` used by the deployment probe.
+
+The explicit empty `tenant_frontend_subdomain` path preserves the prior apex-only custom-domain configuration. The explicit empty `domain_name` path still removes all public Route 53 and ACM resources. No AWS apply or application deployment was performed for this extension, so the new hostname must not be reported as live until the reviewed plan, apply, backend deployment, frontend deployment, DNS/TLS probe, nested-route probe, and CORS preflight all succeed.
 
 ## Terraform plan and apply evidence
 
@@ -65,6 +77,7 @@ The existing API Gateway HTTP API adds `https://pharm-note.com` to CORS and reta
 ### Output values
 
 - `frontend_url` → `https://pharm-note.com`;
+- `tenant_frontend_url` → `https://dapharm.pharm-note.com` when the company hostname is enabled;
 - `backend_base_url` and `mobile_api_base_url` → `https://api.pharm-note.com`;
 - `backend_health_url` → `https://api.pharm-note.com/actuator/health/readiness`;
 - hosted-zone ID/name-server and frontend/API certificate ARN outputs.
@@ -78,10 +91,11 @@ The existing API Gateway HTTP API adds `https://pharm-note.com` to CORS and reta
 | ACM certificate for `pharm-note.com` | $0 | Non-exportable certificate used by Amplify |
 | ACM certificate for `api.pharm-note.com` | $0 | Non-exportable certificate used by API Gateway |
 | `api.pharm-note.com` subdomain/API custom domain | $0 additional fixed cost | No separate registration or hosted zone |
+| `dapharm.pharm-note.com` Amplify hostname and certificate SAN | $0 additional fixed cost | Uses the existing registration, hosted zone, Amplify app/branch, and non-exportable certificate |
 
 The fixed total is **$22/year before tax**. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is approximately **₩30,534 before AWS tax and card spread**. If 10% Korean VAT applies to the AWS charges, the illustration becomes approximately **₩33,587/year**.
 
-The `api.pharm-note.com` A/AAAA records are aliases to API Gateway, so matching Route 53 alias queries carry no DNS query charge. API Gateway requests, CloudWatch logs, data transfer, and unmatched/non-alias DNS queries remain usage-based; the subdomain does not remove or duplicate those existing charges. See [Route 53 pricing](https://aws.amazon.com/route53/pricing/) and [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/).
+The `api.pharm-note.com` A/AAAA records are aliases to API Gateway, and Amplify owns the web-hostname routing. Neither subdomain adds registration, hosted-zone, certificate, or custom-domain fixed cost. API Gateway requests, CloudWatch logs, Amplify storage/transfer, and unmatched/non-alias DNS queries remain usage-based. See [Route 53 pricing](https://aws.amazon.com/route53/pricing/), [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/), and [Amplify pricing](https://aws.amazon.com/amplify/pricing/).
 
 A mailbox such as `ystc1247@pharm-note.com` remains possible, but mailbox hosting is a separate service. This rollout intentionally created no MX, SPF, DKIM, or DMARC records; email therefore remains disabled unless a provider is selected in a separate reviewed change.
 
@@ -97,3 +111,5 @@ A mailbox such as `ystc1247@pharm-note.com` remains possible, but mailbox hostin
 8. The apex and `/admin/products` both returned HTTPS 200 with identical SPA entry HTML, and the published JavaScript contains `https://api.pharm-note.com` rather than the old API Gateway base URL.
 
 The managed Amplify URL and direct API Gateway endpoint remain available as rollback paths. Mobile was not redeployed as part of this domain-only cutover and can continue using the retained API Gateway endpoint. Email remains out of scope and disabled.
+
+Before activating the Dapharm hostname extension, generate and review a fresh remote-state plan. Expect a replacement of the Amplify certificate to add the SAN, an additional validation record, an in-place Amplify association update, additive API Gateway CORS, and a new immutable ECS task-definition revision for backend CORS. Treat any unrelated replacement as a blocker. After an explicitly authorized apply, deploy backend and frontend, then verify `https://dapharm.pharm-note.com/`, a nested SPA route, the published API base URL, and an API preflight with `Origin: https://dapharm.pharm-note.com` before declaring the company hostname live.

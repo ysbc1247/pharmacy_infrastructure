@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 구성 기준 추정치. 2026-08-23에 올바른 AWS 계정에서 `pharm-note.com`을 등록하고 DNS/TLS 구성을 적용·관측했습니다. 이 문서는 청구서가 아니며 Cost Explorer는 조회하지 않았습니다.
+상태: 구성 기준 추정치. 2026-08-23에 `pharm-note.com` apex/API DNS/TLS 경로를 적용·관측했고, 고정비가 늘지 않는 `dapharm.pharm-note.com` 확장은 구성했지만 아직 apply하지 않았습니다. 이 문서는 청구서가 아니며 Cost Explorer는 조회하지 않았습니다.
 
 이 문서는 [프로토타입 아키텍처](../../architecture/prototype-platform/README.md)에 대응하는 비용 원장입니다. 커밋된 Terraform 구성이 만들 비용을 기록하며, AWS 청구액을 보장하지는 않습니다. 실제 비용은 실행 중인 태스크 수, 저장 용량, 요청 수, 데이터 전송량, 할인, 크레딧, 세금, 이 저장소 밖에서 만든 리소스에 따라 달라집니다.
 
@@ -11,7 +11,7 @@
 | 항목 | 기록값 |
 | --- | --- |
 | 가격 확인일 | 핵심 AWS 단가는 2026-08-13, Route 53 Domains `.com`·Route 53 DNS·ACM·환율 근거는 2026-08-23 Asia/Seoul 재확인 |
-| Terraform 기준 | 등록 시 자동 생성된 hosted zone을 재사용해 승인된 domain apply를 수행했고, apply 후 refresh plan은 변경 없음. 아직 merge하지 않은 PR #50에 `pharm-note.com` 구현 포함 |
+| Terraform 기준 | 등록 시 자동 생성된 hosted zone을 재사용해 승인된 domain apply를 수행했고, apply 후 refresh plan은 변경 없음. 아직 merge하지 않은 PR #50/#51에 기본 domain stack이 있고 Dapharm 확장은 그 tip에서 이어짐 |
 | 기본 리전 | Asia Pacific (Seoul), `ap-northeast-2` |
 | 인증서 보조 리전 | US East (N. Virginia), `us-east-1` |
 | 통화 | AWS 세전 USD 정가 |
@@ -31,7 +31,7 @@
 - Secret 1개, 이미지 최대 20개를 보관하는 ECR 저장소 1개, Amplify 정적 웹 앱 1개
 - 자동 순환하는 고객 관리형 KMS 키 1개로 암호화한 Terraform state S3 버킷 1개
 - Cloud Map 프라이빗 DNS namespace 1개
-- Amplify zone apex의 `pharm-note.com`과 API Gateway의 `api.pharm-note.com`, Route 53 Domains 등록 1개, 퍼블릭 Route 53 hosted zone 1개, non-exportable ACM certificate 2개
+- 같은 Amplify branch의 `pharm-note.com`과 구성된 `dapharm.pharm-note.com`, 그리고 API Gateway의 `api.pharm-note.com`, Route 53 Domains 등록 1개, 퍼블릭 Route 53 hosted zone 1개, non-exportable ACM certificate 2개
 
 ## 월 비용 시나리오 요약
 
@@ -50,7 +50,7 @@
 시간이 지나면서 반드시 반영해야 할 항목은 다음과 같습니다.
 
 - 2026-08-23 Route 53 Domains 등록이 **세전 연 $16**에 성공했습니다. Auto-renew가 활성화되었고 기록된 만료일은 2027-08-23이며, live 갱신 가격도 연 $16이었습니다. 등록과 갱신 비용은 환불되지 않습니다.
-- 퍼블릭 Route 53 hosted zone은 **월 $0.50, 연 $6.00(세전)**입니다. 따라서 도메인 관련 고정비는 **세전 연 $22.00**이고 ACM certificate 2개와 `api` subdomain의 별도 고정비는 $0입니다. 2026-08-21 KB 기준환율 1 USD = 1,387.90원을 적용하면 AWS VAT나 카드 환전 spread 전 약 30,534원입니다.
+- 퍼블릭 Route 53 hosted zone은 **월 $0.50, 연 $6.00(세전)**입니다. 따라서 도메인 관련 고정비는 **세전 연 $22.00**이고 ACM certificate 2개와 `api`, `dapharm` subdomain의 별도 고정비는 $0입니다. 2026-08-21 KB 기준환율 1 USD = 1,387.90원을 적용하면 AWS VAT나 카드 환전 spread 전 약 30,534원입니다.
 - `enable_key_rotation = true`이므로 state KMS 키는 첫 번째 순환 후 약 $2/월, 두 번째 순환 후 약 $3/월이 됩니다. 순환 가산 비용은 그 이후 더 늘지 않습니다. 해당 시점부터 모든 적용 시나리오에 각각 $1, $2를 더해야 합니다.
 - 태스크 1개가 730시간 내내 실행된 경우입니다. 배포, 교체, 월 중간 시작·중지 때문에 실제 청구액은 달라집니다.
 - 기존 퍼블릭 hosted zone을 재사용하면 이 스택에서 새로 발생하는 비용은 $0이지만, 계정에는 여전히 zone당 $0.50가 청구됩니다. PharmNote 전용 zone이면 이 프로젝트 비용으로 배분해야 합니다.
@@ -209,8 +209,9 @@ S3 versioning은 의도된 구성입니다. 이전 state version과 delete marke
 | 퍼블릭 표준 DNS query | 도메인 활성 상태 | 최초 10억 건은 100만 건당 $0.40. API Gateway와 CloudFront로 향하는 일치 alias A/AAAA query는 무료이고, 일치하지 않는 record type과 non-alias record는 과금 |
 | zone 하나의 record가 10,000개 초과 | 현재 예상하지 않음 | 초과 record 하나당 월 $0.0015 |
 | Route 53 Domains `.com` 등록/갱신 | 등록 완료, auto-renew 활성화. Lifecycle은 Terraform 외부에서 관리 | 2026-08-23 live API 기준 등록과 갱신 모두 세전 연 $16. 환불 불가 |
+| `dapharm.pharm-note.com` Amplify hostname | 구성 및 로컬 테스트 완료. 아직 apply 또는 실환경 DNS 확인 전 | 별도 등록비, hosted-zone 고정비, Amplify association 고정비, non-exportable ACM certificate 고정비 $0. 일반 Amplify transfer와 Route 53 사용량 규칙은 유지 |
 | `api.pharm-note.com` subdomain과 API Gateway custom domain | 활성화 및 사용 가능 | 별도 등록비, hosted-zone 고정비, custom-domain 고정비 $0. 기존 API Gateway request, log, transfer, public-zone 요금은 유지 |
-| `us-east-1`의 프론트엔드 ACM 인증서 | `pharm-note.com`용 발급 완료 | Amplify에서 쓰는 non-exportable public certificate는 $0 |
+| `us-east-1`의 프론트엔드 ACM 인증서 | 현재 `pharm-note.com`용으로 발급 완료. 구성된 교체 인증서는 정확한 `dapharm.pharm-note.com` SAN을 추가 | Amplify에서 쓰는 non-exportable public certificate는 $0 |
 | 서울 리전의 API ACM 인증서 | `api.pharm-note.com`용 발급 완료 | API Gateway에서 쓰는 non-exportable public certificate는 $0 |
 | 향후 exportable ACM 인증서 사용 시 | 현재 미설정 | 발급과 갱신 시 일반 FQDN당 $7, wildcard당 $79 |
 | ACM Private CA/private certificate | 현재 미설정 | 비용은 $0이 아님. 활성화 전에 CA 운영비와 인증서 비용을 추가 |
@@ -279,6 +280,7 @@ aws ce get-cost-and-usage \
 | 2026-08-23 | 대체된 계획 및 읽기 전용 관측 | Amplify apex와 API Gateway에 `pharmnote.kr`을 구성하려던 계획. Merge 전에 `pharm-note.com`으로 대체했고 AWS apply 없음 | 퍼블릭 zone 월 $0.50을 추가할 계획이었음 | Gabia `.kr` 갱신과 Route 53 DNS 비용이 필요했음 | `a66a9ad`; PR #50에서 대체 |
 | 2026-08-23 | 계획 및 읽기 전용 관측 | Amplify apex에 `pharm-note.com`, API Gateway에 `api.pharm-note.com` 구성. 등록과 AWS apply 없음. 등록 전 plan은 add 13, change 1, destroy 1이며 apply 전에 등록 생성 zone ID로 다시 생성해야 함 | 퍼블릭 zone이 월 $0.50 추가: idle $23.27 또는 태스크 1개 24시간 실행 $47.74, 사용량 제외 | Route 53 `.com` 등록 세전 연 $16 + hosted zone 세전 연 $6. ACM과 API subdomain 고정비 $0 | PR #50; 2026-08-23 Route 53 Domains·Route 53 DNS·ACM 가격 확인. Cost Explorer 미조회 |
 | 2026-08-23 | 적용 및 실환경 관측 | `pharm-note.com` 등록, hosted zone `Z04499632K1VT0S8NJYB3` 재사용, DNS/TLS와 custom domain 적용 후 backend revision `46` 및 custom API frontend build 배포. Mail record 없음 | 현재 태스크 1개 시나리오는 traffic, log, storage 증가, 세금, credit 전 **월 $47.74** 유지 | 등록/갱신 연 $16 + hosted zone 연 $6. ACM과 `api` subdomain 고정비 $0 | Infrastructure run 32608910465, backend run 32609142704, frontend run 32609652902. Apply 후 plan 변경 없음. Cost Explorer 미조회 |
+| 2026-08-23 | 구성 및 로컬 테스트 완료. 미적용 | 기존 Amplify `main` association, 프론트엔드 certificate SAN/validation, output, 두 CORS 계층에 `dapharm.pharm-note.com` 추가. Apex와 내부 `demo` workspace 호환성 유지 | 고정비 증감 없음. 사용량 전 idle 월 $23.27 또는 태스크 1개 24시간 실행 월 $47.74 유지 | 신규 등록이나 hosted zone 없음. Non-exportable ACM SAN과 Amplify hostname 고정비 $0 | `feat/dapharm-web-domain`, `test/dapharm-web-domain`; prototype Terraform test 4개 통과. Apply 전 DNS 없음. Cost Explorer 미조회 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처

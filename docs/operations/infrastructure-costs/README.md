@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: configuration estimate with `pharm-note.com` registered and the DNS/TLS configuration applied and observed in the intended AWS account on 2026-08-23; this is not an invoice and Cost Explorer was not queried.
+Status: configuration estimate with the `pharm-note.com` apex/API DNS/TLS path applied and observed on 2026-08-23, plus a cost-neutral `dapharm.pharm-note.com` extension configured but not yet applied; this is not an invoice and Cost Explorer was not queried.
 
 This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
 
@@ -11,7 +11,7 @@ This ledger is the cost companion to the [prototype architecture](../../architec
 | Item | Recorded value |
 | --- | --- |
 | Price verification date | Core AWS rates 2026-08-13; Route 53 Domains `.com`, Route 53 DNS, ACM, and exchange-rate evidence rechecked 2026-08-23, Asia/Seoul |
-| Terraform baseline | The approved domain apply used the registration-created hosted zone and a post-apply refresh returned no changes; PR #50 carries the still-unmerged `pharm-note.com` implementation |
+| Terraform baseline | The approved domain apply used the registration-created hosted zone and a post-apply refresh returned no changes; PR #50/#51 carry the still-unmerged base domain stack, and the Dapharm extension continues from its tip |
 | Primary region | Asia Pacific (Seoul), `ap-northeast-2` |
 | Secondary certificate region | US East (N. Virginia), `us-east-1` |
 | Currency | AWS USD list price before tax |
@@ -31,7 +31,7 @@ The Terraform defaults that drive this estimate are:
 - one secret, one ECR repository retaining at most 20 images, and one Amplify static web app;
 - one S3 state bucket encrypted by one automatically rotating customer-managed KMS key;
 - one Cloud Map private DNS namespace;
-- `pharm-note.com` at the Amplify zone apex and `api.pharm-note.com` at API Gateway, backed by one Route 53 Domains registration, one public Route 53 hosted zone, and two non-exportable ACM certificates.
+- `pharm-note.com` and configured `dapharm.pharm-note.com` on the same Amplify branch, plus `api.pharm-note.com` at API Gateway, backed by one Route 53 Domains registration, one public Route 53 hosted zone, and two non-exportable ACM certificates.
 
 ## Monthly scenario summary
 
@@ -50,7 +50,7 @@ The observed runtime is the one-task scenario. Its capacity subtotal is **$47.74
 Important lifecycle adjustments:
 
 - Route 53 Domains registration succeeded on 2026-08-23 at **$16/year before tax**; auto-renew is enabled, the recorded expiry is 2027-08-23, and the live renewal price was also $16/year. Registration and renewal are non-refundable.
-- The public Route 53 hosted zone is **$0.50/month = $6.00/year before tax**. Domain-specific fixed cost is therefore **$22.00/year before tax**, while both ACM certificates and the `api` subdomain add $0 fixed cost. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is about ₩30,534 before AWS VAT or card spread.
+- The public Route 53 hosted zone is **$0.50/month = $6.00/year before tax**. Domain-specific fixed cost is therefore **$22.00/year before tax**, while both ACM certificates and the `api` and `dapharm` subdomains add $0 fixed cost. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is about ₩30,534 before AWS VAT or card spread.
 - `enable_key_rotation = true` makes the state KMS key approximately $2/month after its first rotation and $3/month after its second rotation; the rotation surcharge is capped after that. Add $1 and then $2 to every applied scenario as those dates pass.
 - The active-task total assumes exactly one task for all 730 hours. Deployments, replacements, and partial-month runtime make the invoice differ.
 - An existing public hosted zone has $0 marginal creation cost in this stack, but its $0.50 account-level charge still exists and should be allocated if the zone is dedicated to PharmNote.
@@ -209,8 +209,9 @@ Current configuration: [`domains.tf`](../../../environments/prototype/domains.tf
 | Public standard DNS queries | Domain is active | $0.40/million for the first billion. Matching alias A/AAAA queries to API Gateway and CloudFront are free; unmatched record types and non-alias records remain billable |
 | Records over 10,000 in one zone | Not expected | $0.0015 per extra record-month |
 | Route 53 Domains `.com` registration/renewal | Registered with auto-renew enabled; lifecycle remains outside Terraform | $16/year before tax for registration and renewal, live API verified 2026-08-23; non-refundable |
+| `dapharm.pharm-note.com` Amplify hostname | Configured and locally tested; not yet applied or live-resolved | $0 separate registration, hosted-zone, Amplify-association, or non-exportable ACM certificate fixed cost; normal Amplify transfer and Route 53 usage rules remain |
 | `api.pharm-note.com` subdomain and API Gateway custom domain | Active and available | $0 separate registration, hosted-zone, or custom-domain fixed fee; existing API Gateway request, log, transfer, and public-zone charges still apply |
-| Frontend ACM certificate in `us-east-1` | Issued for `pharm-note.com` | $0 for the non-exportable public certificate used by Amplify |
+| Frontend ACM certificate in `us-east-1` | Currently issued for `pharm-note.com`; configured replacement adds the exact `dapharm.pharm-note.com` SAN | $0 for the non-exportable public certificate used by Amplify |
 | API ACM certificate in Seoul | Issued for `api.pharm-note.com` | $0 for the non-exportable public certificate used by API Gateway |
 | Exportable ACM certificate, if enabled later | Not configured | $7 per standard FQDN or $79 per wildcard at issuance and renewal |
 | ACM Private CA/private certificates | Not configured | Not $0; add CA operation and certificate charges before enabling |
@@ -279,6 +280,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | 2026-08-23 | Superseded plan and read-only observation | Proposed `pharmnote.kr` at the Amplify apex and API Gateway; replaced before merge by `pharm-note.com`; no AWS apply | Would have added one $0.50/month public zone | Would have required Gabia `.kr` renewal plus Route 53 DNS | `a66a9ad`; superseded in PR #50 |
 | 2026-08-23 | Planned and read-only observed | Configure `pharm-note.com` at the Amplify apex and `api.pharm-note.com` at API Gateway; no registration or AWS apply. Pre-registration plan is 13 add, 1 change, 1 destroy and must be regenerated with the registration-created zone ID before apply | Public zone adds $0.50/month: idle $23.27 or one 24/7 task $47.74, before usage | Route 53 `.com` registration $16/year + hosted zone $6/year before tax; ACM and API subdomain $0 fixed | PR #50; Route 53 Domains, Route 53 DNS, and ACM prices checked 2026-08-23; Cost Explorer not queried |
 | 2026-08-23 | Applied and live-observed | Registered `pharm-note.com`, reused hosted zone `Z04499632K1VT0S8NJYB3`, applied DNS/TLS and custom domains, then deployed backend revision `46` and the frontend custom API build; no mail records | Current one-task scenario remains **$47.74/month** before traffic, logs, storage growth, tax, or credits | $16/year registration/renewal plus $6/year hosted zone; ACM and `api` subdomain $0 fixed | Infrastructure run 32608910465; backend run 32609142704; frontend run 32609652902; post-apply plan no changes; Cost Explorer not queried |
+| 2026-08-23 | Configured and locally tested; not applied | Add `dapharm.pharm-note.com` to the existing Amplify `main` association, frontend certificate SAN/validation, outputs, and both CORS layers while keeping the apex and internal `demo` workspace compatibility | No fixed-cost delta; active scenarios remain $23.27 idle or $47.74 with one 24/7 task before usage | No new registration or hosted zone; non-exportable ACM SAN and Amplify hostname add $0 fixed | `feat/dapharm-web-domain` and `test/dapharm-web-domain`; 4 prototype Terraform tests passed; DNS was absent before apply; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources

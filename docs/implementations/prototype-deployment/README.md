@@ -71,7 +71,7 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 --quiet .
 actionlint .github/workflows/*.yml
 ```
 
-The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plans the `pharm-note.com` apex/API domains and both region-specific certificates, the explicit empty-domain fallback creates no public Route 53 or ACM resources, an existing hosted zone is reused rather than duplicated, and the RDS tunnel prerequisites remain enabled without making the database public.
+The mock tests prove that bootstrap creates or reuses the account-wide GitHub OIDC provider correctly, the default environment plans the `pharm-note.com` apex, `dapharm.pharm-note.com` company hostname, API domain, and both region-specific certificates; the company label can be disabled independently; the explicit empty-domain fallback creates no public Route 53 or ACM resources; an existing hosted zone is reused rather than duplicated; and the RDS tunnel prerequisites remain enabled without making the database public.
 
 ## 3. Bootstrap — explicit authorization required
 
@@ -111,6 +111,8 @@ Set these in both infrastructure GitHub environments:
 | `DOMAIN_NAME` | optional override; workflow default is `pharm-note.com` |
 | `ROUTE53_ZONE_ID` | use the hosted-zone ID created automatically by the Route 53 Domains registration; leave empty only for a pre-registration review plan |
 
+The committed prototype default `tenant_frontend_subdomain = "dapharm"` adds the company entry point without another GitHub environment variable. Override it only in a reviewed Terraform input; set it explicitly to empty to retain an apex-only custom domain.
+
 The manual apply workflow accepts only the exact confirmation `APPLY` and uses the dedicated `prototype-apply` environment. Never configure AWS access keys.
 
 Amplify must keep the Terraform-managed `200` SPA rewrite from extensionless client routes to `/index.html`. The source expression excludes JavaScript, CSS, images, fonts, source maps, and other static file extensions so a missing asset remains an error. After apply, verify both `/` and a nested React Router path such as `/admin/products` return HTTP 200 and the same current `index.html`; an Amplify job marked `SUCCEED` is insufficient if nested navigation still returns 404.
@@ -128,7 +130,7 @@ On GitHub plans that do not support protection rules for private-repository envi
 
 ## 5. Plan and apply the base environment
 
-Run **Terraform Plan** and review the complete remote-state plan. Before registration, the default review plan includes a new `pharm-note.com` public zone, two ACM certificates and validations, the Amplify apex association, the API Gateway custom domain/mapping, A/AAAA aliases, the CORS update, and a new immutable ECS task-definition revision. Do not apply that pre-registration plan: Route 53 Domains creates the authoritative zone automatically. After registration, set `ROUTE53_ZONE_ID` and generate a fresh plan that reuses it.
+Run **Terraform Plan** and review the complete remote-state plan. Before registration, the default review plan includes a new `pharm-note.com` public zone, two ACM certificates and validations, Amplify associations for the apex and `dapharm`, the API Gateway custom domain/mapping, A/AAAA aliases, the three-origin CORS update, and a new immutable ECS task-definition revision. Do not apply that pre-registration plan: Route 53 Domains creates the authoritative zone automatically. After registration, set `ROUTE53_ZONE_ID` and generate a fresh plan that reuses it.
 
 The first apply creates the VPC, public ECS egress subnets, isolated private subnets, API Gateway/VPC Link/Cloud Map path, ECS/ECR, protected RDS and EFS, Amplify, secrets, logs, and deployment roles. ECS remains at desired count zero until the first image exists.
 
@@ -167,10 +169,10 @@ Registration remains an explicit, non-refundable purchase outside this Terraform
 3. Wait for registration success and record the automatically created hosted-zone ID. Do not create a second zone manually or through the pre-registration Terraform plan.
 4. Set `ROUTE53_ZONE_ID` to that ID in both infrastructure GitHub environments.
 5. Re-run the complete Terraform plan and verify the existing zone is reused and the only replacement is the expected immutable ECS task-definition revision caused by the additive CORS origin.
-6. With separate apply authorization, apply the fresh plan. Verify ACM issuance, the Amplify apex association, `api.pharm-note.com` A/AAAA aliases, TLS 1.2, API mapping, and CORS from both the managed Amplify URL and `https://pharm-note.com`.
+6. With separate apply authorization, apply the fresh plan. Verify ACM issuance for the apex and Dapharm SAN, both Amplify hostname associations, `api.pharm-note.com` A/AAAA aliases, TLS 1.2, API mapping, and CORS from the managed Amplify URL, `https://pharm-note.com`, and `https://dapharm.pharm-note.com`.
 7. Copy the new URL outputs into the protected application environments. Deploy backend, then frontend, then perform a separately authorized compatible EAS update/build when mobile should cut over.
 
-The resulting public URLs are `https://pharm-note.com` and `https://api.pharm-note.com`. Backend deployment run `32609142704` and frontend deployment run `32609652902` succeeded; the apex and nested SPA route return HTTPS 200, API readiness returns HTTPS 200, and CORS allows the apex. The managed Amplify origin and API Gateway endpoint remain available during migration and rollback; retiring them is a separate reviewed change. Mobile was intentionally not redeployed, and no email records were configured.
+The applied 2026-08-23 base URLs are `https://pharm-note.com` and `https://api.pharm-note.com`. Backend deployment run `32609142704` and frontend deployment run `32609652902` succeeded; the apex and nested SPA route return HTTPS 200, API readiness returns HTTPS 200, and CORS allows the apex. The reviewed configuration now also declares `https://dapharm.pharm-note.com`, but the hostname remained unresolved at the pre-change check and is not live evidence until a new authorized apply and backend/frontend deployment complete. The managed Amplify origin and API Gateway endpoint remain available during migration and rollback; retiring them is a separate reviewed change. Mobile was intentionally not redeployed, and no email records were configured.
 
 ## 7. Configure application repositories
 

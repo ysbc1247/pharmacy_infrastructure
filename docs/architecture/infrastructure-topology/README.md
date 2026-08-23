@@ -11,7 +11,7 @@ This document is the complete visual map of the Terraform in `bootstrap/` and `e
 - Solid arrows show synchronous request, control, or data paths.
 - Dotted arrows show optional, external, lifecycle, or placement relationships.
 - A cylinder is durable or metered storage; a rectangle is a managed service, process, or boundary.
-- `pharm-note.com` is the configured default. DNS/TLS nodes disappear only when `domain_name` is explicitly set to empty for the AWS-managed endpoint fallback.
+- `pharm-note.com` is the configured root, with the web app at both the apex and `dapharm.pharm-note.com`. DNS/TLS nodes disappear only when `domain_name` is explicitly set to empty for the AWS-managed endpoint fallback.
 - Terraform initially creates the ECS service with desired count `0`; the backend deployment workflow later raises it to `1` and owns task-definition and count changes.
 - Cloud Map participates in target discovery and registration. It is not a data proxy between the VPC Link and the ECS task.
 
@@ -263,14 +263,14 @@ flowchart LR
     createZone["Create protected public zone for an external-domain override"]
     delegate["Delegate at that external registrar"]
     zoneReady["Hosted zone ready"]
-    frontendCert["Request pharm-note.com certificate in us-east-1"]
+    frontendCert["Request pharm-note.com certificate with dapharm SAN in us-east-1"]
     apiCert["Request api.pharm-note.com certificate in Seoul"]
-    frontendValidation["Create frontend validation record"]
+    frontendValidation["Create apex and dapharm validation records"]
     apiValidation["Create API validation record"]
-    amplifyDomain["Associate zone apex with Amplify"]
+    amplifyDomain["Associate apex and dapharm with Amplify main"]
     apiDomain["Create Regional API custom domain"]
     apiAliases["Create A and AAAA aliases"]
-    customEndpoints["Publish pharm-note.com and api.pharm-note.com"]
+    customEndpoints["Publish pharm-note.com, dapharm.pharm-note.com, and api.pharm-note.com"]
 
     start --> domainDisabled
     domainDisabled -->|"Yes"| managedEndpoints
@@ -299,7 +299,7 @@ flowchart LR
 
 The default configuration prepares `pharm-note.com`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, or custom endpoint. Route 53 Domains creates and delegates a hosted zone automatically during the explicit registration purchase. The final Terraform plan must receive that `route53_zone_id` and reuse it. Creating a protected zone and delegating it manually remains supported only for an externally registered domain override; the pre-registration `pharm-note.com` review plan must not be applied because it would create a duplicate zone.
 
-Amplify requires the `pharm-note.com` apex certificate in `us-east-1`; the `api.pharm-note.com` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin remains allowed by both CORS layers during cutover, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
+Amplify requires a `us-east-1` certificate for the `pharm-note.com` apex with `dapharm.pharm-note.com` as a subject alternative name; the `api.pharm-note.com` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. The Amplify association maps both the empty apex prefix and `dapharm` to the existing `main` branch. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin, apex, and Dapharm company origin remain allowed by both CORS layers, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
 
 ## Terraform resource inventory
 
@@ -309,7 +309,7 @@ Amplify requires the `pharm-note.com` apex certificate in `us-east-1`; the `api.
 | Bootstrap identity | Optional GitHub OIDC provider, Terraform GitHub role and policies | Reuses an existing account provider when supplied |
 | Network | VPC, internet gateway, two public subnets, two private subnets, public/private route tables and associations | `ap-northeast-2`, first two available AZs |
 | Edge API | HTTP API, `$default` route/stage, HTTP proxy integration, VPC Link, API log group | Public API to private integration; 50 requests/second rate and 100 burst |
-| Web | Amplify app and `main` branch | Static manual artifact deployment; auto-build disabled |
+| Web | Amplify app and `main` branch at the apex and `dapharm.pharm-note.com` | Static manual artifact deployment; auto-build disabled |
 | Compute | ECS cluster, 0.5-vCPU/1-GiB task definition with a read-only backend and writable non-essential tunnel sidecar, ECS-Exec-enabled Fargate service, backend log group | Both containers share one task allocation; desired count starts at `0`; deployment owns later count and revisions |
 | Discovery | Cloud Map private DNS namespace and SRV service | ECS owns instance registration and deregistration |
 | Images | Immutable ECR repository and lifecycle policy | Scan on push; retain most recent 20 images |
@@ -320,7 +320,7 @@ Amplify requires the `pharm-note.com` apex certificate in `us-east-1`; the `api.
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
 | Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
-| Public DNS/TLS | Route 53 registration-created `pharm-note.com` zone reused by ID, two ACM certificates and validations, apex Amplify domain association, `api.pharm-note.com` custom domain/mapping, A/AAAA aliases | Configured by default; omitted only by the explicit empty-domain fallback |
+| Public DNS/TLS | Route 53 registration-created `pharm-note.com` zone reused by ID, two ACM certificates and validations, apex plus `dapharm.pharm-note.com` Amplify associations, `api.pharm-note.com` custom domain/mapping, A/AAAA aliases | Configured by default; company hostname may be disabled with an explicit empty `tenant_frontend_subdomain`; all custom resources are omitted by the empty-domain fallback |
 
 ## Explicitly absent from the architecture
 

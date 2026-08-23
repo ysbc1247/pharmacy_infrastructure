@@ -10,7 +10,7 @@ The target platform is intentionally small:
 - PostgreSQL on Amazon RDS
 - private signature storage on Amazon EFS
 - container images in Amazon ECR
-- Route 53 DNS for `pharm-note.com`, with the web app at the zone apex and the API at `api.pharm-note.com`
+- Route 53 DNS for `pharm-note.com`, with the web app at the zone apex and `dapharm.pharm-note.com`, and the API at `api.pharm-note.com`
 - non-exportable ACM certificates in `us-east-1` for Amplify and `ap-northeast-2` for API Gateway
 - GitHub Actions authentication to AWS through OpenID Connect
 - Expo EAS Build, Update, and Submit for the React Native application
@@ -29,5 +29,5 @@ Terraform is split into a one-time bootstrap and a prototype environment. No inf
 
 Run formatting and validation freely. Do not run `terraform apply`, create cloud resources, or configure repository secrets unless the operator explicitly authorizes it.
 
-`pharm-note.com` is registered through Route 53 Domains, and the approved DNS/TLS plan has been applied by reusing its automatically created hosted zone. Registration and renewal remain outside Terraform, no apply is automatic, and the explicit empty-domain fallback still creates no public hosted zone or certificate. No email or mail DNS records are configured. Begin with the [PharmNote domain rollout](docs/implementations/pharmnote-domain/README.md) and [prototype operations runbook](docs/implementations/prototype-deployment/README.md) before a future domain change or apply.
+`pharm-note.com` is registered through Route 53 Domains, and its approved apex/API DNS/TLS plan has been applied by reusing the automatically created hosted zone. The current reviewed configuration additionally prepares `dapharm.pharm-note.com` on the same Amplify branch and certificate, but that additive change still requires an explicitly authorized Terraform apply and application deployment before it is live. Registration and renewal remain outside Terraform, no apply is automatic, and the explicit empty-domain fallback still creates no public hosted zone or certificate. No email or mail DNS records are configured. Begin with the [PharmNote domain rollout](docs/implementations/pharmnote-domain/README.md) and [prototype operations runbook](docs/implementations/prototype-deployment/README.md) before a future domain change or apply.
 Terraform and deployment automation for the PharmNote prototype
