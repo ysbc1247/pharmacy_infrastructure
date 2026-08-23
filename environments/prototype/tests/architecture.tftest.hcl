@@ -180,12 +180,12 @@ run "aws_endpoints_without_domain_cost" {
 
 }
 
-run "pharmnote_domain_default" {
+run "pharm_note_domain_default" {
   command = plan
 
   assert {
-    condition     = local.custom_domain_enabled && local.create_route53_zone && var.domain_name == "pharmnote.kr"
-    error_message = "The prototype default must activate pharmnote.kr and create its Route 53 hosted zone."
+    condition     = local.custom_domain_enabled && local.create_route53_zone && var.domain_name == "pharm-note.com"
+    error_message = "The prototype default must activate pharm-note.com and create its Route 53 hosted zone."
   }
 
   assert {
@@ -194,12 +194,12 @@ run "pharmnote_domain_default" {
   }
 
   assert {
-    condition     = output.frontend_url == "https://pharmnote.kr" && output.backend_base_url == "https://api.pharmnote.kr"
+    condition     = output.frontend_url == "https://pharm-note.com" && output.backend_base_url == "https://api.pharm-note.com"
     error_message = "The zone apex and api subdomain must become the public application URLs."
   }
 
   assert {
-    condition     = length(local.frontend_origins) == 2 && local.frontend_origins[1] == "https://pharmnote.kr"
+    condition     = length(local.frontend_origins) == 2 && local.frontend_origins[1] == "https://pharm-note.com"
     error_message = "CORS must retain the managed Amplify origin during the custom-domain cutover."
   }
 }

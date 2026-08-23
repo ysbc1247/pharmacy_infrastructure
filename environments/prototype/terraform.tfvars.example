@@ -1,9 +1,9 @@
 github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
 
-# pharmnote.kr remains registered at its .kr registrar. Terraform creates the
-# Route 53 public hosted zone because no existing AWS zone ID is supplied; the
-# registrar must then delegate the domain to the emitted name servers.
-domain_name        = "pharmnote.kr"
+# pharm-note.com can be registered through Route 53 Domains. Terraform creates
+# the Route 53 public hosted zone because no existing AWS zone ID is supplied;
+# the registered domain must then delegate to the emitted name servers.
+domain_name        = "pharm-note.com"
 route53_zone_id    = ""
 frontend_subdomain = ""
 api_subdomain      = "api"
