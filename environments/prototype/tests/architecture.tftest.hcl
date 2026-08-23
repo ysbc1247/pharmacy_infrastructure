@@ -53,6 +53,11 @@ run "aws_endpoints_without_domain_cost" {
   }
 
   assert {
+    condition     = output.tenant_frontend_url == null && length(aws_route53_record.tenant_frontend_certificate_validation) == 0
+    error_message = "The no-domain fallback must not expose or validate a company-specific frontend hostname."
+  }
+
+  assert {
     condition = (
       local.backend_github_oidc_subjects == [
         "repo:ysbc1247/pharmacy_backend:environment:prototype",
@@ -194,8 +199,12 @@ run "pharm_note_domain_default" {
   }
 
   assert {
-    condition     = output.frontend_url == "https://pharm-note.com" && output.backend_base_url == "https://api.pharm-note.com"
-    error_message = "The zone apex and api subdomain must become the public application URLs."
+    condition = (
+      output.frontend_url == "https://pharm-note.com" &&
+      output.tenant_frontend_url == "https://dapharm.pharm-note.com" &&
+      output.backend_base_url == "https://api.pharm-note.com"
+    )
+    error_message = "The zone apex, Dapharm company hostname, and api subdomain must become the public application URLs."
   }
 
   assert {
@@ -204,7 +213,35 @@ run "pharm_note_domain_default" {
       local.frontend_origins[1] == "https://pharm-note.com" &&
       local.frontend_origins[2] == "https://dapharm.pharm-note.com"
     )
-    error_message = "CORS must retain the managed and apex origins and add the Dapharm company origin."
+    error_message = "CORS must include the Dapharm company hostname while retaining the managed and apex origins."
+  }
+
+  assert {
+    condition = (
+      length(aws_acm_certificate.frontend[0].subject_alternative_names) == 1 &&
+      length(aws_route53_record.tenant_frontend_certificate_validation) == 1
+    )
+    error_message = "The frontend certificate and DNS validation must include one company-specific hostname."
+  }
+}
+
+run "custom_domain_without_tenant_hostname" {
+  command = plan
+
+  variables {
+    tenant_frontend_subdomain = ""
+  }
+
+  assert {
+    condition = (
+      output.tenant_frontend_url == null &&
+      length(local.frontend_origins) == 2 &&
+      local.frontend_origins[1] == "https://pharm-note.com" &&
+      length(aws_acm_certificate.frontend[0].subject_alternative_names) == 0 &&
+      length(aws_route53_record.tenant_frontend_certificate_validation) == 0 &&
+      length(aws_amplify_domain_association.web[0].sub_domain) == 1
+    )
+    error_message = "An empty tenant frontend label must preserve the apex-only custom-domain configuration."
   }
 }
 
