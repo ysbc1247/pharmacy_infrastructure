@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: configuration estimate with the intended AWS account and `pharm-note.com` availability rechecked read-only on 2026-08-23; the domain has not been registered, the domain plan has not been applied, and this is not an invoice.
+Status: configuration estimate with `pharm-note.com` registered and the DNS/TLS configuration applied and observed in the intended AWS account on 2026-08-23; this is not an invoice and Cost Explorer was not queried.
 
 This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
 
@@ -11,7 +11,7 @@ This ledger is the cost companion to the [prototype architecture](../../architec
 | Item | Recorded value |
 | --- | --- |
 | Price verification date | Core AWS rates 2026-08-13; Route 53 Domains `.com`, Route 53 DNS, ACM, and exchange-rate evidence rechecked 2026-08-23, Asia/Seoul |
-| Terraform baseline | Remote prototype state matched `main` with no changes before the custom-domain plan; planned configuration starts at `a66a9ad` and PR #50 carries the `pharm-note.com` switch |
+| Terraform baseline | The approved domain apply used the registration-created hosted zone and a post-apply refresh returned no changes; PR #50 carries the still-unmerged `pharm-note.com` implementation |
 | Primary region | Asia Pacific (Seoul), `ap-northeast-2` |
 | Secondary certificate region | US East (N. Virginia), `us-east-1` |
 | Currency | AWS USD list price before tax |
@@ -19,7 +19,7 @@ This ledger is the cost companion to the [prototype architecture](../../architec
 | Discounts | None: no Free Tier, credits, Savings Plans, Reserved Instances, or private pricing |
 | Tax and exchange rate | Excluded. If Korean VAT applies, use `USD subtotal × invoice exchange rate × 1.10` |
 | Price evidence | AWS Price List API/service pricing, Route 53 Domains live availability/price APIs, and the latest available 2026-08-21 KB base exchange rate |
-| Live evidence | The intended AWS account contains the existing PharmNote stack but no `pharm-note.com` registration, hosted zone, certificate, or API custom domain. Cost Explorer was not queried |
+| Live evidence | Registration is successful with auto-renew enabled; hosted zone `Z04499632K1VT0S8NJYB3`, two issued ACM certificates, an available API custom domain, an available Amplify association, and one running ECS task were observed. Cost Explorer was not queried |
 
 The Terraform defaults that drive this estimate are:
 
@@ -31,7 +31,7 @@ The Terraform defaults that drive this estimate are:
 - one secret, one ECR repository retaining at most 20 images, and one Amplify static web app;
 - one S3 state bucket encrypted by one automatically rotating customer-managed KMS key;
 - one Cloud Map private DNS namespace;
-- `pharm-note.com` at the Amplify zone apex and `api.pharm-note.com` at API Gateway, backed by one Route 53 Domains registration, one public Route 53 hosted zone, and two non-exportable ACM certificates after activation.
+- `pharm-note.com` at the Amplify zone apex and `api.pharm-note.com` at API Gateway, backed by one Route 53 Domains registration, one public Route 53 hosted zone, and two non-exportable ACM certificates.
 
 ## Monthly scenario summary
 
@@ -45,9 +45,11 @@ These totals include fixed or capacity-based charges that can be calculated with
 | Configured `pharm-note.com`, backend stopped | $20.87 | $1.00 | $0.40 | $1.00 | $0.00 | $0.00 | $0.00 | **$23.27** |
 | Configured `pharm-note.com`, one task running 24/7 | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
 
+The observed runtime is the one-task scenario. Its capacity subtotal is **$47.74/month**; adding the $16 annual registration as a monthly allocation adds **$1.33/month**, for an effective **$49.07/month** before traffic, logs, EFS/S3/ECR storage, backups, tax, exchange spread, or credits. The $6 annual public-zone cost is already included in the $47.74 subtotal and must not be added again.
+
 Important lifecycle adjustments:
 
-- The Route 53 Domains live API returned `AVAILABLE` for `pharm-note.com` and **$16/year before tax** for both registration and renewal on 2026-08-23. Availability is not reserved and registration is non-refundable.
+- Route 53 Domains registration succeeded on 2026-08-23 at **$16/year before tax**; auto-renew is enabled, the recorded expiry is 2027-08-23, and the live renewal price was also $16/year. Registration and renewal are non-refundable.
 - The public Route 53 hosted zone is **$0.50/month = $6.00/year before tax**. Domain-specific fixed cost is therefore **$22.00/year before tax**, while both ACM certificates and the `api` subdomain add $0 fixed cost. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is about ₩30,534 before AWS VAT or card spread.
 - `enable_key_rotation = true` makes the state KMS key approximately $2/month after its first rotation and $3/month after its second rotation; the rotation surcharge is capped after that. Add $1 and then $2 to every applied scenario as those dates pass.
 - The active-task total assumes exactly one task for all 730 hours. Deployments, replacements, and partial-month runtime make the invoice differ.
@@ -202,14 +204,14 @@ Current configuration: [`domains.tf`](../../../environments/prototype/domains.tf
 | Item | Current state | Price and effect |
 | --- | --- | --- |
 | Cloud Map private hosted zone | Created with the base environment | $0.50/month; private-zone DNS queries have no additional Route 53 query charge |
-| `pharm-note.com` public hosted zone | Registration creates it automatically; final Terraform plan reuses it through `route53_zone_id` | $0.50/month for the first 25 zones; $6/year; not prorated after 12 hours |
+| `pharm-note.com` public hosted zone | Active as `Z04499632K1VT0S8NJYB3`; Terraform reuses it through `route53_zone_id` | $0.50/month for the first 25 zones; $6/year; not prorated after 12 hours |
 | Existing public hosted zone | Reused when `route53_zone_id` is set | $0 marginal stack charge; allocate the existing zone's account cost if dedicated |
-| Public standard DNS queries | After domain activation | $0.40/million for the first billion. Matching alias A/AAAA queries to API Gateway and CloudFront are free; unmatched record types and non-alias records remain billable |
+| Public standard DNS queries | Domain is active | $0.40/million for the first billion. Matching alias A/AAAA queries to API Gateway and CloudFront are free; unmatched record types and non-alias records remain billable |
 | Records over 10,000 in one zone | Not expected | $0.0015 per extra record-month |
-| Route 53 Domains `.com` registration/renewal | Available but not purchased; explicit operator action outside Terraform | $16/year before tax for registration and renewal, live API verified 2026-08-23; non-refundable |
-| `api.pharm-note.com` subdomain and API Gateway custom domain | Planned | $0 separate registration, hosted-zone, or custom-domain fixed fee; existing API Gateway request, log, transfer, and public-zone charges still apply |
-| Frontend ACM certificate in `us-east-1` | Planned for `pharm-note.com` | $0 for the non-exportable public certificate used by Amplify |
-| API ACM certificate in Seoul | Planned for `api.pharm-note.com` | $0 for the non-exportable public certificate used by API Gateway |
+| Route 53 Domains `.com` registration/renewal | Registered with auto-renew enabled; lifecycle remains outside Terraform | $16/year before tax for registration and renewal, live API verified 2026-08-23; non-refundable |
+| `api.pharm-note.com` subdomain and API Gateway custom domain | Active and available | $0 separate registration, hosted-zone, or custom-domain fixed fee; existing API Gateway request, log, transfer, and public-zone charges still apply |
+| Frontend ACM certificate in `us-east-1` | Issued for `pharm-note.com` | $0 for the non-exportable public certificate used by Amplify |
+| API ACM certificate in Seoul | Issued for `api.pharm-note.com` | $0 for the non-exportable public certificate used by API Gateway |
 | Exportable ACM certificate, if enabled later | Not configured | $7 per standard FQDN or $79 per wildcard at issuance and renewal |
 | ACM Private CA/private certificates | Not configured | Not $0; add CA operation and certificate charges before enabling |
 
@@ -276,6 +278,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | 2026-08-17 | Configured access control | Added a dedicated MFA-gated IAM tunnel operator using temporary browser-based AWS CLI login credentials | No direct fixed charge for IAM identity, policies, MFA enforcement, or AWS local login | None | `feat/rds-tunnel-operator-iam` and `docs/rds-tunnel-teammate-onboarding`; Cost Explorer not queried |
 | 2026-08-23 | Superseded plan and read-only observation | Proposed `pharmnote.kr` at the Amplify apex and API Gateway; replaced before merge by `pharm-note.com`; no AWS apply | Would have added one $0.50/month public zone | Would have required Gabia `.kr` renewal plus Route 53 DNS | `a66a9ad`; superseded in PR #50 |
 | 2026-08-23 | Planned and read-only observed | Configure `pharm-note.com` at the Amplify apex and `api.pharm-note.com` at API Gateway; no registration or AWS apply. Pre-registration plan is 13 add, 1 change, 1 destroy and must be regenerated with the registration-created zone ID before apply | Public zone adds $0.50/month: idle $23.27 or one 24/7 task $47.74, before usage | Route 53 `.com` registration $16/year + hosted zone $6/year before tax; ACM and API subdomain $0 fixed | PR #50; Route 53 Domains, Route 53 DNS, and ACM prices checked 2026-08-23; Cost Explorer not queried |
+| 2026-08-23 | Applied and live-observed | Registered `pharm-note.com`, reused hosted zone `Z04499632K1VT0S8NJYB3`, applied DNS/TLS and custom domains, then deployed backend revision `46` and the frontend custom API build; no mail records | Current one-task scenario remains **$47.74/month** before traffic, logs, storage growth, tax, or credits | $16/year registration/renewal plus $6/year hosted zone; ACM and `api` subdomain $0 fixed | Infrastructure run 32608910465; backend run 32609142704; frontend run 32609652902; post-apply plan no changes; Cost Explorer not queried |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources

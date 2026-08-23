@@ -156,11 +156,11 @@ If a task definition already contains the sidecar but the running task predates 
 
 Do not use AWS CLI to make RDS public or add a temporary database security-group rule. The [RDS access runbook](../../operations/rds-access/README.md) is the only approved local database path.
 
-## 6. Activate `pharm-note.com` after approval
+## 6. `pharm-note.com` activation record and future runbook
 
-The 2026-08-23 read-only check found `pharm-note.com` available through Route 53 Domains for $16/year, but availability is not reserved. The intended account had no matching registration, hosted zone, ACM certificate, or API Gateway custom domain.
+Activation completed on 2026-08-23. Route 53 Domains registered `pharm-note.com` for $16/year with auto-renew enabled and created hosted zone `Z04499632K1VT0S8NJYB3`. The approved Terraform apply reused that zone; both ACM certificates are issued, the API Gateway custom domain and Amplify association are available, and the post-apply plan is empty.
 
-Registration is an explicit, non-refundable purchase and requires operator-supplied contact data, so it remains outside this Terraform stack. Route 53 automatically creates and delegates a hosted zone during registration. Use this reviewed sequence:
+Registration remains an explicit, non-refundable purchase outside this Terraform stack because it requires operator-supplied contact data. Route 53 automatically creates and delegates a hosted zone during registration. For a future domain or replacement environment, use this reviewed sequence:
 
 1. Recheck the exact `pharm-note.com` spelling, live availability, and price immediately before purchase.
 2. With separate purchase authorization, register the domain for one year in account `876340401311`, keeping privacy protection and auto-renew enabled.
@@ -168,9 +168,9 @@ Registration is an explicit, non-refundable purchase and requires operator-suppl
 4. Set `ROUTE53_ZONE_ID` to that ID in both infrastructure GitHub environments.
 5. Re-run the complete Terraform plan and verify the existing zone is reused and the only replacement is the expected immutable ECS task-definition revision caused by the additive CORS origin.
 6. With separate apply authorization, apply the fresh plan. Verify ACM issuance, the Amplify apex association, `api.pharm-note.com` A/AAAA aliases, TLS 1.2, API mapping, and CORS from both the managed Amplify URL and `https://pharm-note.com`.
-7. Copy the new URL outputs into the backend, frontend, and mobile protected environments. Deploy backend, then frontend, then a compatible EAS update/build.
+7. Copy the new URL outputs into the protected application environments. Deploy backend, then frontend, then perform a separately authorized compatible EAS update/build when mobile should cut over.
 
-The resulting public URLs are `https://pharm-note.com` and `https://api.pharm-note.com`. The managed Amplify origin and API Gateway endpoint remain available during migration and rollback; retiring them is a separate reviewed change.
+The resulting public URLs are `https://pharm-note.com` and `https://api.pharm-note.com`. Backend deployment run `32609142704` and frontend deployment run `32609652902` succeeded; the apex and nested SPA route return HTTPS 200, API readiness returns HTTPS 200, and CORS allows the apex. The managed Amplify origin and API Gateway endpoint remain available during migration and rollback; retiring them is a separate reviewed change. Mobile was intentionally not redeployed, and no email records were configured.
 
 ## 7. Configure application repositories
 
