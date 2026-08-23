@@ -8,7 +8,7 @@ PharmNote uses a small managed AWS platform for web and API delivery, PostgreSQL
 
 ```mermaid
 flowchart LR
-  WebUser["Web user"] --> DNS["Route 53 for pharmnote.kr"]
+  WebUser["Web user"] --> DNS["Route 53 for pharm-note.com"]
   Mobile["Expo mobile app"] --> DNS
   DNS --> Amplify["Amplify Hosting and ACM"]
   DNS --> APIGW["API Gateway and regional ACM"]
@@ -30,7 +30,7 @@ flowchart LR
   Expo["Expo EAS"] --> Mobile
 ```
 
-The configured public URLs are `https://pharmnote.kr` for the web app and `https://api.pharmnote.kr` for the API. An explicit empty `domain_name` remains a recovery/test fallback that removes the public Route 53 and ACM nodes and uses the AWS-managed endpoints.
+The configured public URLs are `https://pharm-note.com` for the web app and `https://api.pharm-note.com` for the API. An explicit empty `domain_name` remains a recovery/test fallback that removes the public Route 53 and ACM nodes and uses the AWS-managed endpoints.
 
 The [complete infrastructure topology](../infrastructure-topology/README.md) expands this overview into source-backed Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, and the DNS/TLS path.
 
@@ -40,7 +40,7 @@ The [complete infrastructure topology](../infrastructure-topology/README.md) exp
 
 GitHub Actions installs the locked dependencies, audits, lints, tests, and builds the exact reviewed Vite commit. It zips the contents of `dist` and uploads that immutable artifact through Amplify's manual deployment API. Amplify receives no repository credential.
 
-Amplify keeps its managed URL and associates the `pharmnote.kr` zone apex with an ACM certificate issued in `us-east-1`, which is the region Amplify requires for a custom certificate. Both the managed Amplify URL and the apex remain allowed CORS origins during cutover.
+Amplify keeps its managed URL and associates the `pharm-note.com` zone apex with an ACM certificate issued in `us-east-1`, which is the region Amplify requires for a custom certificate. Both the managed Amplify URL and the apex remain allowed CORS origins during cutover.
 
 ### Backend
 
@@ -70,15 +70,15 @@ Expo EAS builds signed iOS and Android binaries, publishes runtime-compatible up
 
 ## DNS and TLS lifecycle
 
-The prototype defaults to `domain_name = "pharmnote.kr"`. This activates:
+The prototype defaults to `domain_name = "pharm-note.com"`. This activates:
 
 - a protected Route 53 public hosted zone, unless `route53_zone_id` selects an existing zone;
-- DNS-validated ACM certificates for `pharmnote.kr` in `us-east-1` and `api.pharmnote.kr` in the prototype region;
+- DNS-validated ACM certificates for `pharm-note.com` in `us-east-1` and `api.pharm-note.com` in the prototype region;
 - an Amplify domain association using the custom certificate;
 - an API Gateway Regional custom domain with TLS 1.2 and dual-stack Route 53 aliases;
 - custom URLs in CORS, ECS configuration, deployment health checks, frontend builds, and EAS configuration.
 
-The registrar remains external because Route 53 Domains does not support the `.kr` TLD. Renewing the registration is a manual prerequisite; Terraform manages only the Route 53 hosted zone, DNS records, certificates, and service associations. When Terraform creates the new hosted zone, apply the zone alone first, delegate the emitted name servers at the registrar, wait for public NS resolution, and only then apply certificate validation and the endpoint associations.
+Route 53 Domains supports the `.com` registration, but the non-refundable purchase and registrant contact data remain an explicit operator action outside Terraform. Route 53 creates and delegates a hosted zone automatically during registration. Supply that zone's ID through `route53_zone_id` so Terraform reuses it, then apply the DNS records, certificates, and service associations without creating a duplicate public zone.
 
 The managed Amplify URL remains in CORS during migration, and the default API Gateway endpoint stays enabled so already-installed mobile builds and rollback paths are not broken. Either endpoint can be retired only after every client is proven to use the custom domain. Setting `domain_name = ""` remains an explicit fallback, not the production default.
 
@@ -90,7 +90,7 @@ Environment state uses a versioned S3 bucket, a rotating customer-managed KMS ke
 
 ## Cost boundary
 
-The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, the `pharmnote.kr` public hosted zone after apply, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. Non-exportable ACM public certificates do not add a certificate charge, and `api.pharmnote.kr` has no separate registration or hosted-zone fee.
+The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, the `pharm-note.com` registration and public hosted zone after activation, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. Non-exportable ACM public certificates do not add a certificate charge, and `api.pharm-note.com` has no separate registration or hosted-zone fee.
 
 The following are deliberately omitted:
 

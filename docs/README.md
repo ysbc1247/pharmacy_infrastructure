@@ -1,6 +1,6 @@
 # Documentation
 
-- [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, `pharmnote.kr` Route 53/ACM boundaries, and deliberate omissions.
+- [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, `pharm-note.com` Route 53/ACM boundaries, and deliberate omissions.
 - [Complete infrastructure topology](architecture/infrastructure-topology/README.md) ([한국어](architecture/infrastructure-topology/README.ko.md)): Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, DNS/TLS, and the full Terraform resource inventory.
 - [PharmNote domain plan](implementations/pharmnote-domain/README.md): dated availability/renewal finding, Route 53 versus registrar ownership, exact Terraform plan inventory, annual cost, and the no-apply boundary.
 - [Prototype deployment runbook](implementations/prototype-deployment/README.md): bootstrap, validation, protected environments, domain activation, deployment order, verification, rollback, and teardown controls.

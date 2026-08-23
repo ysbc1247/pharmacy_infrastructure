@@ -1,88 +1,95 @@
-# `pharmnote.kr` DNS and TLS plan
+# `pharm-note.com` DNS and TLS plan
 
-Status: planned and validated read-only on 2026-08-23 (Asia/Seoul). No domain renewal, hosted zone, certificate, DNS record, custom domain, or Terraform apply was performed.
+Status: planned and validated read-only on 2026-08-23 (Asia/Seoul). No domain registration, hosted zone, certificate, DNS record, custom domain, or Terraform apply was performed.
 
 ## Outcome
 
-The public web URL is planned as `https://pharmnote.kr`; the backend URL is planned as `https://api.pharmnote.kr`. The existing architecture remains API Gateway HTTP API → private VPC Link → Cloud Map → ECS Fargate. This change does not add an ALB, public ECS port, public RDS endpoint, or another always-on compute service.
+The public web URL is planned as `https://pharm-note.com`; the backend URL is planned as `https://api.pharm-note.com`. The existing architecture remains API Gateway HTTP API → private VPC Link → Cloud Map → ECS Fargate. This change does not add an ALB, public ECS port, public RDS endpoint, or another always-on compute service.
 
-The `.kr` registration and AWS DNS/TLS responsibilities are intentionally split:
+Route 53 and ACM responsibilities are split deliberately:
 
-- Gabia remains the registrar and renewal authority because Amazon Route 53 Domains does not support `.kr` registration or transfer.
-- Route 53 becomes the authoritative DNS service after the registrar delegates the Terraform-created hosted-zone name servers.
+- Route 53 Domains is the intended registrar and renewal authority for `pharm-note.com`.
+- Route 53 automatically creates and delegates a public hosted zone when the domain is registered.
+- Terraform reuses that hosted zone and manages DNS records and service associations.
 - ACM issues non-exportable public certificates for the Amplify apex in `us-east-1` and the Regional API Gateway domain in `ap-northeast-2`.
 
-AWS explicitly permits Route 53 DNS for any TLD even when Route 53 Domains cannot register that TLD. See [supported Route 53 registration TLDs](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/registrar-tld-list.html), [API Gateway Regional custom domains](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-regional-api-custom-domain-create.html), and [Amplify custom certificates](https://docs.aws.amazon.com/amplify/latest/userguide/using-certificates.html).
+The non-refundable registration purchase and registrant contact data remain outside this Terraform stack. This avoids committing personal data or persisting it in the prototype state and prevents routine infrastructure destroy operations from owning the domain-registration lifecycle. See [Route 53 domain registration](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html), [API Gateway Regional custom domains](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-regional-api-custom-domain-create.html), and [Amplify custom certificates](https://docs.aws.amazon.com/amplify/latest/userguide/using-certificates.html).
 
-## Availability and renewal finding
+## Availability finding
 
-The live checks did not find an unregistered name:
+The live AWS checks in account `876340401311` found:
 
-- AWS Route 53 Domains returned `UnsupportedTLD` for `.kr`; it cannot determine or sell `pharmnote.kr`.
-- KRNIC WHOIS showed that `pharmnote.kr` is already registered at Gabia, expired on 2026-08-17, and is suspended in the renewal holding period.
-- Gabia's published `.kr` policy allows renewal through expiration plus 30 days and deletion on day 31. Based on the observed expiry, that implies renewal through 2026-09-16 and deletion on 2026-09-17; the authenticated Gabia control panel is the final authority.
+- Route 53 Domains returned `AVAILABLE` for `pharm-note.com` on 2026-08-23;
+- the live Route 53 Domains price was $16 for one-year registration and $16 for annual renewal;
+- no `pharm-note.com` registration or hosted zone existed in the account;
+- neither `pharm-note.com` nor `api.pharm-note.com` had an ACM certificate;
+- no `api.pharm-note.com` API Gateway custom domain existed.
 
-Renewal is therefore urgent and must occur at Gabia before any AWS domain apply. The registrar identity and WHOIS contact details are deliberately not copied into this repository.
+Availability is not a reservation. It can change until the purchase succeeds. Domain registration and renewal are non-refundable, so recheck the exact spelling and live availability immediately before an authorized purchase.
 
-## Read-only AWS and Terraform evidence
+## Read-only Terraform evidence
 
-The intended PharmNote AWS account contained the existing Amplify app and API Gateway HTTP API but no `pharmnote.kr` Route 53 hosted zone, ACM certificate, or API Gateway custom domain. A refreshed baseline Terraform plan against the remote prototype state returned `No changes` before domain activation.
+The intended PharmNote AWS account contains the existing Amplify app and API Gateway HTTP API. A refreshed baseline Terraform plan against the remote prototype state returned `No changes` before domain activation.
 
-The default `pharmnote.kr` plan returned:
+The pre-registration default plan for `pharm-note.com`, with `route53_zone_id` still empty, returned:
 
 ```text
 Plan: 13 to add, 1 to change, 1 to destroy.
 ```
 
+This is a review plan, not the plan to apply. Route 53 registration will create the authoritative hosted zone automatically. After registration, set `route53_zone_id` to that zone and generate a fresh plan so Terraform reuses it rather than creating a duplicate.
+
 The `destroy` is the old immutable ECS task-definition revision paired with its replacement; the ECS service itself is not replaced or updated by this plan. No database, EFS file system, VPC, subnet, security group, Cloud Map service, API integration, or Amplify app/branch is replaced.
 
-### Created resources
+### Planned resources
 
-- one protected public Route 53 hosted zone for `pharmnote.kr`;
-- a DNS-validated ACM certificate for `pharmnote.kr` in `us-east-1`, its validation record, and its certificate-validation resource;
+- one protected public Route 53 hosted zone in the pre-registration review plan; this creation disappears from the final plan when `route53_zone_id` points to the registration-created zone;
+- a DNS-validated ACM certificate for `pharm-note.com` in `us-east-1`, its validation record, and its certificate-validation resource;
 - an Amplify domain association mapping the empty prefix—the zone apex—to the existing `main` branch;
-- a DNS-validated ACM certificate for `api.pharmnote.kr` in `ap-northeast-2`, its validation record, and its certificate-validation resource;
+- a DNS-validated ACM certificate for `api.pharm-note.com` in `ap-northeast-2`, its validation record, and its certificate-validation resource;
 - an API Gateway Regional dual-stack custom domain, `$default` stage mapping, and Route 53 A/AAAA aliases;
-- a new ECS task-definition revision whose only intentional application setting change is adding `https://pharmnote.kr` to `CORS_ALLOWED_ORIGINS` while retaining the managed Amplify origin.
+- a new ECS task-definition revision whose only intentional application setting change is adding `https://pharm-note.com` to `CORS_ALLOWED_ORIGINS` while retaining the managed Amplify origin.
 
 ### In-place update
 
-The existing API Gateway HTTP API adds `https://pharmnote.kr` to CORS and retains the managed Amplify origin. This additive migration policy prevents the existing web URL from being broken before DNS and certificates become usable.
+The existing API Gateway HTTP API adds `https://pharm-note.com` to CORS and retains the managed Amplify origin. This additive migration policy prevents the existing web URL from being broken before DNS and certificates become usable.
 
 ### Output changes
 
-- `frontend_url` → `https://pharmnote.kr`;
-- `backend_base_url` and `mobile_api_base_url` → `https://api.pharmnote.kr`;
-- `backend_health_url` → `https://api.pharmnote.kr/actuator/health/readiness`;
-- new hosted-zone ID/name-server and frontend/API certificate ARN outputs.
+- `frontend_url` → `https://pharm-note.com`;
+- `backend_base_url` and `mobile_api_base_url` → `https://api.pharm-note.com`;
+- `backend_health_url` → `https://api.pharm-note.com/actuator/health/readiness`;
+- hosted-zone ID/name-server and frontend/API certificate ARN outputs.
 
 ## Annual fixed cost
 
 | Item | Planned fixed cost | Notes |
 | --- | ---: | --- |
-| Existing `.kr` registration at Gabia | ₩23,100/year including VAT | Public standard price checked 2026-08-23; authenticated renewal checkout is final |
-| Route 53 public hosted zone | $0.50/month = $6/year before tax | First 25 hosted zones |
-| ACM certificate for `pharmnote.kr` | $0 | Non-exportable certificate used by Amplify |
-| ACM certificate for `api.pharmnote.kr` | $0 | Non-exportable certificate used by API Gateway |
-| `api.pharmnote.kr` subdomain/API custom domain | $0 additional fixed cost | No separate registration or hosted zone |
+| Route 53 Domains `.com` registration/renewal | $16/year before tax | Live account price checked 2026-08-23; non-refundable |
+| Route 53 public hosted zone | $0.50/month = $6/year before tax | Automatically created during registration and then reused by Terraform |
+| ACM certificate for `pharm-note.com` | $0 | Non-exportable certificate used by Amplify |
+| ACM certificate for `api.pharm-note.com` | $0 | Non-exportable certificate used by API Gateway |
+| `api.pharm-note.com` subdomain/API custom domain | $0 additional fixed cost | No separate registration or hosted zone |
 
-The exact mixed-currency fixed total is **₩23,100 + $6 per year**. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is approximately **₩31,427 before AWS tax and card spread**. If 10% Korean VAT is added to the AWS hosted-zone charge, the illustration becomes approximately **₩32,260/year**.
+The fixed total is **$22/year before tax**. At the 2026-08-21 KB base rate of ₩1,387.90/USD, that is approximately **₩30,534 before AWS tax and card spread**. If 10% Korean VAT applies to the AWS charges, the illustration becomes approximately **₩33,587/year**.
 
-The `api.pharmnote.kr` A/AAAA records are aliases to API Gateway, so matching Route 53 alias queries carry no DNS query charge. API Gateway requests, CloudWatch logs, data transfer, and unmatched/non-alias DNS queries remain usage-based; the subdomain does not remove or duplicate those existing charges. See [Route 53 pricing](https://aws.amazon.com/route53/pricing/) and [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/).
+The `api.pharm-note.com` A/AAAA records are aliases to API Gateway, so matching Route 53 alias queries carry no DNS query charge. API Gateway requests, CloudWatch logs, data transfer, and unmatched/non-alias DNS queries remain usage-based; the subdomain does not remove or duplicate those existing charges. See [Route 53 pricing](https://aws.amazon.com/route53/pricing/) and [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/).
+
+A mailbox such as `ystc1247@pharm-note.com` is possible after registration, but mailbox hosting is a separate service. Its provider-specific MX, SPF, DKIM, and DMARC records can coexist in this Route 53 zone and should be added in a separate reviewed change after the provider is selected.
 
 ## Apply boundary and future sequence
 
-Do not apply the complete saved plan while Gabia still serves the old name servers. ACM validation records in the new Route 53 zone are not authoritative until delegation, so certificate validation would wait and fail.
+Do not apply the saved pre-registration plan because it would create a hosted zone that the subsequent Route 53 registration would duplicate.
 
-After a separate apply authorization:
+After separate purchase and apply authorizations:
 
-1. Renew `pharmnote.kr` at Gabia and confirm active WHOIS/DNS status.
-2. Generate a fresh complete remote-state plan and recheck that the only replacement is the expected ECS task-definition revision.
-3. Apply only the Terraform-managed Route 53 zone as the delegation bootstrap.
-4. Replace the Gabia name servers with the four `route53_name_servers` output values.
-5. Wait for public NS propagation and verify all four servers.
-6. Generate another fresh complete plan; never reuse the pre-delegation plan.
+1. Recheck that `pharm-note.com` is `AVAILABLE` and the live registration price remains acceptable.
+2. Register exactly `pharm-note.com` for one year through Route 53 Domains in account `876340401311`, with privacy protection and auto-renew enabled, using operator-supplied registrant contact data.
+3. Wait for registration success and record the automatically created hosted-zone ID. Do not create another zone manually.
+4. Set `route53_zone_id` to that existing zone in both infrastructure GitHub environments.
+5. Generate a fresh complete remote-state plan; never reuse the pre-registration plan.
+6. Verify that the zone is reused and that the only replacement is the expected ECS task-definition revision.
 7. Apply certificates, DNS validation, Amplify/API associations, aliases, CORS, and the task-definition revision.
 8. Deploy backend, frontend, and then mobile configuration from the new Terraform URL outputs; verify both custom URLs and both retained managed rollback paths.
 
-Domain renewal, registrar nameserver changes, Terraform apply, application-environment updates, and application deployments all remain unapplied operator actions.
+Domain registration, Terraform apply, application-environment updates, email records, and application deployments all remain unapplied operator actions.

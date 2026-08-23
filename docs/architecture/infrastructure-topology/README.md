@@ -11,7 +11,7 @@ This document is the complete visual map of the Terraform in `bootstrap/` and `e
 - Solid arrows show synchronous request, control, or data paths.
 - Dotted arrows show optional, external, lifecycle, or placement relationships.
 - A cylinder is durable or metered storage; a rectangle is a managed service, process, or boundary.
-- `pharmnote.kr` is the configured default. DNS/TLS nodes disappear only when `domain_name` is explicitly set to empty for the AWS-managed endpoint fallback.
+- `pharm-note.com` is the configured default. DNS/TLS nodes disappear only when `domain_name` is explicitly set to empty for the AWS-managed endpoint fallback.
 - Terraform initially creates the ECS service with desired count `0`; the backend deployment workflow later raises it to `1` and owns task-definition and count changes.
 - Cloud Map participates in target discovery and registration. It is not a data proxy between the VPC Link and the ECS task.
 
@@ -257,23 +257,25 @@ flowchart LR
     start(["Evaluate domain inputs"])
     domainDisabled{"domain_name explicitly empty?"}
     managedEndpoints["Use Amplify and API Gateway endpoints"]
+    route53Registration["Route 53 Domains registers pharm-note.com and creates zone"]
     zoneProvided{"route53_zone_id set?"}
     reuseZone["Reuse existing public zone"]
-    createZone["Create protected pharmnote.kr public zone"]
-    delegate["Delegate name servers at the external .kr registrar"]
+    createZone["Create protected public zone for an external-domain override"]
+    delegate["Delegate at that external registrar"]
     zoneReady["Hosted zone ready"]
-    frontendCert["Request pharmnote.kr certificate in us-east-1"]
-    apiCert["Request api.pharmnote.kr certificate in Seoul"]
+    frontendCert["Request pharm-note.com certificate in us-east-1"]
+    apiCert["Request api.pharm-note.com certificate in Seoul"]
     frontendValidation["Create frontend validation record"]
     apiValidation["Create API validation record"]
     amplifyDomain["Associate zone apex with Amplify"]
     apiDomain["Create Regional API custom domain"]
     apiAliases["Create A and AAAA aliases"]
-    customEndpoints["Publish pharmnote.kr and api.pharmnote.kr"]
+    customEndpoints["Publish pharm-note.com and api.pharm-note.com"]
 
     start --> domainDisabled
     domainDisabled -->|"Yes"| managedEndpoints
-    domainDisabled -->|"No; pharmnote.kr default"| zoneProvided
+    domainDisabled -->|"No; pharm-note.com default"| zoneProvided
+    route53Registration -.->|"Supplies zone ID"| reuseZone
     zoneProvided -->|"Yes"| reuseZone
     zoneProvided -->|"No"| createZone
     createZone --> delegate
@@ -295,9 +297,9 @@ flowchart LR
     style customEndpoints fill:#CDF4D3,stroke:#66D575
 ```
 
-The default configuration prepares `pharmnote.kr`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, or custom endpoint. Terraform either reuses `route53_zone_id` or creates a protected public hosted zone. Because `.kr` registration remains at an external registrar, a newly created zone must be applied first and its name servers delegated before DNS validation can complete.
+The default configuration prepares `pharm-note.com`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, or custom endpoint. Route 53 Domains creates and delegates a hosted zone automatically during the explicit registration purchase. The final Terraform plan must receive that `route53_zone_id` and reuse it. Creating a protected zone and delegating it manually remains supported only for an externally registered domain override; the pre-registration `pharm-note.com` review plan must not be applied because it would create a duplicate zone.
 
-Amplify requires the `pharmnote.kr` apex certificate in `us-east-1`; the `api.pharmnote.kr` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin remains allowed by both CORS layers during cutover, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
+Amplify requires the `pharm-note.com` apex certificate in `us-east-1`; the `api.pharm-note.com` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin remains allowed by both CORS layers during cutover, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
 
 ## Terraform resource inventory
 
@@ -318,7 +320,7 @@ Amplify requires the `pharmnote.kr` apex certificate in `us-east-1`; the `api.ph
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
 | Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
-| Public DNS/TLS | `pharmnote.kr` public hosted zone or existing zone, two ACM certificates and validations, apex Amplify domain association, `api.pharmnote.kr` custom domain/mapping, A/AAAA aliases | Configured by default; omitted only by the explicit empty-domain fallback |
+| Public DNS/TLS | Route 53 registration-created `pharm-note.com` zone reused by ID, two ACM certificates and validations, apex Amplify domain association, `api.pharm-note.com` custom domain/mapping, A/AAAA aliases | Configured by default; omitted only by the explicit empty-domain fallback |
 
 ## Explicitly absent from the architecture
 

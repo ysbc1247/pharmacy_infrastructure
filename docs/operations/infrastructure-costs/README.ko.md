@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 구성 기준 추정치. 2026-08-23에 올바른 AWS 계정과 `pharmnote.kr` 상태를 읽기 전용으로 다시 확인했습니다. 도메인 plan은 apply하지 않았으며 이 문서는 청구서가 아닙니다.
+상태: 구성 기준 추정치. 2026-08-23에 올바른 AWS 계정에서 `pharm-note.com` 가용성을 읽기 전용으로 다시 확인했습니다. 도메인은 등록하지 않았고 plan도 apply하지 않았으며, 이 문서는 청구서가 아닙니다.
 
 이 문서는 [프로토타입 아키텍처](../../architecture/prototype-platform/README.md)에 대응하는 비용 원장입니다. 커밋된 Terraform 구성이 만들 비용을 기록하며, AWS 청구액을 보장하지는 않습니다. 실제 비용은 실행 중인 태스크 수, 저장 용량, 요청 수, 데이터 전송량, 할인, 크레딧, 세금, 이 저장소 밖에서 만든 리소스에 따라 달라집니다.
 
@@ -10,16 +10,16 @@
 
 | 항목 | 기록값 |
 | --- | --- |
-| 가격 확인일 | 핵심 AWS 단가는 2026-08-13, Route 53·ACM·`.kr`·환율 근거는 2026-08-23 Asia/Seoul 재확인 |
-| Terraform 기준 | `pharmnote.kr` plan 전 remote prototype state가 `main`과 변경 없음. 계획 구성은 `a66a9ad`부터 시작 |
+| 가격 확인일 | 핵심 AWS 단가는 2026-08-13, Route 53 Domains `.com`·Route 53 DNS·ACM·환율 근거는 2026-08-23 Asia/Seoul 재확인 |
+| Terraform 기준 | Custom-domain plan 전 remote prototype state가 `main`과 변경 없음. 계획 구성은 `a66a9ad`부터 시작하며 PR #50에 `pharm-note.com` 전환 포함 |
 | 기본 리전 | Asia Pacific (Seoul), `ap-northeast-2` |
 | 인증서 보조 리전 | US East (N. Virginia), `us-east-1` |
-| 통화 | AWS는 세전 USD 정가, Gabia `.kr`은 부가세 포함 KRW 가격 |
+| 통화 | AWS 세전 USD 정가 |
 | 월 환산 기준 | 730시간. 스토리지는 각 서비스가 고지한 GB-month 단위 적용 |
 | 할인 | 미적용. Free Tier, 크레딧, Savings Plans, Reserved Instances, 개별 계약 할인 제외 |
 | 세금과 환율 | 제외. 한국 부가세가 적용되면 `USD 소계 × 청구서 환율 × 1.10`으로 계산 |
-| 가격 근거 | AWS Price List API/서비스 가격, Route 53 Domains live API, Gabia 공개 `.kr` 가격, 2026-08-21 KB 최종 기준 환율 |
-| 실환경 근거 | 올바른 AWS 계정에 기존 PharmNote stack은 있지만 `pharmnote.kr` hosted zone, certificate, API custom domain은 없음. Cost Explorer는 조회하지 않음 |
+| 가격 근거 | AWS Price List API/서비스 가격, Route 53 Domains live 가용성/가격 API, 2026-08-21 KB 최종 기준 환율 |
+| 실환경 근거 | 올바른 AWS 계정에 기존 PharmNote stack은 있지만 `pharm-note.com` 등록, hosted zone, certificate, API custom domain은 없음. Cost Explorer는 조회하지 않음 |
 
 이 추정치에 반영한 Terraform 기본값은 다음과 같습니다.
 
@@ -31,7 +31,7 @@
 - Secret 1개, 이미지 최대 20개를 보관하는 ECR 저장소 1개, Amplify 정적 웹 앱 1개
 - 자동 순환하는 고객 관리형 KMS 키 1개로 암호화한 Terraform state S3 버킷 1개
 - Cloud Map 프라이빗 DNS namespace 1개
-- Apply 후 Amplify zone apex의 `pharmnote.kr`과 API Gateway의 `api.pharmnote.kr`, 퍼블릭 Route 53 hosted zone 1개, non-exportable ACM certificate 2개
+- 활성화 후 Amplify zone apex의 `pharm-note.com`과 API Gateway의 `api.pharm-note.com`, Route 53 Domains 등록 1개, 퍼블릭 Route 53 hosted zone 1개, non-exportable ACM certificate 2개
 
 ## 월 비용 시나리오 요약
 
@@ -42,13 +42,13 @@
 | 미적용 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 | **$0.00** |
 | 명시적 no-domain fallback, 백엔드 중지 | $20.87 | $1.00 | $0.40 | $0.50 | $0.00 | $0.00 | $0.00 | **$22.77** |
 | 명시적 no-domain fallback, 태스크 1개 24시간 실행 | $20.87 | $1.00 | $0.40 | $0.50 | $20.72 | $3.65 | $0.10 | **$47.24** |
-| `pharmnote.kr` 구성, 백엔드 중지 | $20.87 | $1.00 | $0.40 | $1.00 | $0.00 | $0.00 | $0.00 | **$23.27** |
-| `pharmnote.kr` 구성, 태스크 1개 24시간 실행 | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
+| `pharm-note.com` 구성, 백엔드 중지 | $20.87 | $1.00 | $0.40 | $1.00 | $0.00 | $0.00 | $0.00 | **$23.27** |
+| `pharm-note.com` 구성, 태스크 1개 24시간 실행 | $20.87 | $1.00 | $0.40 | $1.00 | $20.72 | $3.65 | $0.10 | **$47.74** |
 
 시간이 지나면서 반드시 반영해야 할 항목은 다음과 같습니다.
 
-- Route 53 Domains는 `.kr`을 지원하지 않으므로 `pharmnote.kr` 등록은 Gabia에 유지합니다. 2026-08-23 공개 표준 `.kr` 연간 가격은 **부가세 포함 23,100원**이며, 최종 금액은 로그인 후 연장 결제 화면을 기준으로 합니다.
-- 퍼블릭 Route 53 hosted zone은 **월 $0.50, 연 $6.00(세전)**입니다. 따라서 도메인 관련 고정비는 **연 23,100원 + $6.00**이고 ACM certificate 2개와 `api` subdomain의 별도 고정비는 $0입니다. 2026-08-21 KB 기준환율 1 USD = 1,387.90원을 적용하면 $6은 AWS 세전 약 8,327원이고, AWS VAT나 카드 환전 spread 전 혼합 통화 합계는 약 31,427원입니다.
+- 2026-08-23 Route 53 Domains live API는 `pharm-note.com`을 `AVAILABLE`로 반환했고, 등록과 갱신 가격은 모두 **세전 연 $16**이었습니다. 가용성은 예약되지 않으며 등록비는 환불되지 않습니다.
+- 퍼블릭 Route 53 hosted zone은 **월 $0.50, 연 $6.00(세전)**입니다. 따라서 도메인 관련 고정비는 **세전 연 $22.00**이고 ACM certificate 2개와 `api` subdomain의 별도 고정비는 $0입니다. 2026-08-21 KB 기준환율 1 USD = 1,387.90원을 적용하면 AWS VAT나 카드 환전 spread 전 약 30,534원입니다.
 - `enable_key_rotation = true`이므로 state KMS 키는 첫 번째 순환 후 약 $2/월, 두 번째 순환 후 약 $3/월이 됩니다. 순환 가산 비용은 그 이후 더 늘지 않습니다. 해당 시점부터 모든 적용 시나리오에 각각 $1, $2를 더해야 합니다.
 - 태스크 1개가 730시간 내내 실행된 경우입니다. 배포, 교체, 월 중간 시작·중지 때문에 실제 청구액은 달라집니다.
 - 기존 퍼블릭 hosted zone을 재사용하면 이 스택에서 새로 발생하는 비용은 $0이지만, 계정에는 여전히 zone당 $0.50가 청구됩니다. PharmNote 전용 zone이면 이 프로젝트 비용으로 배분해야 합니다.
@@ -197,23 +197,23 @@ S3 versioning은 의도된 구성입니다. 이전 state version과 delete marke
 
 ### Route 53, 도메인 등록, ACM
 
-현재 구성: [`domains.tf`](../../../environments/prototype/domains.tf). 기본값 `domain_name = "pharmnote.kr"`은 퍼블릭 DNS/TLS 경로를 만들고, 명시적으로 빈 값을 설정하면 no-domain fallback으로 돌아갑니다.
+현재 구성: [`domains.tf`](../../../environments/prototype/domains.tf). 기본값 `domain_name = "pharm-note.com"`은 퍼블릭 DNS/TLS 경로를 만들고, 명시적으로 빈 값을 설정하면 no-domain fallback으로 돌아갑니다.
 
 | 항목 | 현재 상태 | 가격과 영향 |
 | --- | --- | --- |
 | Cloud Map 프라이빗 hosted zone | 기본 환경과 함께 생성 | 월 $0.50. 프라이빗 zone DNS query에는 Route 53 query 요금이 추가되지 않음 |
-| 새 `pharmnote.kr` 퍼블릭 hosted zone | `route53_zone_id`가 비어 있어 계획됨 | 최초 25개까지 zone당 월 $0.50, 연 $6. 생성 후 12시간이 지나면 일할 계산하지 않음 |
+| `pharm-note.com` 퍼블릭 hosted zone | 등록 시 자동 생성되며 최종 Terraform plan은 `route53_zone_id`로 재사용 | 최초 25개까지 zone당 월 $0.50, 연 $6. 생성 후 12시간이 지나면 일할 계산하지 않음 |
 | 기존 퍼블릭 hosted zone | `route53_zone_id`를 설정하면 재사용 | 스택의 한계 비용은 $0. 전용 zone이면 기존 계정 비용을 배분 |
 | 퍼블릭 표준 DNS query | 도메인 활성화 후 발생 | 최초 10억 건은 100만 건당 $0.40. API Gateway와 CloudFront로 향하는 일치 alias A/AAAA query는 무료이고, 일치하지 않는 record type과 non-alias record는 과금 |
 | zone 하나의 record가 10,000개 초과 | 현재 예상하지 않음 | 초과 record 하나당 월 $0.0015 |
-| Gabia `.kr` 등록/갱신 | Route 53 Domains나 Terraform으로 관리할 수 없는 외부 선행 조건 | 2026-08-23 확인한 공개 표준 가격은 부가세 포함 연 23,100원. 삭제 기한 전에 기존 등록 갱신 필요 |
-| `api.pharmnote.kr` subdomain과 API Gateway custom domain | 계획됨 | 별도 등록비, hosted-zone 고정비, custom-domain 고정비 $0. 기존 API Gateway request, log, transfer, public-zone 요금은 유지 |
-| `us-east-1`의 프론트엔드 ACM 인증서 | `pharmnote.kr`용으로 계획됨 | Amplify에서 쓰는 non-exportable public certificate는 $0 |
-| 서울 리전의 API ACM 인증서 | `api.pharmnote.kr`용으로 계획됨 | API Gateway에서 쓰는 non-exportable public certificate는 $0 |
+| Route 53 Domains `.com` 등록/갱신 | 가용하지만 미구매. Terraform 외부의 명시적 운영자 작업 | 2026-08-23 live API 기준 등록과 갱신 모두 세전 연 $16. 환불 불가 |
+| `api.pharm-note.com` subdomain과 API Gateway custom domain | 계획됨 | 별도 등록비, hosted-zone 고정비, custom-domain 고정비 $0. 기존 API Gateway request, log, transfer, public-zone 요금은 유지 |
+| `us-east-1`의 프론트엔드 ACM 인증서 | `pharm-note.com`용으로 계획됨 | Amplify에서 쓰는 non-exportable public certificate는 $0 |
+| 서울 리전의 API ACM 인증서 | `api.pharm-note.com`용으로 계획됨 | API Gateway에서 쓰는 non-exportable public certificate는 $0 |
 | 향후 exportable ACM 인증서 사용 시 | 현재 미설정 | 발급과 갱신 시 일반 FQDN당 $7, wildcard당 $79 |
 | ACM Private CA/private certificate | 현재 미설정 | 비용은 $0이 아님. 활성화 전에 CA 운영비와 인증서 비용을 추가 |
 
-Registrar 갱신, Route 53 DNS hosting, ACM certificate는 서로 다른 상품입니다. `.kr`은 Route 53 Domains가 지원하지 않지만 Route 53 authoritative DNS에는 사용할 수 있습니다. ACM 자동 갱신을 위해 DNS validation record는 유지되며, validation이 실패하거나 대기 중이어도 hosted zone과 registrar 갱신 비용은 계속 발생합니다.
+Route 53 Domains 등록, Route 53 DNS hosting, ACM certificate는 서로 다른 상품입니다. Route 53 등록은 hosted zone을 자동으로 만들고 위임하므로, 최종 Terraform plan은 새 zone을 만들지 않고 이 zone을 재사용해야 합니다. ACM 자동 갱신을 위해 DNS validation record는 유지되며, validation이 실패하거나 대기 중이어도 hosted zone과 등록 비용은 계속 발생합니다.
 
 ### 직접 고정비가 없는 리소스
 
@@ -226,7 +226,7 @@ ECS Exec과 Systems Manager 포트 포워딩 control path에는 별도의 ECS or
 ## 포함하지 않은 비용
 
 - 부가세, 환전 스프레드, AWS 크레딧, 프로모션 Free Tier, Savings Plans, Reserved Instances, 기업 할인
-- Expo EAS, Apple Developer, Google Play, GitHub Actions, 문서화한 `pharmnote.kr` 갱신 외 registrar 비용, AWS 외 모니터링, 사용자 단말
+- Expo EAS, Apple Developer, Google Play, GitHub Actions, `@pharm-note.com` mailbox hosting, AWS 외 모니터링, 사용자 단말
 - 장애 대응 중 만든 snapshot, restore, data export, 리전 간 복제, support plan, 수동 생성 리소스
 - 실제 청구 사용량. 배포 후 Cost Explorer 또는 Cost and Usage Report로 확인해야 함
 
@@ -274,7 +274,8 @@ aws ce get-cost-and-usage \
 | 2026-08-17 | 구성 확인 및 읽기 전용 관측 | ECS Exec/Systems Manager private RDS 터널 추가. 올바른 profile에서 live RDS와 실행 중인 ECS task 1개 관측 | 별도 터널 고정비 없음. Task를 시작해야 할 때만 기존 Fargate/public IPv4 실행 시간 단가 적용 | 없음 | `feat/rds-session-tunnel-infrastructure`, `feat/rds-session-tunnel-cli`; 2026-08-17 AWS ECS, Fargate, Systems Manager 가격 확인. Cost Explorer 미조회 |
 | 2026-08-17 | 구성 수정 | AWS가 read-only backend container의 ECS Exec을 지원하지 않아 쓰기 가능한 non-essential sidecar로 분리 | 새 task capacity나 고정비 없음. Sidecar는 기존 Fargate 할당 공유 | 없음 | `fix/rds-tunnel-sidecar`, `fix/rds-tunnel-task-target`; Cost Explorer 미조회 |
 | 2026-08-17 | 접근 제어 구성 | Browser 기반 AWS CLI 임시 credential을 사용하는 MFA 강제 전용 IAM tunnel operator 추가 | IAM identity, policy, MFA 강제, AWS local login의 직접 고정비 없음 | 없음 | `feat/rds-tunnel-operator-iam`, `docs/rds-tunnel-teammate-onboarding`; Cost Explorer 미조회 |
-| 2026-08-23 | 계획 및 읽기 전용 관측 | Amplify apex에 `pharmnote.kr`, API Gateway에 `api.pharmnote.kr` 구성. AWS apply 없음. 올바른 계정의 baseline plan은 변경 없음이고 domain plan은 immutable task-definition revision을 포함해 add 13, change 1, destroy 1 | 퍼블릭 zone이 월 $0.50 추가: idle $23.27 또는 태스크 1개 24시간 실행 $47.74, 사용량 제외 | Gabia `.kr` 부가세 포함 연 23,100원 + Route 53 세전 연 $6. ACM과 API subdomain 고정비 $0 | `a66a9ad`; 2026-08-23 AWS Route 53/ACM 및 Gabia 가격 확인. Cost Explorer 미조회 |
+| 2026-08-23 | 대체된 계획 및 읽기 전용 관측 | Amplify apex와 API Gateway에 `pharmnote.kr`을 구성하려던 계획. Merge 전에 `pharm-note.com`으로 대체했고 AWS apply 없음 | 퍼블릭 zone 월 $0.50을 추가할 계획이었음 | Gabia `.kr` 갱신과 Route 53 DNS 비용이 필요했음 | `a66a9ad`; PR #50에서 대체 |
+| 2026-08-23 | 계획 및 읽기 전용 관측 | Amplify apex에 `pharm-note.com`, API Gateway에 `api.pharm-note.com` 구성. 등록과 AWS apply 없음. 등록 전 plan은 add 13, change 1, destroy 1이며 apply 전에 등록 생성 zone ID로 다시 생성해야 함 | 퍼블릭 zone이 월 $0.50 추가: idle $23.27 또는 태스크 1개 24시간 실행 $47.74, 사용량 제외 | Route 53 `.com` 등록 세전 연 $16 + hosted zone 세전 연 $6. ACM과 API subdomain 고정비 $0 | PR #50; 2026-08-23 Route 53 Domains·Route 53 DNS·ACM 가격 확인. Cost Explorer 미조회 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처
@@ -294,6 +295,7 @@ aws ce get-cost-and-usage \
 - [KMS 요금](https://aws.amazon.com/kms/pricing/)
 - [S3 요금](https://aws.amazon.com/s3/pricing/)
 - [Route 53 요금](https://aws.amazon.com/route53/pricing/)
+- [Route 53 도메인 등록](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 - [Route 53 등록 지원 TLD](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/registrar-tld-list.html)
 - [ACM 요금](https://aws.amazon.com/certificate-manager/pricing/)
 - [Gabia 도메인 가격 및 `.kr` 정책](https://domain.gabia.com/regist/regist_domain.php)
