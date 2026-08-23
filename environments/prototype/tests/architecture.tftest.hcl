@@ -199,8 +199,12 @@ run "pharm_note_domain_default" {
   }
 
   assert {
-    condition     = length(local.frontend_origins) == 2 && local.frontend_origins[1] == "https://pharm-note.com"
-    error_message = "CORS must retain the managed Amplify origin during the custom-domain cutover."
+    condition = (
+      length(local.frontend_origins) == 3 &&
+      local.frontend_origins[1] == "https://pharm-note.com" &&
+      local.frontend_origins[2] == "https://dapharm.pharm-note.com"
+    )
+    error_message = "CORS must retain the managed and apex origins and add the Dapharm company origin."
   }
 }
 
