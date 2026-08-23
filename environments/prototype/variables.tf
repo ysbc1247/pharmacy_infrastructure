@@ -118,7 +118,7 @@ variable "database_allocated_storage" {
 variable "domain_name" {
   description = "Registered root domain for the prototype. Set empty only to fall back to the AWS-provided endpoints without Route 53 or ACM resources."
   type        = string
-  default     = "pharmnote.kr"
+  default     = "pharm-note.com"
 
   validation {
     condition     = var.domain_name == "" || (can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", var.domain_name)) && !endswith(var.domain_name, "."))
