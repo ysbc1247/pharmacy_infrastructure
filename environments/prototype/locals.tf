@@ -18,8 +18,11 @@ locals {
   managed_frontend_url = "https://${aws_amplify_branch.main.branch_name}.${aws_amplify_app.web.default_domain}"
   frontend_url         = local.custom_domain_enabled ? "https://${local.frontend_domain_name}" : local.managed_frontend_url
   tenant_frontend_url  = local.tenant_frontend_domain_name != "" ? "https://${local.tenant_frontend_domain_name}" : ""
-  frontend_origins     = local.custom_domain_enabled ? compact([local.managed_frontend_url, local.frontend_url, local.tenant_frontend_url]) : [local.managed_frontend_url]
-  backend_url          = local.custom_domain_enabled ? "https://${local.api_domain_name}" : aws_apigatewayv2_api.backend.api_endpoint
+  frontend_origins = local.custom_domain_enabled ? concat(
+    [local.managed_frontend_url, local.frontend_url],
+    local.tenant_frontend_url != "" ? [local.tenant_frontend_url] : [],
+  ) : [local.managed_frontend_url]
+  backend_url = local.custom_domain_enabled ? "https://${local.api_domain_name}" : aws_apigatewayv2_api.backend.api_endpoint
 
   availability_zones   = slice(data.aws_availability_zones.available.names, 0, 2)
   public_subnet_cidrs  = ["10.42.0.0/24", "10.42.1.0/24"]
