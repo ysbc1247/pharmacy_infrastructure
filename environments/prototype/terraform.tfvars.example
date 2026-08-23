@@ -6,4 +6,5 @@ github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.action
 domain_name        = "pharm-note.com"
 route53_zone_id    = "" # Review only; set the registration-created zone ID before apply.
 frontend_subdomain = ""
+tenant_frontend_subdomain = "dapharm"
 api_subdomain      = "api"

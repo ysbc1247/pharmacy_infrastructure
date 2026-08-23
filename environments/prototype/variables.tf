@@ -148,6 +148,17 @@ variable "frontend_subdomain" {
   }
 }
 
+variable "tenant_frontend_subdomain" {
+  description = "Company-specific frontend label routed to the main Amplify branch in addition to the canonical frontend domain."
+  type        = string
+  default     = "dapharm"
+
+  validation {
+    condition     = var.tenant_frontend_subdomain == "" || can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.tenant_frontend_subdomain))
+    error_message = "tenant_frontend_subdomain must be empty or a valid lowercase DNS label."
+  }
+}
+
 variable "api_subdomain" {
   description = "API label created below domain_name."
   type        = string
