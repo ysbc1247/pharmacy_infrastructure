@@ -13,8 +13,9 @@ resource "aws_acm_certificate" "frontend" {
   count    = local.custom_domain_enabled ? 1 : 0
   provider = aws.us_east_1
 
-  domain_name       = local.frontend_domain_name
-  validation_method = "DNS"
+  domain_name               = local.frontend_domain_name
+  subject_alternative_names = local.tenant_frontend_domain_name != "" ? [local.tenant_frontend_domain_name] : []
+  validation_method         = "DNS"
 
   lifecycle {
     create_before_destroy = true
@@ -26,18 +27,50 @@ resource "aws_route53_record" "frontend_certificate_validation" {
 
   allow_overwrite = true
   zone_id         = local.route53_zone_id
-  name            = tolist(aws_acm_certificate.frontend[0].domain_validation_options)[0].resource_record_name
-  type            = tolist(aws_acm_certificate.frontend[0].domain_validation_options)[0].resource_record_type
-  ttl             = 300
-  records         = [tolist(aws_acm_certificate.frontend[0].domain_validation_options)[0].resource_record_value]
+  name = one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_name
+    if option.domain_name == local.frontend_domain_name
+  ])
+  type = one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_type
+    if option.domain_name == local.frontend_domain_name
+  ])
+  ttl = 300
+  records = [one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_value
+    if option.domain_name == local.frontend_domain_name
+  ])]
+}
+
+resource "aws_route53_record" "tenant_frontend_certificate_validation" {
+  count = local.tenant_frontend_domain_name != "" ? 1 : 0
+
+  allow_overwrite = true
+  zone_id         = local.route53_zone_id
+  name = one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_name
+    if option.domain_name == local.tenant_frontend_domain_name
+  ])
+  type = one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_type
+    if option.domain_name == local.tenant_frontend_domain_name
+  ])
+  ttl = 300
+  records = [one([
+    for option in aws_acm_certificate.frontend[0].domain_validation_options : option.resource_record_value
+    if option.domain_name == local.tenant_frontend_domain_name
+  ])]
 }
 
 resource "aws_acm_certificate_validation" "frontend" {
   count    = local.custom_domain_enabled ? 1 : 0
   provider = aws.us_east_1
 
-  certificate_arn         = aws_acm_certificate.frontend[0].arn
-  validation_record_fqdns = [aws_route53_record.frontend_certificate_validation[0].fqdn]
+  certificate_arn = aws_acm_certificate.frontend[0].arn
+  validation_record_fqdns = concat(
+    [aws_route53_record.frontend_certificate_validation[0].fqdn],
+    local.tenant_frontend_domain_name != "" ? [aws_route53_record.tenant_frontend_certificate_validation[0].fqdn] : [],
+  )
 }
 
 resource "aws_amplify_domain_association" "web" {
@@ -55,6 +88,15 @@ resource "aws_amplify_domain_association" "web" {
   sub_domain {
     branch_name = aws_amplify_branch.main.branch_name
     prefix      = var.frontend_subdomain
+  }
+
+  dynamic "sub_domain" {
+    for_each = local.tenant_frontend_domain_name != "" ? [var.tenant_frontend_subdomain] : []
+
+    content {
+      branch_name = aws_amplify_branch.main.branch_name
+      prefix      = sub_domain.value
+    }
   }
 }
 

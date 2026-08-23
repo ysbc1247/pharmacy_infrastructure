@@ -108,6 +108,11 @@ output "frontend_url" {
   value       = local.frontend_url
 }
 
+output "tenant_frontend_url" {
+  description = "Company-specific web URL routed to the main Amplify branch, or null when it is disabled."
+  value       = local.tenant_frontend_url != "" ? local.tenant_frontend_url : null
+}
+
 output "mobile_api_base_url" {
   description = "EXPO_PUBLIC_API_BASE_URL for EAS builds and updates."
   value       = local.backend_url

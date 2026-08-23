@@ -1,9 +1,10 @@
 github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
 
-# Leave empty to keep the no-domain, no-Route-53-cost default. When a domain is
-# registered, set domain_name and either import/use an existing public hosted
-# zone through route53_zone_id or leave route53_zone_id empty to create one.
-domain_name       = ""
-route53_zone_id   = ""
-frontend_subdomain = "app"
+# Route 53 Domains creates and delegates the pharm-note.com hosted zone during
+# registration. Replace the empty review-only placeholder with that zone ID
+# before apply so Terraform reuses it instead of creating a duplicate zone.
+domain_name        = "pharm-note.com"
+route53_zone_id    = "" # Review only; set the registration-created zone ID before apply.
+frontend_subdomain = ""
+tenant_frontend_subdomain = "dapharm"
 api_subdomain      = "api"

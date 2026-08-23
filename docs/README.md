@@ -1,7 +1,8 @@
 # Documentation
 
-- [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, optional Route 53/ACM domains, and deliberate omissions.
-- [Complete infrastructure topology](architecture/infrastructure-topology/README.md) ([한국어](architecture/infrastructure-topology/README.ko.md)): Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, optional DNS/TLS, and the full Terraform resource inventory.
+- [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, `pharm-note.com` plus `dapharm.pharm-note.com` Route 53/ACM boundaries, and deliberate omissions.
+- [Complete infrastructure topology](architecture/infrastructure-topology/README.md) ([한국어](architecture/infrastructure-topology/README.ko.md)): Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, DNS/TLS, and the full Terraform resource inventory.
+- [PharmNote domain plan](implementations/pharmnote-domain/README.md): applied apex/API evidence, the planned Dapharm company hostname, Route 53 versus registrar ownership, annual cost, and the explicit apply boundary.
 - [Prototype deployment runbook](implementations/prototype-deployment/README.md): bootstrap, validation, protected environments, domain activation, deployment order, verification, rollback, and teardown controls.
 - [Infrastructure cost ledger](operations/infrastructure-costs/README.md) ([한국어](operations/infrastructure-costs/README.ko.md)): dated AWS unit prices, idle and active scenarios, RDS upgrade costs, Route 53/domain/ACM lifecycle, variable-cost formulas, and mandatory change history.
 - [Private RDS access](operations/rds-access/README.md): exact local connection settings and the ECS Exec/Session Manager tunnel workflow that keeps PostgreSQL private.

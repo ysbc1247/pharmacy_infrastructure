@@ -11,7 +11,8 @@
 - Route local PostgreSQL access only through the ECS Exec and Systems Manager tunnel in `scripts/rds-tunnel.sh`, targeting the writable `rds-tunnel` sidecar. Keep the backend root filesystem read-only; keep the sidecar non-essential, digest-pinned, and free of application secrets and persistent mounts. Never add a bastion host, public RDS endpoint, database ingress CIDR, SSH key, or alternate unregistered local port for routine operator access.
 - Provision human RDS tunnel operators as persistent, dedicated Terraform-managed IAM users in the tunnel operator group. Their tunnel authorization remains available until an operator is deliberately removed from Terraform. Use renewable browser-based `aws login` session credentials through `SignInLocalDevelopmentAccess`, require MFA for every discovery, secret, and session action, and never create access keys. Do not grant tunnel operators `ecs:UpdateService`, `ecs:ExecuteCommand`, infrastructure apply, or deployment permissions.
 - Let ECS manage Cloud Map task registration and deregistration. Do not add an empty `health_check_custom_config` block: AWS omits it on read and Terraform then proposes a destructive Cloud Map replacement on every subsequent plan.
-- Custom domains are optional. With no `domain_name`, retain the managed Amplify and API Gateway endpoints and create no public Route 53 or ACM resources. When enabled, use Route 53 DNS, an ACM certificate in `us-east-1` for Amplify, and a regional ACM certificate for API Gateway.
+- Treat `pharm-note.com` as the prototype's configured root domain: publish the Amplify web app at the zone apex and `dapharm.pharm-note.com`, and publish the Regional API Gateway endpoint at `api.pharm-note.com`. The Dapharm hostname is a public alias for the frontend's existing internal `demo` workspace, not a backend tenant rename. Register and renew the root domain through Route 53 Domains, but keep the non-refundable registration purchase and registrant contact data outside Terraform. Reuse the hosted zone that Route 53 creates automatically instead of creating a duplicate zone.
+- Retain an explicit empty-`domain_name` fallback that creates no public Route 53 or ACM resources and uses the managed Amplify/API Gateway endpoints. During custom-domain cutover, keep the managed Amplify URL, `https://pharm-note.com`, and `https://dapharm.pharm-note.com` in API Gateway and backend CORS until a reviewed change deliberately retires an origin.
 
 ## Terraform rules
 
@@ -26,21 +27,21 @@
 - Export stable outputs needed by application deployment workflows; do not duplicate generated AWS identifiers in application source.
 - Keep the backend deployment role repository-scoped while allowing the exact ECR read, upload, manifest publication, image description, and scan actions required by Docker Buildx and digest-pinned deployment. In particular, retain `ecr:BatchGetImage`; Buildx reads the published manifest during push finalization.
 - Keep the frontend deployment role limited to Amplify `CreateDeployment`, `StartDeployment`, and `GetJob` on the app, the `main` branch, and that branch's `deployments/*` and `jobs/*` resources. Do not replace these exact resources with account-wide Amplify access.
-- Keep mock Terraform tests for both the no-domain default and enabled-domain plans, and validate every workflow with actionlint in CI.
+- Keep mock Terraform tests for the configured `pharm-note.com` apex, the `dapharm.pharm-note.com` company hostname, its optional empty-label fallback, the explicit no-domain fallback, and existing-hosted-zone reuse, and validate every workflow with actionlint in CI.
 - Run every infrastructure GitHub Actions job on the repository-scoped `[self-hosted, macOS, ARM64, pharmnote-infrastructure]` runner. Keep `.github/actionlint.yaml` synchronized with the custom label, verify the runner is online before merging workflow changes, and never fall back to a GitHub-hosted label to bypass an unavailable runner.
 
 ## Prototype application assumptions
 
 - Start the ECS service at desired count zero so the first Terraform apply does not require a pre-existing image. The backend deployment workflow publishes the first image and raises desired count to one.
 - Use Liquibase `dev` contexts only for this prototype so the approved demonstration accounts and sample data exist. This must not become a production default.
-- Enable the backend tenant header for the prototype because Amplify and native mobile clients cannot rely on per-tenant DNS during this phase.
+- Enable the backend tenant header for the prototype. The public `dapharm.pharm-note.com` hostname resolves to the internal `demo` workspace in the frontend, while native mobile and compatibility clients continue to send that workspace key explicitly.
 - Enable `AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED` only in this prototype task definition. It exposes a passwordless demonstration-admin session only through the backend's fixed tenant/user, exact CORS origin, rate limit, and security-audit controls; never copy the flag into a production environment.
 - Persist `/var/lib/pharmnote/private-data` on EFS. Do not place private signature content in the container layer or a public object store.
 
 ## Architecture documentation
 
 - Treat `docs/architecture/infrastructure-topology/README.md` and `README.ko.md` as one bilingual topology contract. Keep every Mermaid node, edge, label, inventory row, and stated omission synchronized.
-- Update both topology documents in the same change whenever a resource, region, trust relationship, network or security-group path, port, data flow, persistence boundary, deployment target, runtime ownership rule, or optional domain path changes.
+- Update both topology documents in the same change whenever a resource, region, trust relationship, network or security-group path, port, data flow, persistence boundary, deployment target, runtime ownership rule, or public-domain path changes.
 - Derive diagrams from committed Terraform and workflows. Distinguish always-created, conditional, runtime-owned, external, and explicitly absent components; do not add inferred services merely to make a diagram look complete.
 - Keep complex views split by concern and validate Mermaid syntax and relative source links before publishing.
 

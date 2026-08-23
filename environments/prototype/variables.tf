@@ -116,9 +116,9 @@ variable "database_allocated_storage" {
 }
 
 variable "domain_name" {
-  description = "Optional registered root domain. Leave empty to use the AWS-provided endpoints without Route 53 or ACM resources."
+  description = "Registered root domain for the prototype. Set empty only to fall back to the AWS-provided endpoints without Route 53 or ACM resources."
   type        = string
-  default     = ""
+  default     = "pharm-note.com"
 
   validation {
     condition     = var.domain_name == "" || (can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", var.domain_name)) && !endswith(var.domain_name, "."))
@@ -127,7 +127,7 @@ variable "domain_name" {
 }
 
 variable "route53_zone_id" {
-  description = "Optional existing public hosted zone ID for domain_name. Leave empty to let Terraform create and protect a new hosted zone."
+  description = "Existing public hosted zone ID for domain_name. For pharm-note.com, set the zone created by Route 53 Domains before apply; an empty value creates a zone only for an externally registered override."
   type        = string
   default     = ""
 
@@ -138,13 +138,24 @@ variable "route53_zone_id" {
 }
 
 variable "frontend_subdomain" {
-  description = "Frontend label created below domain_name."
+  description = "Optional frontend label below domain_name. Leave empty to serve the web application at the zone apex."
   type        = string
-  default     = "app"
+  default     = ""
 
   validation {
-    condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.frontend_subdomain))
-    error_message = "frontend_subdomain must be a valid lowercase DNS label."
+    condition     = var.frontend_subdomain == "" || can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.frontend_subdomain))
+    error_message = "frontend_subdomain must be empty or a valid lowercase DNS label."
+  }
+}
+
+variable "tenant_frontend_subdomain" {
+  description = "Company-specific frontend label routed to the main Amplify branch in addition to the canonical frontend domain."
+  type        = string
+  default     = "dapharm"
+
+  validation {
+    condition     = var.tenant_frontend_subdomain == "" || can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", var.tenant_frontend_subdomain))
+    error_message = "tenant_frontend_subdomain must be empty or a valid lowercase DNS label."
   }
 }
 

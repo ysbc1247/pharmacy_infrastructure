@@ -8,7 +8,7 @@ PharmNote uses a small managed AWS platform for web and API delivery, PostgreSQL
 
 ```mermaid
 flowchart LR
-  WebUser["Web user"] --> DNS["Route 53 when a domain is enabled"]
+  WebUser["Web user at apex or dapharm"] --> DNS["Route 53 for pharm-note.com"]
   Mobile["Expo mobile app"] --> DNS
   DNS --> Amplify["Amplify Hosting and ACM"]
   DNS --> APIGW["API Gateway and regional ACM"]
@@ -30,9 +30,9 @@ flowchart LR
   Expo["Expo EAS"] --> Mobile
 ```
 
-When custom domains are disabled, clients use the managed Amplify and API Gateway URLs directly; the Route 53 and public ACM nodes do not exist.
+The configured public URLs are `https://pharm-note.com` and `https://dapharm.pharm-note.com` for the same web app, and `https://api.pharm-note.com` for the API. The Dapharm hostname is the company entry point and the frontend maps it to the existing internal `demo` workspace. An explicit empty `domain_name` remains a recovery/test fallback that removes the public Route 53 and ACM nodes and uses the AWS-managed endpoints.
 
-The [complete infrastructure topology](../infrastructure-topology/README.md) expands this overview into source-backed Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, and the optional DNS/TLS path.
+The [complete infrastructure topology](../infrastructure-topology/README.md) expands this overview into source-backed Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, and the DNS/TLS path.
 
 ## Application boundaries
 
@@ -40,7 +40,7 @@ The [complete infrastructure topology](../infrastructure-topology/README.md) exp
 
 GitHub Actions installs the locked dependencies, audits, lints, tests, and builds the exact reviewed Vite commit. It zips the contents of `dist` and uploads that immutable artifact through Amplify's manual deployment API. Amplify receives no repository credential.
 
-Amplify uses its managed URL by default. With a domain, Terraform associates `app.<domain>` and an ACM certificate issued in `us-east-1`, which is the region Amplify requires for a custom certificate.
+Amplify keeps its managed URL and associates both the `pharm-note.com` zone apex and `dapharm` prefix with `main`. Its custom certificate is issued in `us-east-1` for the apex with `dapharm.pharm-note.com` as a subject alternative name. The managed Amplify URL, apex, and Dapharm company URL remain allowed CORS origins.
 
 ### Backend
 
@@ -70,17 +70,17 @@ Expo EAS builds signed iOS and Android binaries, publishes runtime-compatible up
 
 ## DNS and TLS lifecycle
 
-The no-domain configuration is the safe, lowest-cost default. Setting `domain_name` activates:
+The prototype defaults to `domain_name = "pharm-note.com"`. This activates:
 
 - a protected Route 53 public hosted zone, unless `route53_zone_id` selects an existing zone;
-- DNS-validated ACM certificates for `app.<domain>` in `us-east-1` and `api.<domain>` in the prototype region;
-- an Amplify domain association using the custom certificate;
+- DNS-validated ACM certificates for `pharm-note.com` plus the exact `dapharm.pharm-note.com` SAN in `us-east-1`, and `api.pharm-note.com` in the prototype region;
+- an Amplify domain association mapping the apex and `dapharm` to the same branch using the custom certificate;
 - an API Gateway Regional custom domain with TLS 1.2 and dual-stack Route 53 aliases;
 - custom URLs in CORS, ECS configuration, deployment health checks, frontend builds, and EAS configuration.
 
-The default API Gateway endpoint stays enabled during domain migration so already-installed mobile builds and rollback paths are not broken. It can be disabled only after every client is proven to use the custom API domain.
+Route 53 Domains supports the `.com` registration, but the non-refundable purchase and registrant contact data remain an explicit operator action outside Terraform. Route 53 creates and delegates a hosted zone automatically during registration. Supply that zone's ID through `route53_zone_id` so Terraform reuses it, then apply the DNS records, certificates, and service associations without creating a duplicate public zone.
 
-Domain activation is a future TODO. The current deployment must keep `domain_name` and `route53_zone_id` empty and must not register a domain or create public Route 53/ACM resources until the operator supplies the names in a separate task.
+The managed Amplify URL, apex, and Dapharm company URL remain in CORS, and the default API Gateway endpoint stays enabled so already-installed mobile builds and rollback paths are not broken. An origin or endpoint can be retired only after every client is proven to use the remaining custom domains. Setting `tenant_frontend_subdomain = ""` retains an apex-only custom domain; setting `domain_name = ""` remains the full managed-endpoint fallback, not the production default.
 
 ## Identity, state, and secrets
 
@@ -90,7 +90,7 @@ Environment state uses a versioned S3 bucket, a rotating customer-managed KMS ke
 
 ## Cost boundary
 
-The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. A public Route 53 zone exists only after a domain is configured; non-exportable ACM public certificates do not add a certificate charge.
+The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, the `pharm-note.com` registration and public hosted zone after activation, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. Non-exportable ACM public certificates do not add a certificate charge, and neither `api.pharm-note.com` nor `dapharm.pharm-note.com` has a separate registration or hosted-zone fee.
 
 The following are deliberately omitted:
 
