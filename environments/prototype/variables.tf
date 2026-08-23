@@ -127,7 +127,7 @@ variable "domain_name" {
 }
 
 variable "route53_zone_id" {
-  description = "Optional existing public hosted zone ID for domain_name. Leave empty to let Terraform create and protect a new hosted zone."
+  description = "Existing public hosted zone ID for domain_name. For pharm-note.com, set the zone created by Route 53 Domains before apply; an empty value creates a zone only for an externally registered override."
   type        = string
   default     = ""
 
