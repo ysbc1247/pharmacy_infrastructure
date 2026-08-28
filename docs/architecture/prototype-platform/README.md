@@ -4,7 +4,7 @@ Status: accepted for the PharmNote prototype
 
 ## Decision
 
-PharmNote uses a small managed AWS platform for web and API delivery, PostgreSQL, private signature storage, and OCI images. Expo EAS remains the native mobile delivery boundary.
+PharmNote uses a small managed AWS platform for web and API delivery, PostgreSQL, private signature storage, OCI images, and outbound activation invitations. Expo EAS remains the native mobile delivery boundary.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,8 @@ flowchart LR
   APIGW --> Link["Private VPC Link"]
   Link --> Discovery["AWS Cloud Map"]
   Discovery --> ECS["One ECS Fargate API task"]
+  ECS --> SES["SES authenticated invitations"]
+  SES --> Invitee["Invited user mailbox"]
   ECS --> RDS["Private single-AZ RDS PostgreSQL"]
   ECS --> EFS["Encrypted EFS plus backups"]
   GitHub["GitHub Actions via OIDC"] --> ECR["Immutable ECR images"]
@@ -54,6 +56,12 @@ The ECS service begins at desired count zero so Terraform does not depend on a b
 
 Only this prototype task definition enables the backend's passwordless demonstration-admin shortcut. The backend keeps the shortcut disabled by default and enforces the fixed demo identity, exact Amplify origin, per-IP rate limit, and security audit before issuing an ordinary session.
 
+### Invitation email
+
+SES is the outbound delivery boundary for Admin user activation invitations. Terraform verifies the root domain with 2048-bit Easy DKIM, publishes a `bounce.<domain>` custom MAIL FROM MX/SPF pair and monitoring-mode DMARC, grants the ECS task role only `ses:SendEmail` on the exact identity, and injects the verified From address and activation route. The backend owns tokens, content, attempts, and application-visible delivery status.
+
+This selects SES over mailbox hosting or a general email platform because the prototype needs only authenticated transactional sending from the existing AWS runtime. It does not add inbound receipt rules, Mail Manager, dedicated IPs, Virtual Deliverability Manager, or a mailbox. The explicit empty-domain fallback omits all SES, mail DNS, IAM, and runtime-email configuration.
+
 ### Data
 
 RDS and EFS live in isolated private subnets across two availability zones. RDS is non-public and accepts PostgreSQL only from ECS. The prototype keeps one small single-AZ database instance, but enables seven-day automated backups, deletion protection, encryption, controlled maintenance windows, and a final snapshot requirement.
@@ -76,6 +84,7 @@ The prototype defaults to `domain_name = "pharm-note.com"`. This activates:
 - DNS-validated ACM certificates for `pharm-note.com` plus the exact `dapharm.pharm-note.com` SAN in `us-east-1`, and `api.pharm-note.com` in the prototype region;
 - an Amplify domain association mapping the apex and `dapharm` to the same branch using the custom certificate;
 - an API Gateway Regional custom domain with TLS 1.2 and dual-stack Route 53 aliases;
+- an SES domain identity with Easy DKIM, custom MAIL FROM MX/SPF, and monitoring-mode DMARC records;
 - custom URLs in CORS, ECS configuration, deployment health checks, frontend builds, and EAS configuration.
 
 Route 53 Domains supports the `.com` registration, but the non-refundable purchase and registrant contact data remain an explicit operator action outside Terraform. Route 53 creates and delegates a hosted zone automatically during registration. Supply that zone's ID through `route53_zone_id` so Terraform reuses it, then apply the DNS records, certificates, and service associations without creating a duplicate public zone.
@@ -90,7 +99,7 @@ Environment state uses a versioned S3 bucket, a rotating customer-managed KMS ke
 
 ## Cost boundary
 
-The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, the `pharm-note.com` registration and public hosted zone after activation, EFS data/backups, logs, ECR storage, and Amplify transfer/build usage. Non-exportable ACM public certificates do not add a certificate charge, and neither `api.pharm-note.com` nor `dapharm.pharm-note.com` has a separate registration or hosted-zone fee.
+The design deliberately pays for one Fargate task while active, one small RDS instance and storage, API Gateway requests, small Cloud Map/Route 53 namespace usage, the `pharm-note.com` registration and public hosted zone after activation, EFS data/backups, logs, ECR storage, Amplify transfer/build usage, and SES outbound invitation volume. Non-exportable ACM public certificates and SES identity/authentication records add no fixed charge, and neither `api.pharm-note.com` nor `dapharm.pharm-note.com` has a separate registration or hosted-zone fee.
 
 The following are deliberately omitted:
 
@@ -131,3 +140,6 @@ Terraform outputs are the only source for AWS identifiers and public URLs. Workf
 - [GitHub Actions OIDC in AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 - [Terraform S3 backend and lockfiles](https://developer.hashicorp.com/terraform/language/backend/s3)
 - [Session Manager port forwarding through an ECS task](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html)
+- [Easy DKIM in Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dkim-easy.html)
+- [Custom MAIL FROM domains in Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html)
+- [DMARC with Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)

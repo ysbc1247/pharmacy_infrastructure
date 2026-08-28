@@ -233,6 +233,12 @@ ECS Exec and its Systems Manager port-forwarding control path add no separate EC
 - incident-driven snapshots, restores, data exports, cross-region copies, support plans, or resources created manually;
 - exact billed usage. Use Cost Explorer or the Cost and Usage Report after deployment.
 
+### Invitation email usage
+
+The SES domain identity, 2048-bit Easy DKIM, custom MAIL FROM settings, IAM policy, and Route 53 authentication records add no fixed monthly resource charge. Invitation delivery is usage-based and does not change the $23.27 idle or $47.74 one-task infrastructure scenarios before email usage.
+
+AWS pricing checked on 2026-08-28 lists the SES Essentials tier for the first 10 million emails at **$0.16 per 1,000 emails** and SES à-la-carte outbound delivery at **$0.10 per 1,000 emails**, with **$0.12 per GB of attachment data**. PharmNote invitations have no configured attachment. The monthly formula is therefore `recipient count / 1,000 × selected SES plan rate`; 1,000 invitations estimate to $0.16 on Essentials or $0.10 à la carte, before tax, credits, and any data-transfer charge. Terraform does not select an SES billing plan, so verify the account/region plan and sending access after apply rather than treating either estimate as an observed bill.
+
 ## Mandatory update procedure
 
 Every pull request that changes a billable resource, region, capacity, retention period, scaling rule, deployment count, domain, certificate mode, storage class, backup policy, log volume behavior, or data path must update this English ledger and [the Korean ledger](README.ko.md) in the same commit.
@@ -281,6 +287,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 | 2026-08-23 | Planned and read-only observed | Configure `pharm-note.com` at the Amplify apex and `api.pharm-note.com` at API Gateway; no registration or AWS apply. Pre-registration plan is 13 add, 1 change, 1 destroy and must be regenerated with the registration-created zone ID before apply | Public zone adds $0.50/month: idle $23.27 or one 24/7 task $47.74, before usage | Route 53 `.com` registration $16/year + hosted zone $6/year before tax; ACM and API subdomain $0 fixed | PR #50; Route 53 Domains, Route 53 DNS, and ACM prices checked 2026-08-23; Cost Explorer not queried |
 | 2026-08-23 | Applied and live-observed | Registered `pharm-note.com`, reused hosted zone `Z04499632K1VT0S8NJYB3`, applied DNS/TLS and custom domains, then deployed backend revision `46` and the frontend custom API build; no mail records | Current one-task scenario remains **$47.74/month** before traffic, logs, storage growth, tax, or credits | $16/year registration/renewal plus $6/year hosted zone; ACM and `api` subdomain $0 fixed | Infrastructure run 32608910465; backend run 32609142704; frontend run 32609652902; post-apply plan no changes; Cost Explorer not queried |
 | 2026-08-23 | Configured and locally tested; not applied | Add `dapharm.pharm-note.com` to the existing Amplify `main` association, frontend certificate SAN/validation, outputs, and both CORS layers while keeping the apex and internal `demo` workspace compatibility | No fixed-cost delta; active scenarios remain $23.27 idle or $47.74 with one 24/7 task before usage | No new registration or hosted zone; non-exportable ACM SAN and Amplify hostname add $0 fixed | `feat/dapharm-web-domain` and `test/dapharm-web-domain`; 4 prototype Terraform tests passed; DNS was absent before apply; Cost Explorer not queried |
+| 2026-08-28 | Configured and locally tested; not applied | Add SES invitation identity, Easy DKIM, custom MAIL FROM MX/SPF, DMARC, exact-identity task-role send permission, and conditional ECS email settings | No fixed-cost delta; outbound usage is $0.16/1,000 on Essentials or $0.10/1,000 à la carte, plus $0.12/GB attachment data; invitations configure no attachments | None | QA-18 email platform stack; official SES pricing checked 2026-08-28; 4 prototype Terraform tests passed; no plan/apply, SES verification, delivery, or Cost Explorer query |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `Example: RDS db.t4g.micro → db.t4g.small` | `old → new; delta` | `registration, renewal, issuance, migration, or none` | `commit/PR + pricing retrieval date + billing period if applicable` |
 
 ## Official pricing sources
@@ -303,4 +310,5 @@ Never edit an old row to represent a new architecture. Append a new row and link
 - [Route 53 domain registration](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 - [Route 53 supported registration TLDs](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/registrar-tld-list.html)
 - [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/)
+- [Amazon SES pricing](https://aws.amazon.com/ses/pricing/)
 - [Gabia domain pricing and `.kr` policy](https://domain.gabia.com/regist/regist_domain.php)

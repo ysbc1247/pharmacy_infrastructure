@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: source-backed documentation of the committed prototype architecture as of 2026-08-17.
+Status: source-backed documentation of the committed prototype architecture as of 2026-08-28.
 
 This document is the complete visual map of the Terraform in `bootstrap/` and `environments/prototype/`. It describes configured architecture, not proof that the resources are currently deployed. The [platform decision](../prototype-platform/README.md) explains why these services were selected, the [deployment runbook](../../implementations/prototype-deployment/README.md) explains how to operate them, and the [cost ledger](../../operations/infrastructure-costs/README.md) records their prices.
 
@@ -48,6 +48,8 @@ flowchart LR
     subgraph external ["External lifecycle and dependencies"]
         backups["AWS Backup"]
         dependencies["AWS APIs and HTTPS dependencies"]
+        ses["Amazon SES invitation delivery"]
+        recipient["Invited user mailbox"]
         sessionManager["Systems Manager port forwarding"]
     end
 
@@ -67,6 +69,8 @@ flowchart LR
     apiGateway -->|"Writes access logs"| apiLogs
     signatures -.->|"Automatic backups"| backups
     ecsBackend -.->|"HTTPS egress"| dependencies
+    ecsBackend -->|"Task-role-authorized send"| ses
+    ses -.->|"Authenticated invitation"| recipient
 
     style client fill:#C2E5FF,stroke:#3DADFF
     style gateway fill:#DCCCFF,stroke:#874FFF
@@ -78,6 +82,8 @@ flowchart LR
 The browser receives the static Vite SPA from Amplify. Extensionless client-side routes are rewritten to `/index.html` with HTTP 200 while static asset extensions are excluded, so direct React Router navigation succeeds without masking a missing asset. The browser and native app then call the same API base URL. API Gateway exposes the only public backend ingress. Its `$default` route uses an HTTP proxy integration over the VPC Link and the Cloud Map service ARN. ECS registers and deregisters task IP/port targets in the `pharmnote-prototype.internal` private namespace.
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
+
+When the custom domain is enabled, the backend sends activation invitations through the Terraform-managed SES domain identity. Its task role can call only `ses:SendEmail` on that exact identity. The sender is `invite@pharm-note.com`, and the activation link targets the Dapharm company hostname. SES delivery is outbound only; recipient mailbox hosting and inbound mail remain external.
 
 Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to the task's non-essential `rds-tunnel` sidecar. ECS Exec requires a writable container root filesystem, so the application backend remains read-only while the digest-pinned sidecar is writable and carries no application secrets or persistent mounts. Both containers share the task ENI and security group, allowing the sidecar to reach the private RDS endpoint over the existing TCP `5432` rule. The local client sees only `127.0.0.1:35432`; the password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
 
@@ -270,7 +276,9 @@ flowchart LR
     amplifyDomain["Associate apex and dapharm with Amplify main"]
     apiDomain["Create Regional API custom domain"]
     apiAliases["Create A and AAAA aliases"]
-    customEndpoints["Publish pharm-note.com, dapharm.pharm-note.com, and api.pharm-note.com"]
+    emailIdentity["Create SES domain identity with 2048-bit Easy DKIM"]
+    mailDns["Publish DKIM, bounce MAIL FROM MX/SPF, and DMARC records"]
+    customEndpoints["Publish web, API, and authenticated invitation sender"]
 
     start --> domainDisabled
     domainDisabled -->|"Yes"| managedEndpoints
@@ -281,6 +289,9 @@ flowchart LR
     createZone --> delegate
     delegate --> zoneReady
     reuseZone --> zoneReady
+    zoneReady --> emailIdentity
+    emailIdentity --> mailDns
+    mailDns --> customEndpoints
     zoneReady --> frontendCert
     zoneReady --> apiCert
     frontendCert --> frontendValidation
@@ -297,9 +308,11 @@ flowchart LR
     style customEndpoints fill:#CDF4D3,stroke:#66D575
 ```
 
-The default configuration prepares `pharm-note.com`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, or custom endpoint. Route 53 Domains creates and delegates a hosted zone automatically during the explicit registration purchase. The final Terraform plan must receive that `route53_zone_id` and reuse it. Creating a protected zone and delegating it manually remains supported only for an externally registered domain override; the pre-registration `pharm-note.com` review plan must not be applied because it would create a duplicate zone.
+The default configuration prepares `pharm-note.com`; the explicit empty-domain fallback is the only path that creates no public hosted zone, certificate, custom endpoint, SES identity, mail DNS, or SES task-role permission. Route 53 Domains creates and delegates a hosted zone automatically during the explicit registration purchase. The final Terraform plan must receive that `route53_zone_id` and reuse it. Creating a protected zone and delegating it manually remains supported only for an externally registered domain override; the pre-registration `pharm-note.com` review plan must not be applied because it would create a duplicate zone.
 
 Amplify requires a `us-east-1` certificate for the `pharm-note.com` apex with `dapharm.pharm-note.com` as a subject alternative name; the `api.pharm-note.com` Regional API Gateway certificate belongs in `ap-northeast-2`. Both are DNS-validated, non-exportable public ACM certificates. The Amplify association maps both the empty apex prefix and `dapharm` to the existing `main` branch. API Gateway uses TLS 1.2, a `$default` stage mapping, and dual-stack Route 53 A/AAAA aliases. The managed Amplify origin, apex, and Dapharm company origin remain allowed by both CORS layers, and the original API Gateway endpoint remains enabled for mobile compatibility and rollback.
+
+SES uses a `pharm-note.com` domain identity with 2048-bit Easy DKIM. Route 53 publishes the three generated DKIM CNAME records, `bounce.pharm-note.com` MX/SPF records for the custom MAIL FROM domain, and `_dmarc.pharm-note.com` with monitoring policy `p=none`. MX failure rejects the message instead of falling back to the default SES MAIL FROM domain. These records authenticate outbound invitation delivery; they do not create a mailbox.
 
 ## Terraform resource inventory
 
@@ -316,11 +329,12 @@ Amplify requires a `us-east-1` certificate for the `pharm-note.com` apex with `d
 | Relational data | DB subnet group and encrypted RDS PostgreSQL | Private, Single-AZ, 20 GiB gp3, autoscaling ceiling 50 GiB, seven-day backups |
 | Private files | Encrypted EFS, two mount targets, access point, automatic backup policy | General Purpose/bursting; Standard-IA transition after 30 days |
 | Secrets | Generated DB password, JWT secret, signature key, one Secrets Manager secret/version | Secret values remain sensitive Terraform state |
-| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS and the tunnel sidecar's four ECS Exec message-channel actions through task role |
+| Runtime identity | ECS execution role/policy and ECS task role/policy | Secret read through execution role; EFS, the tunnel sidecar's four ECS Exec message-channel actions, and exact-identity `ses:SendEmail` through task role |
 | Human database identity | Persistent dedicated tunnel IAM users, operator group, MFA-gated inline policies, `SignInLocalDevelopmentAccess` attachment | Renewable browser-authenticated local sessions; one secret and approved port-forwarding sessions only; console login profiles remain outside Terraform state |
 | Deployment identity | Repository-scoped infrastructure, backend, and frontend OIDC roles/policies | No static AWS credentials; infrastructure IAM management is scoped to PharmNote roles/policies plus the exact tunnel operator group and dedicated user prefix |
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Public DNS/TLS | Route 53 registration-created `pharm-note.com` zone reused by ID, two ACM certificates and validations, apex plus `dapharm.pharm-note.com` Amplify associations, `api.pharm-note.com` custom domain/mapping, A/AAAA aliases | Configured by default; company hostname may be disabled with an explicit empty `tenant_frontend_subdomain`; all custom resources are omitted by the empty-domain fallback |
+| Invitation email | SES v2 domain identity, Easy DKIM, custom MAIL FROM, three DKIM CNAME records, MAIL FROM MX/SPF, DMARC, and ECS sender configuration | Outbound invitations from `invite@pharm-note.com`; all resources and runtime values are omitted by the empty-domain fallback |
 
 ## Explicitly absent from the architecture
 
@@ -332,6 +346,7 @@ The diagrams intentionally do not show components that Terraform does not create
 - no S3 bucket for private signatures; EFS is the persistence boundary;
 - no DynamoDB state lock table; the S3 backend lockfile is authoritative;
 - no Route 53 registrar resource; `.kr` renewal and registrar delegation are operator actions outside AWS;
+- no mailbox hosting, inbound SES receipt rules, Mail Manager, dedicated IP, Virtual Deliverability Manager, or campaign delivery service;
 - no automatic Terraform apply from pull requests and no long-lived AWS access keys.
 
 If one of these components is introduced, update both topology documents, the platform decision, the cost ledger, and the affected runbook in the same change.
@@ -346,6 +361,7 @@ If one of these components is introduced, update both topology documents, the pl
 | ECS runtime and IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
 | RDS, EFS, secrets, ECR, and Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | Public domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
+| Invitation identity, authentication DNS, and send permission | [`email.tf`](../../../environments/prototype/email.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
 | Deployment roles and exported contracts | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
 | Private RDS operator access | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |

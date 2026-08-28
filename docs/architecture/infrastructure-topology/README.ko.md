@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 2026-08-17 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
+상태: 2026-08-28 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
 
 이 문서는 `bootstrap/`과 `environments/prototype/`의 Terraform 전체를 시각적으로 설명합니다. 구성된 아키텍처를 나타내며, 해당 리소스가 현재 배포되어 있다는 증거는 아닙니다. 서비스 선정 이유는 [플랫폼 결정 문서](../prototype-platform/README.md), 운영 방법은 [배포 런북](../../implementations/prototype-deployment/README.md), 비용은 [비용 원장](../../operations/infrastructure-costs/README.ko.md)에서 확인합니다.
 
@@ -48,6 +48,8 @@ flowchart LR
     subgraph external ["외부 수명 주기와 의존성"]
         backups["AWS Backup"]
         dependencies["AWS API와 HTTPS 의존성"]
+        ses["Amazon SES 초대 전달"]
+        recipient["초대 사용자 mailbox"]
         sessionManager["Systems Manager 포트 포워딩"]
     end
 
@@ -67,6 +69,8 @@ flowchart LR
     apiGateway -->|"액세스 로그 기록"| apiLogs
     signatures -.->|"자동 백업"| backups
     ecsBackend -.->|"HTTPS 송신"| dependencies
+    ecsBackend -->|"Task role로 승인된 발송"| ses
+    ses -.->|"인증된 초대"| recipient
 
     style client fill:#C2E5FF,stroke:#3DADFF
     style gateway fill:#DCCCFF,stroke:#874FFF
@@ -78,6 +82,8 @@ flowchart LR
 브라우저는 Amplify에서 정적 Vite SPA를 받습니다. 확장자가 없는 client-side route는 HTTP 200으로 `/index.html`에 rewrite되고 정적 asset 확장자는 제외되므로, React Router route를 직접 열어도 누락된 asset 오류를 숨기지 않고 정상적으로 로드합니다. 브라우저와 네이티브 앱은 같은 API base URL을 호출합니다. API Gateway는 백엔드의 유일한 퍼블릭 진입점입니다. `$default` route는 VPC Link와 Cloud Map service ARN을 사용하는 HTTP proxy integration입니다. ECS는 `pharmnote-prototype.internal` 프라이빗 namespace에 task IP와 port를 등록하고 해제합니다.
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
+
+Custom domain이 활성화되면 backend는 Terraform이 관리하는 SES domain identity로 activation 초대를 발송합니다. Task role은 정확히 그 identity에 대한 `ses:SendEmail`만 호출할 수 있습니다. 발신자는 `invite@pharm-note.com`이고 activation link는 Dapharm 회사 hostname을 대상으로 합니다. SES는 outbound 전달만 담당하며 수신자 mailbox hosting과 inbound mail은 외부에 남습니다.
 
 권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
@@ -270,7 +276,9 @@ flowchart LR
     amplifyDomain["Apex와 dapharm을 Amplify main과 연결"]
     apiDomain["Regional API custom domain 생성"]
     apiAliases["A와 AAAA alias 생성"]
-    customEndpoints["pharm-note.com, dapharm.pharm-note.com, api.pharm-note.com 공개"]
+    emailIdentity["2048-bit Easy DKIM SES domain identity 생성"]
+    mailDns["DKIM, bounce MAIL FROM MX/SPF, DMARC record 공개"]
+    customEndpoints["Web, API, 인증된 초대 발신자 공개"]
 
     start --> domainDisabled
     domainDisabled -->|"예"| managedEndpoints
@@ -281,6 +289,9 @@ flowchart LR
     createZone --> delegate
     delegate --> zoneReady
     reuseZone --> zoneReady
+    zoneReady --> emailIdentity
+    emailIdentity --> mailDns
+    mailDns --> customEndpoints
     zoneReady --> frontendCert
     zoneReady --> apiCert
     frontendCert --> frontendValidation
@@ -297,9 +308,11 @@ flowchart LR
     style customEndpoints fill:#CDF4D3,stroke:#66D575
 ```
 
-기본 구성은 `pharm-note.com`을 준비합니다. 퍼블릭 hosted zone, certificate, custom endpoint를 만들지 않는 경로는 `domain_name`을 명시적으로 비운 fallback뿐입니다. Route 53 Domains는 명시적인 등록 구매 과정에서 hosted zone을 자동으로 만들고 위임합니다. 최종 Terraform plan에는 이 `route53_zone_id`를 입력해 기존 zone을 재사용해야 합니다. 보호된 zone을 새로 만들고 직접 위임하는 경로는 외부 registrar 도메인 override에만 유지하며, 중복 zone을 만들 수 있는 등록 전 `pharm-note.com` 검토 plan은 apply하지 않습니다.
+기본 구성은 `pharm-note.com`을 준비합니다. 퍼블릭 hosted zone, certificate, custom endpoint, SES identity, mail DNS, SES task-role permission을 만들지 않는 경로는 `domain_name`을 명시적으로 비운 fallback뿐입니다. Route 53 Domains는 명시적인 등록 구매 과정에서 hosted zone을 자동으로 만들고 위임합니다. 최종 Terraform plan에는 이 `route53_zone_id`를 입력해 기존 zone을 재사용해야 합니다. 보호된 zone을 새로 만들고 직접 위임하는 경로는 외부 registrar 도메인 override에만 유지하며, 중복 zone을 만들 수 있는 등록 전 `pharm-note.com` 검토 plan은 apply하지 않습니다.
 
 Amplify에는 `pharm-note.com` apex와 subject alternative name `dapharm.pharm-note.com`을 포함한 `us-east-1` 인증서가 필요하고, `api.pharm-note.com` Regional API Gateway 인증서는 `ap-northeast-2`에 있어야 합니다. 둘 다 DNS validation 방식의 non-exportable public ACM certificate입니다. Amplify association은 빈 apex prefix와 `dapharm`을 모두 기존 `main` branch에 연결합니다. API Gateway는 TLS 1.2, `$default` stage mapping, dual-stack Route 53 A/AAAA alias를 사용합니다. Amplify 기본 origin, apex, Dapharm 회사 origin은 두 CORS 계층에서 계속 허용하고, 기존 API Gateway endpoint도 모바일 호환성과 rollback을 위해 활성화합니다.
+
+SES는 2048-bit Easy DKIM이 설정된 `pharm-note.com` domain identity를 사용합니다. Route 53은 생성된 DKIM CNAME record 3개, custom MAIL FROM domain용 `bounce.pharm-note.com` MX/SPF record, monitoring policy `p=none`인 `_dmarc.pharm-note.com`을 공개합니다. MX 실패 시 기본 SES MAIL FROM으로 fallback하지 않고 message를 거부합니다. 이 record는 outbound 초대 전달을 인증하지만 mailbox를 만들지는 않습니다.
 
 ## Terraform 리소스 인벤토리
 
@@ -316,11 +329,12 @@ Amplify에는 `pharm-note.com` apex와 subject alternative name `dapharm.pharm-n
 | Relational data | DB subnet group과 암호화된 RDS PostgreSQL | 비공개 Single-AZ, gp3 20 GiB, 자동 확장 상한 50 GiB, 7일 백업 |
 | Private file | 암호화된 EFS, mount target 2개, access point, 자동 backup policy | General Purpose/bursting, 30일 후 Standard-IA 전환 |
 | Secret | 생성된 DB password, JWT secret, signature key, Secrets Manager secret/version 하나 | Secret 값은 민감한 Terraform state에 남음 |
-| Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근과 tunnel sidecar의 ECS Exec message-channel action 4개 수행 |
+| Runtime identity | ECS execution role/policy와 ECS task role/policy | Execution role은 secret 조회, task role은 EFS 접근, tunnel sidecar의 ECS Exec message-channel action 4개, 정확한 identity의 `ses:SendEmail` 수행 |
 | 사용자 데이터베이스 identity | 영구 전용 tunnel IAM user, operator group, MFA 강제 inline policy, `SignInLocalDevelopmentAccess` attachment | 갱신 가능한 browser 인증 로컬 session 사용. Secret 하나와 승인된 port-forwarding session만 허용. Console login profile은 Terraform state 외부에서 관리 |
 | Deployment identity | 저장소 범위 infrastructure/backend/frontend OIDC role과 policy | Static AWS credential 없음. Infrastructure IAM 관리는 PharmNote role/policy와 정확한 tunnel operator group 및 전용 user prefix로 제한 |
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 퍼블릭 DNS/TLS | ID로 재사용하는 Route 53 등록 생성 `pharm-note.com` zone, ACM 인증서 2개와 validation, apex 및 `dapharm.pharm-note.com` Amplify association, `api.pharm-note.com` custom domain/mapping, A/AAAA alias | 기본 구성. 회사 hostname은 `tenant_frontend_subdomain`을 명시적으로 비워 끌 수 있고, 모든 custom resource는 empty-domain fallback에서 생략 |
+| 초대 이메일 | SES v2 domain identity, Easy DKIM, custom MAIL FROM, DKIM CNAME record 3개, MAIL FROM MX/SPF, DMARC, ECS 발신 설정 | `invite@pharm-note.com`의 outbound 초대. Empty-domain fallback에서 모든 resource와 runtime 값 생략 |
 
 ## 아키텍처에 명시적으로 없는 구성
 
@@ -332,6 +346,7 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 - 비공개 서명용 S3 bucket 없음. EFS가 persistence 경계
 - DynamoDB state lock table 없음. S3 backend lockfile이 기준
 - Route 53 registrar resource 없음. `.kr` 갱신과 registrar 위임은 AWS 외부의 운영자 작업
+- Mailbox hosting, inbound SES receipt rule, Mail Manager, dedicated IP, Virtual Deliverability Manager, campaign delivery service 없음
 - PR에서 자동 실행되는 Terraform apply와 장기 AWS access key 없음
 
 이 구성 중 하나를 도입하면 두 토폴로지 문서, 플랫폼 결정, 비용 원장, 영향을 받는 런북을 같은 변경에서 갱신해야 합니다.
@@ -346,6 +361,7 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 | ECS runtime과 IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
 | RDS, EFS, secret, ECR, Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | 퍼블릭 domain과 certificate | [`domains.tf`](../../../environments/prototype/domains.tf) |
+| 초대 identity, 인증 DNS, 발송 permission | [`email.tf`](../../../environments/prototype/email.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
 | Deployment role과 export 계약 | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
 | Private RDS 운영자 접근 | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS 접근 런북](../../operations/rds-access/README.md) |
 | Plan, apply, lint, security gate | [`.github/workflows/`](../../../.github/workflows/) |

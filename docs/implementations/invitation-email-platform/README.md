@@ -1,0 +1,56 @@
+# Invitation email platform
+
+Status: configured and locally validated on 2026-08-28; not applied or externally delivery-tested.
+
+## Purpose and boundaries
+
+The prototype backend now has a fail-closed AWS delivery path for Admin user invitations. Terraform owns the verified sender identity, authentication DNS, least-privilege send permission, and the exact runtime values consumed by the backend. The backend owns invitation tokens, message composition, delivery attempts, and API behavior. This change does not provide mailbox hosting, inbound email, a campaign system, or a general-purpose mail permission.
+
+The infrastructure exists only when `domain_name` is non-empty. The explicit managed-endpoint fallback creates no SES identity, mail DNS records, or SES IAM policy and injects no invitation provider values into the ECS task.
+
+## Configured contract
+
+For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prototype/email.tf) declares:
+
+- one SES v2 domain identity for `pharm-note.com` using 2048-bit Easy DKIM;
+- three SES-generated DKIM CNAME records in Route 53;
+- the custom MAIL FROM domain `bounce.pharm-note.com` with `REJECT_MESSAGE` on MX failure;
+- an MX record to `feedback-smtp.ap-northeast-2.amazonses.com` and an SPF TXT record for Amazon SES;
+- `_dmarc.pharm-note.com` in monitoring mode: `v=DMARC1; p=none; adkim=r; aspf=r`;
+- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN.
+
+[`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
+
+[`outputs.tf`](../../../environments/prototype/outputs.tf) exports the SES identity ARN, sender address, and activation URL for review. Every output is `null` when the custom domain is disabled.
+
+## Authentication and delivery sequence
+
+1. Terraform creates the SES domain identity and publishes the Easy DKIM records.
+2. Route 53 publishes MAIL FROM MX/SPF and monitoring-mode DMARC records.
+3. SES verifies the domain from DNS and uses the custom MAIL FROM domain for envelope alignment.
+4. The ECS backend task receives only the conditional provider, sender, region, and activation route.
+5. The task role authorizes `ses:SendEmail` only for the verified PharmNote identity.
+6. The backend creates an invitation, sends the activation message, and records delivery state under its application contract.
+
+The infrastructure does not weaken invitation creation if delivery fails: the backend returns an explicit delivery error while preserving the invitation state needed for controlled retry. Token security and activation validation remain backend responsibilities.
+
+## CORS compatibility
+
+QA-18 also requires conditional web updates to cross the API boundary. API Gateway and the backend therefore allow the same request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `X-Correlation-Id`, and `X-Tenant-Subdomain`; clients can read `X-Correlation-Id`. This prevents API Gateway from rejecting the `If-Match` preflight before the application can enforce optimistic concurrency.
+
+## Validation and release boundary
+
+The final local validation on 2026-08-28 completed successfully:
+
+- `terraform fmt -check -recursive`;
+- prototype `terraform init -backend=false` and `terraform validate`;
+- prototype `terraform test`: four runs passed, including the default domain, company-hostname fallback, no-domain fail-closed path, SES DNS records, least-privilege IAM, ECS values, outputs, and CORS header contract.
+
+No Terraform apply, SES domain-verification probe, SES sandbox/production-access check, public DNS check, backend deployment, real email send, delivery/bounce observation, or recipient inbox check was performed. Those are separate production proofs and must not be inferred from local validation.
+
+Before apply, review a fresh remote-state plan for only the expected SES identity, mail DNS records, IAM policy, API Gateway CORS update, and immutable ECS task-definition revision. After an explicitly authorized apply and backend deployment, verify SES identity/DKIM status, MAIL FROM status, public DNS, a real invitation to an approved mailbox, the activation route, delivery status, and bounce handling before declaring email delivery live.
+
+## Cost boundary
+
+The identity, Easy DKIM configuration, custom MAIL FROM configuration, IAM policy, and added DNS records have no separate fixed monthly fee. SES sending is usage-based. The dated formula and evidence are recorded in the bilingual [infrastructure cost ledger](../../operations/infrastructure-costs/README.md). No dedicated IP, Virtual Deliverability Manager, Mail Manager endpoint, or inbound processing is configured.
+
