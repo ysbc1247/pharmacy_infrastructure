@@ -137,3 +137,18 @@ output "api_certificate_arn" {
   description = "Regional ACM certificate used by API Gateway, or null when custom domains are disabled."
   value       = local.custom_domain_enabled ? aws_acm_certificate.api[0].arn : null
 }
+
+output "invitation_email_identity_arn" {
+  description = "SES domain identity allowed to send activation invitations, or null when custom domains are disabled."
+  value       = local.custom_domain_enabled ? aws_sesv2_email_identity.invitation[0].arn : null
+}
+
+output "invitation_from_address" {
+  description = "Verified From address configured for account activation invitations, or null when email is disabled."
+  value       = local.invitation_from_address != "" ? local.invitation_from_address : null
+}
+
+output "invitation_activation_url" {
+  description = "Browser activation endpoint injected into the backend task, or null when email is disabled."
+  value       = local.invitation_activation_url != "" ? local.invitation_activation_url : null
+}
