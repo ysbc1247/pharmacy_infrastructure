@@ -233,6 +233,12 @@ ECS Exec과 Systems Manager 포트 포워딩 control path에는 별도의 ECS or
 - 장애 대응 중 만든 snapshot, restore, data export, 리전 간 복제, support plan, 수동 생성 리소스
 - 실제 청구 사용량. 배포 후 Cost Explorer 또는 Cost and Usage Report로 확인해야 함
 
+### 초대 이메일 사용량
+
+SES domain identity, 2048-bit Easy DKIM, custom MAIL FROM 설정, IAM policy, Route 53 인증 record는 월 고정 resource 비용을 추가하지 않습니다. 초대 전달은 사용량 기반이며 이메일 사용량 전 idle $23.27 또는 task 1개 $47.74 인프라 시나리오를 바꾸지 않습니다.
+
+2026-08-28에 확인한 AWS 가격에서 SES Essentials 최초 1천만 email 구간은 **email 1,000건당 $0.16**, SES à-la-carte outbound 전달은 **email 1,000건당 $0.10**이고 attachment data는 **GB당 $0.12**입니다. PharmNote 초대에는 attachment가 구성되어 있지 않습니다. 따라서 월 공식은 `수신자 수 / 1,000 × 선택한 SES plan 단가`이며, 초대 1,000건은 세금, credit, data-transfer 비용 전에 Essentials $0.16 또는 à la carte $0.10으로 추정합니다. Terraform은 SES billing plan을 선택하지 않으므로 두 추정치 중 하나를 관측 청구액으로 간주하지 말고 apply 후 계정/리전 plan과 발송 access를 확인해야 합니다.
+
 ## 필수 갱신 절차
 
 과금 리소스, 리전, 용량, 보존 기간, 스케일링 규칙, 배포 수, 도메인, 인증서 유형, 스토리지 클래스, 백업 정책, 로그 발생 방식, 데이터 경로를 바꾸는 모든 PR은 이 한국어 원장과 [영문 원장](README.md)을 같은 커밋에서 갱신해야 합니다.
@@ -281,6 +287,7 @@ aws ce get-cost-and-usage \
 | 2026-08-23 | 계획 및 읽기 전용 관측 | Amplify apex에 `pharm-note.com`, API Gateway에 `api.pharm-note.com` 구성. 등록과 AWS apply 없음. 등록 전 plan은 add 13, change 1, destroy 1이며 apply 전에 등록 생성 zone ID로 다시 생성해야 함 | 퍼블릭 zone이 월 $0.50 추가: idle $23.27 또는 태스크 1개 24시간 실행 $47.74, 사용량 제외 | Route 53 `.com` 등록 세전 연 $16 + hosted zone 세전 연 $6. ACM과 API subdomain 고정비 $0 | PR #50; 2026-08-23 Route 53 Domains·Route 53 DNS·ACM 가격 확인. Cost Explorer 미조회 |
 | 2026-08-23 | 적용 및 실환경 관측 | `pharm-note.com` 등록, hosted zone `Z04499632K1VT0S8NJYB3` 재사용, DNS/TLS와 custom domain 적용 후 backend revision `46` 및 custom API frontend build 배포. Mail record 없음 | 현재 태스크 1개 시나리오는 traffic, log, storage 증가, 세금, credit 전 **월 $47.74** 유지 | 등록/갱신 연 $16 + hosted zone 연 $6. ACM과 `api` subdomain 고정비 $0 | Infrastructure run 32608910465, backend run 32609142704, frontend run 32609652902. Apply 후 plan 변경 없음. Cost Explorer 미조회 |
 | 2026-08-23 | 구성 및 로컬 테스트 완료. 미적용 | 기존 Amplify `main` association, 프론트엔드 certificate SAN/validation, output, 두 CORS 계층에 `dapharm.pharm-note.com` 추가. Apex와 내부 `demo` workspace 호환성 유지 | 고정비 증감 없음. 사용량 전 idle 월 $23.27 또는 태스크 1개 24시간 실행 월 $47.74 유지 | 신규 등록이나 hosted zone 없음. Non-exportable ACM SAN과 Amplify hostname 고정비 $0 | `feat/dapharm-web-domain`, `test/dapharm-web-domain`; prototype Terraform test 4개 통과. Apply 전 DNS 없음. Cost Explorer 미조회 |
+| 2026-08-28 | 구성 및 로컬 테스트 완료. 미적용 | SES 초대 identity, Easy DKIM, custom MAIL FROM MX/SPF, DMARC, 정확한 identity의 task-role 발송 permission, 조건부 ECS email 설정 추가 | 고정비 증감 없음. Outbound 사용량은 Essentials 1,000건당 $0.16 또는 à la carte 1,000건당 $0.10, attachment data GB당 $0.12. 초대에는 attachment 미구성 | 없음 | QA-18 email platform stack; 2026-08-28 공식 SES 가격 확인; prototype Terraform test 4개 통과. Plan/apply, SES 인증, 전달, Cost Explorer 조회 없음 |
 | `YYYY-MM-DD` | `Estimated / Observed / Invoiced` | `예: RDS db.t4g.micro → db.t4g.small` | `기존 → 변경; 증감액` | `등록, 갱신, 발급, 이전 또는 없음` | `커밋/PR + 가격 조회일 + 실제 청구라면 청구 기간` |
 
 ## AWS 공식 가격 출처
@@ -303,4 +310,5 @@ aws ce get-cost-and-usage \
 - [Route 53 도메인 등록](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html)
 - [Route 53 등록 지원 TLD](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/registrar-tld-list.html)
 - [ACM 요금](https://aws.amazon.com/certificate-manager/pricing/)
+- [Amazon SES 요금](https://aws.amazon.com/ses/pricing/)
 - [Gabia 도메인 가격 및 `.kr` 정책](https://domain.gabia.com/regist/regist_domain.php)
