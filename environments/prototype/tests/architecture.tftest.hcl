@@ -59,6 +59,37 @@ run "aws_endpoints_without_domain_cost" {
 
   assert {
     condition = (
+      length(aws_sesv2_email_identity.invitation) == 0 &&
+      length(aws_sesv2_email_identity_mail_from_attributes.invitation) == 0 &&
+      length(aws_route53_record.invitation_dkim) == 0 &&
+      length(aws_route53_record.invitation_mail_from_mx) == 0 &&
+      length(aws_route53_record.invitation_mail_from_spf) == 0 &&
+      length(aws_route53_record.invitation_dmarc) == 0 &&
+      length(aws_iam_role_policy.ecs_ses_send) == 0 &&
+      length([for entry in local.backend_environment : entry if startswith(entry.name, "INVITATION_")]) == 0 &&
+      output.invitation_email_identity_arn == null &&
+      output.invitation_from_address == null &&
+      output.invitation_activation_url == null
+    )
+    error_message = "The no-domain fallback must leave invitation email fail-closed without SES, DNS, IAM, or runtime configuration."
+  }
+
+  assert {
+    condition = (
+      toset(aws_apigatewayv2_api.backend.cors_configuration[0].allow_headers) == toset([
+        "Authorization",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-Correlation-Id",
+        "X-Tenant-Subdomain"
+      ]) &&
+      toset(aws_apigatewayv2_api.backend.cors_configuration[0].expose_headers) == toset(["X-Correlation-Id"])
+    )
+    error_message = "API Gateway CORS must permit idempotent commands and expose the correlation header to browser clients."
+  }
+
+  assert {
+    condition = (
       local.backend_github_oidc_subjects == [
         "repo:ysbc1247/pharmacy_backend:environment:prototype",
         "repo:ysbc1247@106061905/pharmacy_backend@1306590887:environment:prototype"
@@ -222,6 +253,34 @@ run "pharm_note_domain_default" {
       length(aws_route53_record.tenant_frontend_certificate_validation) == 1
     )
     error_message = "The frontend certificate and DNS validation must include one company-specific hostname."
+  }
+
+  assert {
+    condition = (
+      length(aws_sesv2_email_identity.invitation) == 1 &&
+      aws_sesv2_email_identity.invitation[0].email_identity == "pharm-note.com" &&
+      aws_sesv2_email_identity.invitation[0].dkim_signing_attributes[0].next_signing_key_length == "RSA_2048_BIT" &&
+      length(aws_sesv2_email_identity_mail_from_attributes.invitation) == 1 &&
+      aws_sesv2_email_identity_mail_from_attributes.invitation[0].mail_from_domain == "bounce.pharm-note.com" &&
+      aws_sesv2_email_identity_mail_from_attributes.invitation[0].behavior_on_mx_failure == "REJECT_MESSAGE" &&
+      length(aws_route53_record.invitation_dkim) == 3 &&
+      toset(aws_route53_record.invitation_mail_from_mx[0].records) == toset(["10 feedback-smtp.ap-northeast-2.amazonses.com"]) &&
+      toset(aws_route53_record.invitation_mail_from_spf[0].records) == toset(["v=spf1 include:amazonses.com ~all"]) &&
+      toset(aws_route53_record.invitation_dmarc[0].records) == toset(["v=DMARC1; p=none; adkim=r; aspf=r"]) &&
+      length(aws_iam_role_policy.ecs_ses_send) == 1
+    )
+    error_message = "The default domain must create one Easy-DKIM identity, custom MAIL FROM records, monitoring-mode DMARC, and one task-role send policy."
+  }
+
+  assert {
+    condition = (
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_PROVIDER"]) == "ses" &&
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_FROM_ADDRESS"]) == "invite@pharm-note.com" &&
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_ACTIVATION_URL_TEMPLATE"]) == "https://dapharm.pharm-note.com/activate" &&
+      output.invitation_from_address == "invite@pharm-note.com" &&
+      output.invitation_activation_url == "https://dapharm.pharm-note.com/activate"
+    )
+    error_message = "The ECS task must receive the verified sender and exact Dapharm activation route only when SES is configured."
   }
 }
 
