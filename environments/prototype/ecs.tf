@@ -4,17 +4,25 @@ locals {
   rds_tunnel_image                    = "public.ecr.aws/amazonlinux/amazonlinux@sha256:97daa826f6597bd39ab9dee373290b6ce8220f1686fce5e83b51294a45f7484d"
   rds_tunnel_readonly_root_filesystem = false
 
-  backend_environment = [
-    { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
-    { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/${var.database_name}" },
-    { name = "DB_MIGRATION_CONTEXTS", value = "dev" },
-    { name = "AUTH_JWT_ISSUER", value = "pharmnote-prototype" },
-    { name = "AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED", value = "true" },
-    { name = "TENANT_BASE_DOMAIN", value = "pharmnote.local" },
-    { name = "TENANT_LOCAL_HEADER_ENABLED", value = "true" },
-    { name = "CORS_ALLOWED_ORIGINS", value = join(",", local.frontend_origins) },
-    { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
-  ]
+  backend_environment = concat(
+    [
+      { name = "SPRING_PROFILES_ACTIVE", value = "prod" },
+      { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/${var.database_name}" },
+      { name = "DB_MIGRATION_CONTEXTS", value = "dev" },
+      { name = "AUTH_JWT_ISSUER", value = "pharmnote-prototype" },
+      { name = "AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED", value = "true" },
+      { name = "TENANT_BASE_DOMAIN", value = "pharmnote.local" },
+      { name = "TENANT_LOCAL_HEADER_ENABLED", value = "true" },
+      { name = "CORS_ALLOWED_ORIGINS", value = join(",", local.frontend_origins) },
+      { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
+    ],
+    local.custom_domain_enabled ? [
+      { name = "AWS_REGION", value = var.aws_region },
+      { name = "INVITATION_PROVIDER", value = "ses" },
+      { name = "INVITATION_FROM_ADDRESS", value = local.invitation_from_address },
+      { name = "INVITATION_ACTIVATION_URL_TEMPLATE", value = local.invitation_activation_url }
+    ] : []
+  )
 }
 
 resource "aws_cloudwatch_log_group" "backend" {
