@@ -80,6 +80,7 @@ run "aws_endpoints_without_domain_cost" {
         "Authorization",
         "Content-Type",
         "Idempotency-Key",
+        "If-Match",
         "X-Correlation-Id",
         "X-Tenant-Subdomain"
       ]) &&
