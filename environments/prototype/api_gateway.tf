@@ -14,10 +14,11 @@ resource "aws_apigatewayv2_api" "backend" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_headers = ["Authorization", "Content-Type", "X-Tenant-Subdomain"]
-    allow_methods = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
-    allow_origins = local.frontend_origins
-    max_age       = 3600
+    allow_headers  = ["Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id", "X-Tenant-Subdomain"]
+    allow_methods  = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
+    allow_origins  = local.frontend_origins
+    expose_headers = ["X-Correlation-Id"]
+    max_age        = 3600
   }
 
   lifecycle {
