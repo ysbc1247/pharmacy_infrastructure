@@ -18,6 +18,7 @@ env:
   TF_VAR_github_oidc_provider_arn: ${{ vars.OIDC_PROVIDER_ARN }}
   TF_VAR_domain_name: ${{ vars.DOMAIN_NAME || 'pharm-note.com' }}
   TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID }}
+  TF_VAR_invitation_sandbox_recipient_addresses: ${{ vars.INVITATION_SANDBOX_RECIPIENT_ADDRESSES || '[]' }}
 
 jobs:
   plan:

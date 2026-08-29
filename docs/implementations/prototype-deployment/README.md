@@ -218,14 +218,16 @@ Create keys under **repository Settings → Environments → the named environme
 
 | Repository | Environment | Store | Key names |
 | --- | --- | --- | --- |
-| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`; omit `DOMAIN_NAME` to use `pharm-note.com`; set `ROUTE53_ZONE_ID` to the zone created by Route 53 registration before apply |
-| `pharmacy_infrastructure` | `prototype-apply` | variables | same four required keys; the same domain defaults and zone-ownership rule apply |
+| `pharmacy_infrastructure` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `TF_STATE_BUCKET`, `OIDC_PROVIDER_ARN`; omit `DOMAIN_NAME` to use `pharm-note.com`; set `ROUTE53_ZONE_ID` to the zone created by Route 53 registration before apply; while SES is sandboxed set `INVITATION_SANDBOX_RECIPIENT_ADDRESSES` to a JSON array of exact verified addresses |
+| `pharmacy_infrastructure` | `prototype-apply` | variables | same required keys, domain defaults, zone-ownership rule, and SES sandbox recipient JSON array as `prototype` |
 | `pharmacy_backend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`, `ECS_TASK_FAMILY`, `ECS_CONTAINER_NAME`, `BACKEND_HEALTH_URL` |
 | `pharmacy_frontend` | `prototype` | variables | `AWS_REGION`, `AWS_ROLE_ARN`, `AMPLIFY_APP_ID`, `AMPLIFY_BRANCH`, `VITE_API_BASE_URL`, `FRONTEND_URL` |
 | `pharmacy_mobile` | `prototype` | variables | `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL` |
 | `pharmacy_mobile` | `prototype` | secret | `EXPO_TOKEN` |
 
 Do not create GitHub keys named `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN`. AWS workflows obtain short-lived credentials from `AWS_ROLE_ARN` through OIDC.
+
+`INVITATION_SANDBOX_RECIPIENT_ADDRESSES` is a temporary least-privilege bridge for the SES sandbox, not an application mailing list. Keep both environments identical, include only identities whose live SES status is verified in `ap-northeast-2`, and restore the value to `[]` only after the account reports production access and a reviewed plan removes the recipient identity resources and condition.
 
 ## 8. First deployment and verification
 
