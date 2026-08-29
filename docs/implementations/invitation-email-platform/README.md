@@ -1,6 +1,6 @@
 # Invitation email platform
 
-Status: baseline SES infrastructure applied on 2026-08-29; the verified-recipient sandbox IAM correction is locally validated and awaits its fresh protected plan/apply and real-recipient proof.
+Status: SES infrastructure and the verified-recipient sandbox IAM correction were applied on 2026-08-29. The deployed application has provider acceptance for both the mailbox simulator and a verified Gmail recipient; inbox receipt and activation remain external UAT.
 
 ## 2026-08-29 live audit
 
@@ -103,6 +103,18 @@ approved verified mailbox, then separately record provider acceptance, inbox
 receipt, and activation. A direct operator send may diagnose SES health but
 cannot satisfy the application delivery gate.
 
+### Corrective runtime evidence
+
+- Infrastructure PR [#66](https://github.com/ysbc1247/pharmacy_infrastructure/pull/66) merged the exact verified-recipient IAM resources as `3fa9f8183296ef6054c4b323b2c0563622b4fc4d`.
+- Infrastructure PR [#67](https://github.com/ysbc1247/pharmacy_infrastructure/pull/67) merged protected-workflow wiring and durable validation rules as `9c08175832f18bc6188b3fa04d273245d824518f`.
+- Protected [plan 33241493509](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/33241493509) ran from that exact `main` SHA and proposed only `0 to add, 1 to change, 0 to destroy`: an in-place update of `send-invitation-email`.
+- Protected [apply 33241584298](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/33241584298) succeeded with the same scoped diff.
+- The live inline policy contains only the `pharm-note.com` sender identity and the configured verified Gmail identity, plus exact `ses:FromAddress` and allowlisted `ses:Recipients` conditions. IAM policy simulation returned `allowed` for both resources.
+- The deployed application resent to `success@simulator.amazonses.com` with HTTP 200, status `sent`, and correlation `eb30d87f-e75c-4dad-85a3-a23fc3a5ce45`.
+- The deployed application resent to the verified Gmail identity with HTTP 200, status `sent`, timestamp `2026-08-29T07:48:15.793062Z`, and correlation `8105a254-92d2-4c16-8a0d-19d45a0daba9`.
+
+The final two facts prove SES provider acceptance through the deployed ECS task role. They do not prove Gmail inbox receipt, link opening, password setup, account activation, or subsequent tenant login.
+
 ## Validation and release boundary
 
 The final local validation on 2026-08-28 completed successfully:
@@ -111,9 +123,9 @@ The final local validation on 2026-08-28 completed successfully:
 - prototype `terraform init -backend=false` and `terraform validate`;
 - prototype `terraform test`: four runs passed, including the default domain, company-hostname fallback, no-domain fail-closed path, SES DNS records, least-privilege IAM, ECS values, outputs, and CORS header contract.
 
-The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, sender-only task-role policy, sandbox status, and simulator acceptance, but both the original delegation-field configuration and the first same-account correction failed against the verified real recipient for distinct authorization reasons. Those dated observations do not validate this corrective revision. A fresh plan/apply, task-role policy simulation, simulator send, real verified-recipient send, recipient inbox check, and activation exercise remain separate proofs and must not be inferred from local validation.
+The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, sender-only task-role policy, sandbox status, and simulator acceptance, but both the original delegation-field configuration and the first same-account correction failed against the verified real recipient for distinct authorization reasons. The corrective protected plan/apply, live policy simulation, simulator send, and real verified-recipient provider acceptance now pass. Recipient inbox receipt and activation remain separate proofs and must not be inferred from the provider response.
 
-Before apply, review a fresh remote-state plan for only the expected IAM policy change: the exact verified-recipient resource ARN and sender/recipient conditions. After the explicitly authorized apply, verify the live inline policy, simulate the deployed task role against both sender and recipient resources, send through the application to the simulator and approved mailbox, and separately confirm inbox receipt and activation before declaring email delivery live. No backend redeploy is required when only the attached task-role policy changes.
+For future sandbox-recipient changes, review a fresh remote-state plan for only the expected IAM policy change: exact verified-recipient resource ARNs and sender/recipient conditions. After the explicitly authorized apply, verify the live inline policy, simulate the deployed task role against every sender and recipient resource, send through the application to the simulator and approved mailbox, and separately confirm inbox receipt and activation before declaring email delivery live. No backend redeploy is required when only the attached task-role policy changes.
 
 ## Cost boundary
 
