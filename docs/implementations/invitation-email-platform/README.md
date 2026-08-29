@@ -17,6 +17,25 @@ Read-only production checks confirm the apply boundary is still open:
 - the deployed backend task definition contains no `INVITATION_*` environment
   values.
 
+A refreshed read-only check after the corrective QA merges returned the same
+blocked browser behavior with correlation ID
+`4342ed4a-7609-4889-a3e8-f223e63a1f3b`, and SES still returned
+`NotFoundException` for `pharm-note.com`. Protected Terraform Plan run
+[`33233805855`](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/33233805855)
+then succeeded from `main` against remote state with `10 to add, 1 to change,
+1 to destroy`. The destroy is the expected immutable ECS task-definition
+replacement. The reviewed diff is limited to:
+
+- adding `Idempotency-Key`, `If-Match`, and `X-Correlation-Id` to API Gateway
+  CORS and exposing `X-Correlation-Id`;
+- creating the SES domain identity and custom MAIL FROM configuration;
+- creating three DKIM records, DMARC, MAIL FROM MX, and MAIL FROM SPF;
+- creating the exact-identity `ses:SendEmail` task-role policy; and
+- registering the replacement task definition with the SES provider, From
+  address, activation URL, and AWS Region values.
+
+The plan contains no unrelated managed-resource change. It was not applied.
+
 This repository's implementation is therefore merge-complete but not
 apply-complete, resource-ready, deployed, or externally accepted. No
 Terraform apply or production mutation was performed during this audit.
