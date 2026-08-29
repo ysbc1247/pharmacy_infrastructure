@@ -55,9 +55,10 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 - the custom MAIL FROM domain `bounce.pharm-note.com` with `REJECT_MESSAGE` on MX failure;
 - an MX record to `feedback-smtp.ap-northeast-2.amazonses.com` and an SPF TXT record for Amazon SES;
 - `_dmarc.pharm-note.com` in monitoring mode: `v=DMARC1; p=none; adkim=r; aspf=r`;
-- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN.
+- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN;
+- the same ARN injected as `INVITATION_FROM_IDENTITY_ARN`, which the backend supplies to SES v2 as `FromEmailAddressIdentityArn` so the request matches the resource-scoped grant.
 
-[`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
+[`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, `INVITATION_FROM_IDENTITY_ARN=<managed SES identity ARN>`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
 
 [`outputs.tf`](../../../environments/prototype/outputs.tf) exports the SES identity ARN, sender address, and activation URL for review. Every output is `null` when the custom domain is disabled.
 
@@ -66,9 +67,9 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 1. Terraform creates the SES domain identity and publishes the Easy DKIM records.
 2. Route 53 publishes MAIL FROM MX/SPF and monitoring-mode DMARC records.
 3. SES verifies the domain from DNS and uses the custom MAIL FROM domain for envelope alignment.
-4. The ECS backend task receives only the conditional provider, sender, region, and activation route.
+4. The ECS backend task receives only the conditional provider, sender, sender identity ARN, region, and activation route.
 5. The task role authorizes `ses:SendEmail` only for the verified PharmNote identity.
-6. The backend creates an invitation, sends the activation message, and records delivery state under its application contract.
+6. The backend passes that ARN as SES v2 `FromEmailAddressIdentityArn`, sends the activation message, and records delivery state under its application contract.
 
 The infrastructure does not weaken invitation creation if delivery fails: the backend returns an explicit delivery error while preserving the invitation state needed for controlled retry. Token security and activation validation remain backend responsibilities.
 
