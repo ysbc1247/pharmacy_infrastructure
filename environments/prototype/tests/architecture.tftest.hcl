@@ -277,6 +277,7 @@ run "pharm_note_domain_default" {
     condition = (
       one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_PROVIDER"]) == "ses" &&
       one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_FROM_ADDRESS"]) == "invite@pharm-note.com" &&
+      length([for entry in local.backend_environment : entry if entry.name == "INVITATION_FROM_IDENTITY_ARN"]) == 1 &&
       one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_ACTIVATION_URL_TEMPLATE"]) == "https://dapharm.pharm-note.com/activate" &&
       output.invitation_from_address == "invite@pharm-note.com" &&
       output.invitation_activation_url == "https://dapharm.pharm-note.com/activate"
