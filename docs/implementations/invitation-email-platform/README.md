@@ -55,10 +55,9 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 - the custom MAIL FROM domain `bounce.pharm-note.com` with `REJECT_MESSAGE` on MX failure;
 - an MX record to `feedback-smtp.ap-northeast-2.amazonses.com` and an SPF TXT record for Amazon SES;
 - `_dmarc.pharm-note.com` in monitoring mode: `v=DMARC1; p=none; adkim=r; aspf=r`;
-- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN;
-- the same ARN injected as `INVITATION_FROM_IDENTITY_ARN`, which the backend supplies to SES v2 as `FromEmailAddressIdentityArn` so the request matches the resource-scoped grant.
+- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN.
 
-[`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, `INVITATION_FROM_IDENTITY_ARN=<managed SES identity ARN>`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
+[`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. It deliberately does not inject a same-account delegation identity ARN. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
 
 [`outputs.tf`](../../../environments/prototype/outputs.tf) exports the SES identity ARN, sender address, and activation URL for review. Every output is `null` when the custom domain is disabled.
 
@@ -67,15 +66,26 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 1. Terraform creates the SES domain identity and publishes the Easy DKIM records.
 2. Route 53 publishes MAIL FROM MX/SPF and monitoring-mode DMARC records.
 3. SES verifies the domain from DNS and uses the custom MAIL FROM domain for envelope alignment.
-4. The ECS backend task receives only the conditional provider, sender, sender identity ARN, region, and activation route.
+4. The ECS backend task receives only the conditional provider, sender, region, and activation route.
 5. The task role authorizes `ses:SendEmail` only for the verified PharmNote identity.
-6. The backend passes that ARN as SES v2 `FromEmailAddressIdentityArn`, sends the activation message, and records delivery state under its application contract.
+6. The backend sends with the verified `FromEmailAddress` and omits SES v2 `FromEmailAddressIdentityArn`, which is reserved for a separately approved cross-account sending-authorization policy.
 
 The infrastructure does not weaken invitation creation if delivery fails: the backend returns an explicit delivery error while preserving the invitation state needed for controlled retry. Token security and activation validation remain backend responsibilities.
 
 ## CORS compatibility
 
 QA-18 also requires conditional web updates to cross the API boundary. API Gateway and the backend therefore allow the same request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `X-Correlation-Id`, and `X-Tenant-Subdomain`; clients can read `X-Correlation-Id`. This prevents API Gateway from rejecting the `If-Match` preflight before the application can enforce optimistic concurrency.
+
+## 2026-08-29 delivery correction
+
+The first deployed remediation injected the domain ARN and sent it as
+`FromEmailAddressIdentityArn`. That member is a delegation contract for SES
+sending authorization, not the normal selector for a same-account verified
+identity. A mailbox-simulator send passed and masked the defect, while a resend
+to a separately verified real recipient still returned `AccessDenied`. The
+corrected infrastructure retains the exact-resource task-role policy and removes
+only the delegation environment value. Runtime sign-off now requires both the
+simulator and a verified real recipient while SES remains sandboxed.
 
 ## Validation and release boundary
 
@@ -85,7 +95,7 @@ The final local validation on 2026-08-28 completed successfully:
 - prototype `terraform init -backend=false` and `terraform validate`;
 - prototype `terraform test`: four runs passed, including the default domain, company-hostname fallback, no-domain fail-closed path, SES DNS records, least-privilege IAM, ECS values, outputs, and CORS header contract.
 
-No Terraform apply, SES domain-verification probe, SES sandbox/production-access check, public DNS check, backend deployment, real email send, delivery/bounce observation, or recipient inbox check was performed. Those are separate production proofs and must not be inferred from local validation.
+The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, exact task-role policy, sandbox status, and simulator acceptance, but the delegation-field remediation failed against a verified real recipient. Those dated observations do not validate this corrective revision. A fresh plan/apply, backend deployment, simulator send, real verified-recipient send, recipient inbox check, and activation exercise remain separate proofs and must not be inferred from local validation.
 
 Before apply, review a fresh remote-state plan for only the expected SES identity, mail DNS records, IAM policy, API Gateway CORS update, and immutable ECS task-definition revision. After an explicitly authorized apply and backend deployment, verify SES identity/DKIM status, MAIL FROM status, public DNS, a real invitation to an approved mailbox, the activation route, delivery status, and bounce handling before declaring email delivery live.
 

@@ -83,7 +83,7 @@ flowchart LR
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 
-Custom domain이 활성화되면 backend는 Terraform이 관리하는 SES domain identity로 activation 초대를 발송합니다. Task role은 정확히 그 identity에 대한 `ses:SendEmail`만 호출할 수 있고, Terraform은 동일한 identity ARN을 `INVITATION_FROM_IDENTITY_ARN`으로 주입합니다. Backend는 SES v2 요청의 `FromEmailAddressIdentityArn`에 이 값을 전달합니다. 발신자는 `invite@pharm-note.com`이고 activation link는 Dapharm 회사 hostname을 대상으로 합니다. SES는 outbound 전달만 담당하며 수신자 mailbox hosting과 inbound mail은 외부에 남습니다.
+Custom domain이 활성화되면 backend는 Terraform이 관리하는 SES domain identity로 activation 초대를 발송합니다. Task role은 정확히 그 identity에 대한 `ses:SendEmail`만 호출할 수 있습니다. Terraform은 검증된 발신자 주소를 주입하고, 같은 계정에서 보내는 애플리케이션 요청은 위임 전용 SES v2 `FromEmailAddressIdentityArn`을 의도적으로 생략합니다. 발신자는 `invite@pharm-note.com`이고 activation link는 Dapharm 회사 hostname을 대상으로 합니다. SES는 outbound 전달만 담당하며 수신자 mailbox hosting과 inbound mail은 외부에 남습니다.
 
 권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
