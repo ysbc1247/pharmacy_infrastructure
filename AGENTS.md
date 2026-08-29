@@ -17,6 +17,11 @@
 
 ## Terraform rules
 
+- Treat the current Notion tracker verdict and every linked UAT row as acceptance evidence for cross-repository QA work. `신규`, `반려`, `재테스트`, `부분통과`, `실패`, or an unchecked live-platform row blocks a delivered claim.
+- Keep committed Terraform, format/validate/test, reviewed remote-state plan, apply, resource readiness, deployed application configuration, public DNS/CORS behavior, provider delivery, and recipient confirmation as separate evidence. Never infer a later stage from an earlier stage.
+- For CORS defects, capture the exact production Origin, method, requested headers, returned allow headers, status, correlation/request ID, and whether the application mutation was sent. A minimal preflight or direct API request does not prove the real browser header set.
+- For invitation email, require live SES identity/DKIM/MAIL FROM state, ECS invitation environment values, least-privilege task-role access, one approved recipient delivery, activation, retry/failure behavior, and redaction evidence before calling QA-14/QA-18 externally complete.
+
 - Bootstrap state storage and GitHub OIDC separately from the main prototype environment. Reuse the account-wide `token.actions.githubusercontent.com` OIDC provider when it already exists; never try to create a duplicate provider in the same AWS account.
 - Store environment state in a versioned, encrypted S3 bucket and use the S3 backend lockfile. Do not add DynamoDB state locking.
 - Pin Terraform and provider version constraints. Commit `.terraform.lock.hcl` files.
