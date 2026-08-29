@@ -1,8 +1,8 @@
 # Invitation email platform
 
-Status: SES infrastructure and the verified-recipient sandbox IAM correction were applied on 2026-08-29. The deployed application has provider acceptance for both the mailbox simulator and a verified Gmail recipient; inbox receipt and activation remain external UAT.
+Status: SES infrastructure and the verified-recipient sandbox IAM correction were applied on 2026-08-29. The deployed application has provider acceptance for both the mailbox simulator and a verified Gmail recipient, and the user confirmed Gmail inbox receipt. Activation remains external UAT and the backend still reports the invitation as unused.
 
-## 2026-08-29 live audit
+## 2026-08-29 pre-apply live audit (historical)
 
 Read-only production checks confirm the apply boundary is still open:
 
@@ -113,7 +113,7 @@ cannot satisfy the application delivery gate.
 - The deployed application resent to `success@simulator.amazonses.com` with HTTP 200, status `sent`, and correlation `eb30d87f-e75c-4dad-85a3-a23fc3a5ce45`.
 - The deployed application resent to the verified Gmail identity with HTTP 200, status `sent`, timestamp `2026-08-29T07:48:15.793062Z`, and correlation `8105a254-92d2-4c16-8a0d-19d45a0daba9`.
 
-The final two facts prove SES provider acceptance through the deployed ECS task role. They do not prove Gmail inbox receipt, link opening, password setup, account activation, or subsequent tenant login.
+The final two facts prove SES provider acceptance through the deployed ECS task role. The user subsequently confirmed Gmail inbox receipt. A read-only Admin API check immediately after that confirmation still returned `pending_activation`, invitation status `sent`, and `usedAt = null`, so link completion, password setup, active transition, and subsequent tenant login remain open evidence.
 
 ## Validation and release boundary
 
@@ -123,7 +123,7 @@ The final local validation on 2026-08-28 completed successfully:
 - prototype `terraform init -backend=false` and `terraform validate`;
 - prototype `terraform test`: four runs passed, including the default domain, company-hostname fallback, no-domain fail-closed path, SES DNS records, least-privilege IAM, ECS values, outputs, and CORS header contract.
 
-The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, sender-only task-role policy, sandbox status, and simulator acceptance, but both the original delegation-field configuration and the first same-account correction failed against the verified real recipient for distinct authorization reasons. The corrective protected plan/apply, live policy simulation, simulator send, and real verified-recipient provider acceptance now pass. Recipient inbox receipt and activation remain separate proofs and must not be inferred from the provider response.
+The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, sender-only task-role policy, sandbox status, and simulator acceptance, but both the original delegation-field configuration and the first same-account correction failed against the verified real recipient for distinct authorization reasons. The corrective protected plan/apply, live policy simulation, simulator send, real verified-recipient provider acceptance, and user-confirmed inbox receipt now pass. Activation remains a separate proof and must not be inferred from delivery or receipt.
 
 For future sandbox-recipient changes, review a fresh remote-state plan for only the expected IAM policy change: exact verified-recipient resource ARNs and sender/recipient conditions. After the explicitly authorized apply, verify the live inline policy, simulate the deployed task role against every sender and recipient resource, send through the application to the simulator and approved mailbox, and separately confirm inbox receipt and activation before declaring email delivery live. No backend redeploy is required when only the attached task-role policy changes.
 
