@@ -20,6 +20,7 @@ locals {
       { name = "AWS_REGION", value = var.aws_region },
       { name = "INVITATION_PROVIDER", value = "ses" },
       { name = "INVITATION_FROM_ADDRESS", value = local.invitation_from_address },
+      { name = "INVITATION_FROM_IDENTITY_ARN", value = aws_sesv2_email_identity.invitation[0].arn },
       { name = "INVITATION_ACTIVATION_URL_TEMPLATE", value = local.invitation_activation_url }
     ] : []
   )
