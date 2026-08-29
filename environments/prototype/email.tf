@@ -4,6 +4,14 @@ locals {
   invitation_activation_url = local.custom_domain_enabled ? (
     local.tenant_frontend_url != "" ? "${local.tenant_frontend_url}/activate" : "${local.frontend_url}/activate"
   ) : ""
+  invitation_ses_identity_arns = local.custom_domain_enabled ? [
+    for identity in concat([var.domain_name], sort(tolist(var.invitation_sandbox_recipient_addresses))) :
+    "arn:${data.aws_partition.current.partition}:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/${identity}"
+  ] : []
+  invitation_ses_allowed_recipients = concat(
+    sort(tolist(var.invitation_sandbox_recipient_addresses)),
+    ["*@simulator.amazonses.com"]
+  )
 }
 
 resource "aws_sesv2_email_identity" "invitation" {
@@ -71,7 +79,23 @@ data "aws_iam_policy_document" "ecs_ses_send" {
 
   statement {
     actions   = ["ses:SendEmail"]
-    resources = [aws_sesv2_email_identity.invitation[0].arn]
+    resources = local.invitation_ses_identity_arns
+
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = [local.invitation_from_address]
+    }
+
+    dynamic "condition" {
+      for_each = length(var.invitation_sandbox_recipient_addresses) > 0 ? [true] : []
+
+      content {
+        test     = "ForAllValues:StringLike"
+        variable = "ses:Recipients"
+        values   = local.invitation_ses_allowed_recipients
+      }
+    }
   }
 }
 

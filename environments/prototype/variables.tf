@@ -137,6 +137,20 @@ variable "route53_zone_id" {
   }
 }
 
+variable "invitation_sandbox_recipient_addresses" {
+  description = "Canonical verified recipient email addresses allowed while SES remains sandboxed. Leave empty after production access is enabled."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for address in var.invitation_sandbox_recipient_addresses :
+      address == lower(trimspace(address)) && can(regex("^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$", address))
+    ])
+    error_message = "invitation_sandbox_recipient_addresses must contain canonical lowercase email addresses."
+  }
+}
+
 variable "frontend_subdomain" {
   description = "Optional frontend label below domain_name. Leave empty to serve the web application at the zone apex."
   type        = string

@@ -8,3 +8,7 @@ route53_zone_id    = "" # Review only; set the registration-created zone ID befo
 frontend_subdomain = ""
 tenant_frontend_subdomain = "dapharm"
 api_subdomain      = "api"
+
+# While SES is sandboxed, list only addresses already verified in this AWS
+# account and region. Set this back to [] after production access is enabled.
+invitation_sandbox_recipient_addresses = []
