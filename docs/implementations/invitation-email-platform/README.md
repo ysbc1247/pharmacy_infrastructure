@@ -1,6 +1,6 @@
 # Invitation email platform
 
-Status: configured and locally validated on 2026-08-28; not applied or externally delivery-tested.
+Status: baseline SES infrastructure applied on 2026-08-29; the verified-recipient sandbox IAM correction is locally validated and awaits its fresh protected plan/apply and real-recipient proof.
 
 ## 2026-08-29 live audit
 
@@ -55,7 +55,7 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 - the custom MAIL FROM domain `bounce.pharm-note.com` with `REJECT_MESSAGE` on MX failure;
 - an MX record to `feedback-smtp.ap-northeast-2.amazonses.com` and an SPF TXT record for Amazon SES;
 - `_dmarc.pharm-note.com` in monitoring mode: `v=DMARC1; p=none; adkim=r; aspf=r`;
-- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN.
+- one inline ECS task-role policy allowing only `ses:SendEmail` on the exact domain identity ARN and, while the SES account is sandboxed, the exact configured verified-recipient identity ARNs; the same statement constrains `ses:FromAddress` and `ses:Recipients`.
 
 [`ecs.tf`](../../../environments/prototype/ecs.tf) conditionally injects `AWS_REGION`, `INVITATION_PROVIDER=ses`, `INVITATION_FROM_ADDRESS=invite@pharm-note.com`, and `INVITATION_ACTIVATION_URL_TEMPLATE=https://dapharm.pharm-note.com/activate`. It deliberately does not inject a same-account delegation identity ARN. If the company hostname is disabled while the root domain remains configured, the activation route falls back to `https://pharm-note.com/activate`.
 
@@ -67,7 +67,7 @@ For the default `pharm-note.com` domain, [`email.tf`](../../../environments/prot
 2. Route 53 publishes MAIL FROM MX/SPF and monitoring-mode DMARC records.
 3. SES verifies the domain from DNS and uses the custom MAIL FROM domain for envelope alignment.
 4. The ECS backend task receives only the conditional provider, sender, region, and activation route.
-5. The task role authorizes `ses:SendEmail` only for the verified PharmNote identity.
+5. The task role authorizes `ses:SendEmail` only for the verified PharmNote sender identity and temporary exact verified-recipient identities required by the SES sandbox.
 6. The backend sends with the verified `FromEmailAddress` and omits SES v2 `FromEmailAddressIdentityArn`, which is reserved for a separately approved cross-account sending-authorization policy.
 
 The infrastructure does not weaken invitation creation if delivery fails: the backend returns an explicit delivery error while preserving the invitation state needed for controlled retry. Token security and activation validation remain backend responsibilities.
@@ -83,9 +83,25 @@ The first deployed remediation injected the domain ARN and sent it as
 sending authorization, not the normal selector for a same-account verified
 identity. A mailbox-simulator send passed and masked the defect, while a resend
 to a separately verified real recipient still returned `AccessDenied`. The
-corrected infrastructure retains the exact-resource task-role policy and removes
-only the delegation environment value. Runtime sign-off now requires both the
-simulator and a verified real recipient while SES remains sandboxed.
+first correction retained the exact sender resource and removed only the
+delegation environment value.
+
+That correction was necessary but insufficient. A second deployed-task probe
+showed the simulator succeeding while the same task role still failed for the
+verified real recipient. A direct send with a broader operator identity
+succeeded, and IAM policy simulation isolated the remaining implicit deny to
+the recipient identity ARN: the sandbox evaluates that verified destination in
+addition to the sender identity. The corrective policy therefore keeps the
+exact sender resource, adds only explicitly configured verified-recipient
+identity ARNs, and constrains both `ses:FromAddress` and `ses:Recipients`. It
+does not use `Resource = "*"`.
+
+The failed delivery claim exposed a validation flaw: provider simulator
+acceptance was reported as if it proved real-recipient delivery. Future runtime
+sign-off must use the deployed ECS task role for both the SES simulator and one
+approved verified mailbox, then separately record provider acceptance, inbox
+receipt, and activation. A direct operator send may diagnose SES health but
+cannot satisfy the application delivery gate.
 
 ## Validation and release boundary
 
@@ -95,9 +111,9 @@ The final local validation on 2026-08-28 completed successfully:
 - prototype `terraform init -backend=false` and `terraform validate`;
 - prototype `terraform test`: four runs passed, including the default domain, company-hostname fallback, no-domain fail-closed path, SES DNS records, least-privilege IAM, ECS values, outputs, and CORS header contract.
 
-The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, exact task-role policy, sandbox status, and simulator acceptance, but the delegation-field remediation failed against a verified real recipient. Those dated observations do not validate this corrective revision. A fresh plan/apply, backend deployment, simulator send, real verified-recipient send, recipient inbox check, and activation exercise remain separate proofs and must not be inferred from local validation.
+The original 2026-08-28 validation was local only. Subsequent apply and runtime probes established the SES domain, DKIM, MAIL FROM, DMARC, sender-only task-role policy, sandbox status, and simulator acceptance, but both the original delegation-field configuration and the first same-account correction failed against the verified real recipient for distinct authorization reasons. Those dated observations do not validate this corrective revision. A fresh plan/apply, task-role policy simulation, simulator send, real verified-recipient send, recipient inbox check, and activation exercise remain separate proofs and must not be inferred from local validation.
 
-Before apply, review a fresh remote-state plan for only the expected SES identity, mail DNS records, IAM policy, API Gateway CORS update, and immutable ECS task-definition revision. After an explicitly authorized apply and backend deployment, verify SES identity/DKIM status, MAIL FROM status, public DNS, a real invitation to an approved mailbox, the activation route, delivery status, and bounce handling before declaring email delivery live.
+Before apply, review a fresh remote-state plan for only the expected IAM policy change: the exact verified-recipient resource ARN and sender/recipient conditions. After the explicitly authorized apply, verify the live inline policy, simulate the deployed task role against both sender and recipient resources, send through the application to the simulator and approved mailbox, and separately confirm inbox receipt and activation before declaring email delivery live. No backend redeploy is required when only the attached task-role policy changes.
 
 ## Cost boundary
 
