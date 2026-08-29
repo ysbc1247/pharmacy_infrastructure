@@ -11,6 +11,18 @@ mock_provider "aws" {
     }
   }
 
+  mock_data "aws_partition" {
+    defaults = {
+      partition = "aws"
+    }
+  }
+
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+
   mock_resource "aws_amplify_app" {
     defaults = {
       default_domain = "mock.amplifyapp.com"
@@ -32,7 +44,8 @@ mock_provider "aws" {
 mock_provider "random" {}
 
 variables {
-  github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+  github_oidc_provider_arn               = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+  invitation_sandbox_recipient_addresses = ["qa-recipient@example.com"]
 }
 
 run "aws_endpoints_without_domain_cost" {
@@ -268,9 +281,17 @@ run "pharm_note_domain_default" {
       toset(aws_route53_record.invitation_mail_from_mx[0].records) == toset(["10 feedback-smtp.ap-northeast-2.amazonses.com"]) &&
       toset(aws_route53_record.invitation_mail_from_spf[0].records) == toset(["v=spf1 include:amazonses.com ~all"]) &&
       toset(aws_route53_record.invitation_dmarc[0].records) == toset(["v=DMARC1; p=none; adkim=r; aspf=r"]) &&
+      toset(local.invitation_ses_identity_arns) == toset([
+        "arn:aws:ses:ap-northeast-2:123456789012:identity/pharm-note.com",
+        "arn:aws:ses:ap-northeast-2:123456789012:identity/qa-recipient@example.com"
+      ]) &&
+      toset(local.invitation_ses_allowed_recipients) == toset([
+        "qa-recipient@example.com",
+        "*@simulator.amazonses.com"
+      ]) &&
       length(aws_iam_role_policy.ecs_ses_send) == 1
     )
-    error_message = "The default domain must create one Easy-DKIM identity, custom MAIL FROM records, monitoring-mode DMARC, and one task-role send policy."
+    error_message = "The default domain must create authenticated mail records and a sender-restricted task policy covering only the exact sandbox identities."
   }
 
   assert {
