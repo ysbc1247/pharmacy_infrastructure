@@ -2,6 +2,25 @@
 
 Status: configured and locally validated on 2026-08-28; not applied or externally delivery-tested.
 
+## 2026-08-29 live audit
+
+Read-only production checks confirm the apply boundary is still open:
+
+- the minimal historical CORS preflight returns allow headers, but the real
+  browser header set (`Idempotency-Key`, `If-Match`, and `X-Correlation-Id` in
+  addition to authorization/content/tenant) returns HTTP 200 without any
+  `Access-Control-Allow-*` headers and is therefore blocked by the browser;
+- correlation IDs from the two checks were
+  `0db5e79f-14a2-4940-84c1-6a8213f27793` (minimal allowed) and
+  `65c501fa-538b-46aa-9e46-a406ce8efa00` (real set blocked);
+- SES v2 reports that the `pharm-note.com` email identity does not exist;
+- the deployed backend task definition contains no `INVITATION_*` environment
+  values.
+
+This repository's implementation is therefore merge-complete but not
+apply-complete, resource-ready, deployed, or externally accepted. No
+Terraform apply or production mutation was performed during this audit.
+
 ## Purpose and boundaries
 
 The prototype backend now has a fail-closed AWS delivery path for Admin user invitations. Terraform owns the verified sender identity, authentication DNS, least-privilege send permission, and the exact runtime values consumed by the backend. The backend owns invitation tokens, message composition, delivery attempts, and API behavior. This change does not provide mailbox hosting, inbound email, a campaign system, or a general-purpose mail permission.
@@ -53,4 +72,3 @@ Before apply, review a fresh remote-state plan for only the expected SES identit
 ## Cost boundary
 
 The identity, Easy DKIM configuration, custom MAIL FROM configuration, IAM policy, and added DNS records have no separate fixed monthly fee. SES sending is usage-based. The dated formula and evidence are recorded in the bilingual [infrastructure cost ledger](../../operations/infrastructure-costs/README.md). No dedicated IP, Virtual Deliverability Manager, Mail Manager endpoint, or inbound processing is configured.
-
