@@ -28,11 +28,17 @@ env:
 jobs:
   apply:
     name: Plan and apply approved prototype infrastructure
-    if: inputs.confirmation == 'APPLY'
+    if: inputs.confirmation == 'APPLY' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 45
     environment: prototype-apply
     steps:
+      - name: Prepare persistent provider cache
+        run: |
+          provider_cache="$RUNNER_TOOL_CACHE/terraform-providers/pharmacy_infrastructure"
+          mkdir -p "$provider_cache"
+          echo "TF_PLUGIN_CACHE_DIR=$provider_cache" >> "$GITHUB_ENV"
+
       - name: Check required configuration
         env:
           AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
@@ -69,6 +75,7 @@ jobs:
           -backend-config="bucket=$TF_STATE_BUCKET"
           -backend-config="region=$AWS_REGION"
           -input=false
+          -lockfile=readonly
 
       - name: Create exact apply plan
         run: |
