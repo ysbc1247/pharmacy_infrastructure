@@ -17,3 +17,7 @@ All repository workflows passed local actionlint (including embedded shell) and 
 ## Operator workflow decision
 
 Keep Terraform plan and typed-confirmation apply dispatches on trusted main. Reuse the repository provider download cache with read-only lockfiles; retain protected environments, OIDC, state locking and exact saved-plan apply. Do not work around a runner setup/authentication failure by granting broader credentials, changing runner labels, or blindly retrying an apply.
+
+## Verified result — 2026-09-08 KST
+
+Infrastructure CI passed, including TFLint and Trivy. Local format, readonly-lock initialization, validate, 2 bootstrap tests, 4 prototype tests, shell syntax, shellcheck and tunnel regression tests passed. No live Terraform plan/apply or tunnel connection was invoked. Run: https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/34136518006. These are individual observations, not guaranteed runtime bounds.
