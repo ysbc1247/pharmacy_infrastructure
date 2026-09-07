@@ -13,3 +13,7 @@ Use a repository-scoped persistent Terraform provider cache under the runner too
 ## Validation
 
 All repository workflows passed local actionlint (including embedded shell) and `git diff --check`. No runtime reduction is claimed until a new run measures it.
+
+## Operator workflow decision
+
+Keep Terraform plan and typed-confirmation apply dispatches on trusted main. Reuse the repository provider download cache with read-only lockfiles; retain protected environments, OIDC, state locking and exact saved-plan apply. Do not work around a runner setup/authentication failure by granting broader credentials, changing runner labels, or blindly retrying an apply.
