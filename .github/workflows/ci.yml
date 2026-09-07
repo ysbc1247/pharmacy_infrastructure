@@ -17,6 +17,7 @@ concurrency:
 
 env:
   TF_IN_AUTOMATION: "true"
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
 
 jobs:
   terraform:
@@ -24,6 +25,9 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 15
     steps:
+      - name: Configure repository download cache
+        run: echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TOOL_CACHE/terraform-providers/pharmacy_infrastructure" >> "$GITHUB_ENV"
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +38,9 @@ jobs:
         with:
           terraform_version: 1.15.2
           terraform_wrapper: false
+
+      - name: Prepare persistent provider cache
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
       - name: Check formatting
         run: terraform fmt -check -recursive
@@ -47,7 +54,7 @@ jobs:
 
       - name: Initialize and validate bootstrap
         run: |
-          terraform -chdir=bootstrap init -backend=false -input=false
+          terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
           terraform -chdir=bootstrap validate
 
       - name: Test bootstrap provider creation and reuse
@@ -55,7 +62,7 @@ jobs:
 
       - name: Initialize and validate prototype environment
         run: |
-          terraform -chdir=environments/prototype init -backend=false -input=false
+          terraform -chdir=environments/prototype init -backend=false -input=false -lockfile=readonly
           terraform -chdir=environments/prototype validate
 
       - name: Test default and custom-domain plans

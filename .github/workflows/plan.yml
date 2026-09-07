@@ -22,11 +22,18 @@ env:
 
 jobs:
   plan:
+    if: github.ref == 'refs/heads/main'
     name: Plan prototype infrastructure
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
     timeout-minutes: 30
     environment: prototype
     steps:
+      - name: Prepare persistent provider cache
+        run: |
+          provider_cache="$RUNNER_TOOL_CACHE/terraform-providers/pharmacy_infrastructure"
+          mkdir -p "$provider_cache"
+          echo "TF_PLUGIN_CACHE_DIR=$provider_cache" >> "$GITHUB_ENV"
+
       - name: Check required configuration
         env:
           AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
@@ -63,6 +70,7 @@ jobs:
           -backend-config="bucket=$TF_STATE_BUCKET"
           -backend-config="region=$AWS_REGION"
           -input=false
+          -lockfile=readonly
 
       - name: Validate configuration
         run: terraform -chdir=environments/prototype validate
