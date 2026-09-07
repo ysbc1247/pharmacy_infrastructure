@@ -1,0 +1,15 @@
+# GitHub Actions efficiency and reliability
+
+Audit: 2026-09-07 (Asia/Seoul).
+
+## Evidence
+
+Run 34106177433 passed in 144s; provider initialization took 21s and 22s. Run 33400000093 had a long runner setup delay, checkout authentication failure, and scanner cancellation. Current runner was online and idle at inspection; caching cannot fix an offline or suspended runner.
+
+## CI decision
+
+Use a repository-scoped persistent Terraform provider cache under the runner tool cache; create it before initialization and use `-lockfile=readonly` in CI. Never cache Terraform state, plans, credentials or the working `.terraform` directories. Persistent download caches avoid repeated archive transfers while lockfiles still control installed versions. Main-only triggers and documentation exclusions remain in force. Dedicated runner labels and security failure thresholds are unchanged.
+
+## Validation
+
+All repository workflows passed local actionlint (including embedded shell) and `git diff --check`. No runtime reduction is claimed until a new run measures it.

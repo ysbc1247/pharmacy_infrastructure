@@ -10,3 +10,5 @@
 - [Teammate private RDS setup](operations/rds-access/teammate/README.md): first-time GitHub clone, MFA enrollment, temporary AWS login, and database-client steps for the invited operator.
 
 - [CI scheduling](architecture/ci-scheduling/README.md) — main integration checks, documentation exclusions and immediate failure repair.
+
+- [GitHub Actions efficiency and reliability](implementations/github-actions-efficiency/README.md)
