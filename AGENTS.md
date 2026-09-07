@@ -102,3 +102,10 @@ scripts/tests/rds-tunnel.sh
 ```
 
 Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflow, and `./scripts/rds-tunnel.sh check` against the intended AWS profile when available. The live check is read-only but requires an applied ECS Exec configuration. Record any check that cannot run rather than presenting it as passed.
+
+
+## CI scheduling
+
+- Run automatic CI only for pushes to `main`; do not add pull-request or task-branch triggers. Skip changes limited to Markdown or `docs/`. Keep manual dispatch for deliberate diagnosis.
+- Use proportionate local validation before merging. Missing PR CI is expected under this policy; do not repeatedly dispatch checks while assembling or integrating a stack. After the final main merge, inspect its CI and fix any failure immediately on a scoped follow-up branch. Preserve SHA-guarded merge commits and the immediate-parent stack order.
+- Keep main-triggered delivery on the same documentation-only exclusions. Manual release, store submission and Terraform operations retain their separate triggers and authorization boundaries.

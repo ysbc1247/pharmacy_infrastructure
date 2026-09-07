@@ -8,3 +8,5 @@
 - [Infrastructure cost ledger](operations/infrastructure-costs/README.md) ([한국어](operations/infrastructure-costs/README.ko.md)): dated AWS unit prices, idle and active scenarios, RDS upgrade costs, Route 53/domain/ACM lifecycle, variable-cost formulas, and mandatory change history.
 - [Private RDS access](operations/rds-access/README.md): exact local connection settings and the ECS Exec/Session Manager tunnel workflow that keeps PostgreSQL private.
 - [Teammate private RDS setup](operations/rds-access/teammate/README.md): first-time GitHub clone, MFA enrollment, temporary AWS login, and database-client steps for the invited operator.
+
+- [CI scheduling](architecture/ci-scheduling/README.md) — main integration checks, documentation exclusions and immediate failure repair.
