@@ -1,0 +1,10 @@
+{
+  "mainRefreshStatus": 200,
+  "uatLoginStatus": 200,
+  "mainCatalogStatus": 200,
+  "uatCatalogStatus": 200,
+  "uatTokenOnMainStatus": 401,
+  "mainTokenOnUatStatus": 401,
+  "copiedRefreshRejectedStatus": 401,
+  "freshUatRefreshStatus": 200
+}

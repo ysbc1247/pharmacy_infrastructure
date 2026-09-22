@@ -1,0 +1,35 @@
+{
+  "generation": "uat-20260922-baseline-02",
+  "state": "active",
+  "authNotBefore": "2026-09-22T14:01:58.095277+00:00",
+  "verified": true,
+  "manifestSha256": "4ba8d40eb358a725edd8e0b00bb1bd50399224201f189e8679c2da29b4457278",
+  "schemaSha256": "5b2fd4e5845191c3091ad9b0acbfb5f410b101a078d62f3a7d17c51e893134e1",
+  "schemas": [
+    "marketing",
+    "platform",
+    "public"
+  ],
+  "tables": 54,
+  "rows": 12755,
+  "files": 18,
+  "extensions": [
+    [
+      "btree_gist",
+      "1.8"
+    ],
+    [
+      "pg_trgm",
+      "1.6"
+    ],
+    [
+      "pgcrypto",
+      "1.4"
+    ],
+    [
+      "plpgsql",
+      "1.0"
+    ]
+  ],
+  "sequences": 0
+}

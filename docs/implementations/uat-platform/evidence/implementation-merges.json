@@ -1,0 +1,258 @@
+[
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 83,
+    "head": "docs/uat-platform-operations",
+    "base": "test/uat-platform-isolation",
+    "headSha": "4176b5161ca67b55b289066e66a66ee554f75220",
+    "mergeSha": "734a9868524d0ab36ba67937e71c2dfc1848b015"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 82,
+    "head": "test/uat-platform-isolation",
+    "base": "feat/uat-clone-lifecycle",
+    "headSha": "734a9868524d0ab36ba67937e71c2dfc1848b015",
+    "mergeSha": "ad29d89e29a72648bd09f75508a70ca465e4879d"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 81,
+    "head": "feat/uat-clone-lifecycle",
+    "base": "feat/uat-platform-foundation",
+    "headSha": "ad29d89e29a72648bd09f75508a70ca465e4879d",
+    "mergeSha": "f05fa01a3f27c41a1cd1930f4aab3bbf831c91fc"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 80,
+    "head": "feat/uat-platform-foundation",
+    "base": "docs/uat-environment-plan",
+    "headSha": "f05fa01a3f27c41a1cd1930f4aab3bbf831c91fc",
+    "mergeSha": "1da84a73d2ed4953177d60afb9925767e55d71e5"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 79,
+    "head": "docs/uat-environment-plan",
+    "base": "main",
+    "headSha": "1da84a73d2ed4953177d60afb9925767e55d71e5",
+    "mergeSha": "0a551ae1796c32c5d540a4498b96ff037f3d3579"
+  },
+  {
+    "repo": "pharmacy_frontend",
+    "pr": 326,
+    "head": "test/uat-web-delivery",
+    "base": "feat/uat-web-status",
+    "headSha": "69e2ebc487667d86c8d52629f8d34ef08597fd1c",
+    "mergeSha": "87d52d5957e613eb91cd3de3eccec9fac15d0232"
+  },
+  {
+    "repo": "pharmacy_frontend",
+    "pr": 325,
+    "head": "feat/uat-web-status",
+    "base": "feat/uat-web-configuration",
+    "headSha": "87d52d5957e613eb91cd3de3eccec9fac15d0232",
+    "mergeSha": "106ccf48cb38b510596f203e6158cd8c2ddca55f"
+  },
+  {
+    "repo": "pharmacy_frontend",
+    "pr": 324,
+    "head": "feat/uat-web-configuration",
+    "base": "main",
+    "headSha": "106ccf48cb38b510596f203e6158cd8c2ddca55f",
+    "mergeSha": "52ab1c04e66bcecf57b444193e1ce1b7b3eac867"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 348,
+    "head": "fix/uat-release-dependencies",
+    "base": "test/uat-app-isolation",
+    "headSha": "19e2b64cec9e6f3dd1c3ef053d89e8af1d356d33",
+    "mergeSha": "50f14d7e49f25fb07d42a4e52809db1528cd947b"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 347,
+    "head": "test/uat-app-isolation",
+    "base": "feat/uat-testflight-delivery",
+    "headSha": "50f14d7e49f25fb07d42a4e52809db1528cd947b",
+    "mergeSha": "b7dd6a9ddb8802ad082eb45713622507787f74ff"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 346,
+    "head": "feat/uat-testflight-delivery",
+    "base": "feat/uat-app-status",
+    "headSha": "b7dd6a9ddb8802ad082eb45713622507787f74ff",
+    "mergeSha": "f41ea04ec3cb5fa6c6bade7721bb9c3431323584"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 345,
+    "head": "feat/uat-app-status",
+    "base": "feat/uat-app-variant",
+    "headSha": "f41ea04ec3cb5fa6c6bade7721bb9c3431323584",
+    "mergeSha": "e69a17f233ca8a9182f046bf511c06b1159bbc5f"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 344,
+    "head": "feat/uat-app-variant",
+    "base": "main",
+    "headSha": "e69a17f233ca8a9182f046bf511c06b1159bbc5f",
+    "mergeSha": "5564c0f39132d584a47f8bdf7d408827c4d94b24"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 371,
+    "head": "test/uat-delivery-guards",
+    "base": "feat/uat-runtime-delivery",
+    "headSha": "8b18558ef0103378cac38930d97573908c4ac9e3",
+    "mergeSha": "93c47cbd3edfcbfc9fb5927a8834ddc050c71d5c"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 370,
+    "head": "feat/uat-runtime-delivery",
+    "base": "docs/uat-runtime-contract",
+    "headSha": "93c47cbd3edfcbfc9fb5927a8834ddc050c71d5c",
+    "mergeSha": "f87923ff9cbc566063785d32be1e29d799e32875"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 369,
+    "head": "docs/uat-runtime-contract",
+    "base": "test/uat-runtime-isolation",
+    "headSha": "f87923ff9cbc566063785d32be1e29d799e32875",
+    "mergeSha": "4c214c33d1288db2a3e04770395a9bf78117591d"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 368,
+    "head": "test/uat-runtime-isolation",
+    "base": "feat/uat-runtime-guards",
+    "headSha": "4c214c33d1288db2a3e04770395a9bf78117591d",
+    "mergeSha": "94d8c4e429d83c6f520b1dfc59e11953eaac2c62"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 367,
+    "head": "feat/uat-runtime-guards",
+    "base": "feat/uat-database-role-contract",
+    "headSha": "94d8c4e429d83c6f520b1dfc59e11953eaac2c62",
+    "mergeSha": "8fafc1b65b87bd9f07432aab2f3fa2963bf6f242"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 366,
+    "head": "feat/uat-database-role-contract",
+    "base": "main",
+    "headSha": "8fafc1b65b87bd9f07432aab2f3fa2963bf6f242",
+    "mergeSha": "04f814f2b32526008c925363e70aea256d311495"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 349,
+    "head": "fix/uat-tester-verification",
+    "base": "main",
+    "headSha": "ade1eb1e4d1f3400190217fc6eb750aebf3e677a",
+    "mergeSha": "b44a450c5826bd3ff4ede15ba3a1f479a79954bd"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 84,
+    "head": "fix/uat-operator-auth",
+    "base": "main",
+    "headSha": "1636c3817f21c2a487909bcb6488eeac2f08bd79",
+    "mergeSha": "aad08e6537dc704e72eba9f0fed5ecd46a145767"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 350,
+    "head": "fix/uat-tester-identity",
+    "base": "main",
+    "headSha": "b91b9924d1d6f78dfdb3bf0c8e7614d2f20b764e",
+    "mergeSha": "c1ebcce736cfce747d91bbbd10327752e17cd1ee"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 85,
+    "head": "fix/uat-operator-platform",
+    "base": "main",
+    "headSha": "4fe0bd42f7ef3bcb2cce9c6940fd42ede250320f",
+    "mergeSha": "e003824502f57bb06fb2afca16064430f8591a8b"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 372,
+    "head": "fix/uat-netty-security",
+    "base": "main",
+    "headSha": "5685ebb7b10db7c6ea61fc0f4853620dafe6426a",
+    "mergeSha": "5b39227e017bdf64a1fa4f85bc0ea28d17a170cf"
+  },
+  {
+    "repo": "pharmacy_mobile",
+    "pr": 351,
+    "head": "fix/uat-gateway-unavailable",
+    "base": "main",
+    "headSha": "4cb21cd50efc87e75222dfd7db55e685e9cc9b63",
+    "mergeSha": "582d92ebe8eff2fdeafe28489e03c7e2e95ac278"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 86,
+    "head": "fix/uat-operator-temp-volume",
+    "base": "main",
+    "headSha": "f3a9d0b46227b3b81725561bbba5970d0976ced4",
+    "mergeSha": "17cf84384c78481d19fdc2b66f44a75913e4b9aa"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 87,
+    "head": "fix/uat-source-drain",
+    "base": "main",
+    "headSha": "c51f3ece5f224031329651ae03fd78a0461cd5ff",
+    "mergeSha": "b5a6ee25d81182906494728f8f029811e1b5537d"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 88,
+    "head": "fix/uat-schema-canonicalization",
+    "base": "main",
+    "headSha": "fc7fb4f8ce3c7ca061182d734dfab971e0375615",
+    "mergeSha": "4a8b6e396615b8967c1c3f812ccbe86c8d021145"
+  },
+  {
+    "repo": "pharmacy_frontend",
+    "pr": 327,
+    "head": "fix/uat-gateway-unavailable",
+    "base": "main",
+    "headSha": "2fc4585b59048a2fda502b900b8117920fbc60df",
+    "mergeSha": "87ffa3a37821fbfe663b3ed05661e81ce7b69ac2"
+  },
+  {
+    "repo": "pharmacy_infrastructure",
+    "pr": 89,
+    "head": "fix/uat-pool-environment",
+    "base": "main",
+    "headSha": "985ca14718a901267c3d713d7c7e84e66c285224",
+    "mergeSha": "792574dcb88c8d40b2c25f7d41b40bda2cda9a87"
+  },
+  {
+    "repo": "pharmacy_backend",
+    "pr": 373,
+    "head": "test/uat-pool-environment",
+    "base": "main",
+    "headSha": "08c8868fec3531225cd568c14797bdebde030ac8",
+    "mergeSha": "2d5cd47a38f1fd6cf12ade8cd4d7e641610398fc"
+  },
+  {
+    "repo": "pharmacy_frontend",
+    "pr": 328,
+    "head": "fix/uat-legacy-login",
+    "base": "main",
+    "headSha": "a8b7484d24450e9f1091fc977cc40b23d0d62fae",
+    "mergeSha": "2d3c7c3cce0651e0c247f029e24497bc90c8479e"
+  }
+]
