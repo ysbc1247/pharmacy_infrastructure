@@ -136,3 +136,5 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 - Declare the operator's `/tmp` volume in its Dockerfile with UID/GID 10002 ownership and mode 0700 so ECS initializes the matching ephemeral mount for the non-root user. Rehearse with a read-only root and the image-declared volume; a permissive local tmpfs override hides Fargate permission failures.
 
 - After ECS reports main stopped, wait at most 60 seconds for every other source client to disconnect while holding the source write fence. ECS running counts can reach zero before graceful task shutdown closes its pool. Never ignore or terminate remaining clients; fail closed at the drain deadline.
+
+- Schema hashing may normalize only PostgreSQL's equivalent placement of the lossless cast from a literal unbounded-varchar array to text array. Preserve literal values/order, bounded casts, all other SQL, strings and function bodies; never ignore constraint or index differences broadly. Include real dump/restore coverage and negative canonicalization tests.
