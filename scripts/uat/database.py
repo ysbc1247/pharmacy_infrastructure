@@ -226,6 +226,17 @@ def create_candidate(admin, name):
     admin.execute(statement)
 
 
+def wait_source_clients(source, fence_pid, timeout=60):
+    """ECS counts can reach zero before a stopping task closes its database pool."""
+    deadline = time.monotonic() + timeout
+    while True:
+        others = source.execute("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid NOT IN (pg_backend_pid(),%s) AND backend_type='client backend'", (fence_pid,)).fetchone()[0]
+        if others == 0:
+            return
+        require(time.monotonic() < deadline, "Other database clients remain after drain deadline; source writers are not fenced")
+        time.sleep(min(1, max(0, deadline - time.monotonic())))
+
+
 class Operator:
     def __init__(self, clone_id):
         self.clone_id = clone_id
@@ -370,8 +381,7 @@ class Operator:
                 self.ecs.update_service(cluster=self.cluster, service="backend", desiredCount=0)
                 self.wait_stopped("backend")
                 with source_fence(self.credentials) as fence_pid, connect(MAIN, self.credentials) as source:
-                    others = source.execute("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid NOT IN (pg_backend_pid(),%s) AND backend_type='client backend'", (fence_pid,)).fetchone()[0]
-                    require(others == 0, "Other database clients remain; source writers are not fenced")
+                    wait_source_clients(source, fence_pid)
                     with source.transaction():
                         source.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                         snapshot = source.execute("SELECT pg_export_snapshot()").fetchone()[0]
