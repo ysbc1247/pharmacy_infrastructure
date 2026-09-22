@@ -1,9 +1,10 @@
 import sys, os, json, io, base64, hashlib, tempfile, unittest
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from database import (AESGCM, MAIN, MAIN_ROLE, UAT, UAT_ROLE, Operator, connect, generation_names, marker, psycopg, source_fence)
+from database import (AESGCM, MAIN, MAIN_ROLE, UAT, UAT_ROLE, Operator, connect, generation_names, marker, psycopg, source_fence, wait_source_clients)
 
 class SSM:
     class exceptions:
@@ -90,6 +91,21 @@ class CloneTest(unittest.TestCase):
                     db.execute("SET lock_timeout='100ms'")
                     with self.assertRaises(psycopg.errors.LockNotAvailable):db.execute("INSERT INTO duplicates VALUES('blocked')")
             with connect(MAIN,creds) as db:self.assertEqual(db.execute("SELECT count(*) FROM duplicates").fetchone()[0],1001)
+            # ECS may report zero running tasks before the old pool closes. Wait
+            # for real disconnection, and never ignore or terminate a remaining client.
+            with source_fence(creds) as fence_pid, connect(MAIN, creds) as source_db:
+                draining = connect(MAIN, creds)
+                closer = threading.Timer(0.2, draining.close)
+                closer.start()
+                try:
+                    wait_source_clients(source_db, fence_pid, timeout=5)
+                    self.assertTrue(draining.closed)
+                finally:
+                    closer.join()
+                    draining.close()
+                with connect(MAIN, creds):
+                    with self.assertRaisesRegex(RuntimeError, "drain deadline"):
+                        wait_source_clients(source_db, fence_pid, timeout=0)
             self.assertEqual(json.loads(op.get('/pharmnote-prototype/uat/control'))['state'],'stopped')
             old_oid = None
             with connect("postgres",creds) as admin: old_oid=marker(admin,UAT)["oid"]
