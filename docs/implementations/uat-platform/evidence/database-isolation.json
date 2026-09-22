@@ -1,0 +1,27 @@
+{
+  "main": {
+    "database": "pharmnote",
+    "role": "pharmnote_main_runtime",
+    "tlsVerified": true,
+    "elevated": false,
+    "databaseOwner": false,
+    "crossDatabaseConnect": false,
+    "inheritedRoles": 0,
+    "unscopedProductsVisible": 0,
+    "crossDatabaseLoginDenied": true
+  },
+  "uat": {
+    "database": "pharmnote_uat",
+    "role": "pharmnote_uat_runtime",
+    "tlsVerified": true,
+    "elevated": false,
+    "databaseOwner": false,
+    "crossDatabaseConnect": false,
+    "inheritedRoles": 0,
+    "unscopedProductsVisible": 0,
+    "crossDatabaseLoginDenied": true
+  },
+  "keysIndependent": true,
+  "allowedUserCount": 3,
+  "generation": "uat-20260922-baseline-02"
+}

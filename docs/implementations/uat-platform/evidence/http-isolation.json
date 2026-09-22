@@ -1,0 +1,16 @@
+{
+  "https://uat.pharm-note.com": {
+    "status": 200,
+    "allowedOrigin": "https://uat.pharm-note.com"
+  },
+  "https://pharm-note.com": {
+    "status": 403,
+    "allowedOrigin": null
+  },
+  "https://example.invalid": {
+    "status": 403,
+    "allowedOrigin": null
+  },
+  "passwordlessShortcutStatus": 404,
+  "publicInquiryBlockedStatus": 403
+}

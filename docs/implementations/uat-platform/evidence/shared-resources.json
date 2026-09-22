@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-09-22T14:29:01.520986+00:00",
+  "rdsInstanceCount": 1,
+  "rdsPublic": false,
+  "rdsAllocatedGiB": 20,
+  "rdsClass": "db.t4g.micro",
+  "rdsPort": 5432,
+  "operatorImageCount": 5,
+  "operatorImageBytesSummed": 318228479,
+  "databaseBytes": {
+    "pharmnote": 24073919,
+    "pharmnote_uat": 20682431,
+    "pharmnote_uat_build_e58cce733c07f16717b5": 20649663
+  },
+  "costNote": "Summed image manifest sizes are not billed unique layer storage. Existing shared storage and all task/request/build usage remain metered.",
+  "observedOperatorRuntime": {
+    "count": 7,
+    "runningSecondsSum": 850.078,
+    "earliestStartedAt": "2026-09-22T22:41:58.091000+09:00",
+    "latestStoppedAt": "2026-09-22T23:29:25.898000+09:00",
+    "scope": "Recent ECS-retained stopped operator tasks only; elapsed runtime is not billing duration and excludes current app/main migration tasks."
+  }
+}

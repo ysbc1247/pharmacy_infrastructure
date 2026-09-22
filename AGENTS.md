@@ -2,7 +2,7 @@
 
 ## Platform boundaries
 
-- Treat `docs/architecture/uat-environment/README.md` as the proposed UAT implementation contract, not evidence of deployed resources. UAT must reuse the existing RDS endpoint/5432 and use a separate logical database and restricted identities; never create another RDS or renumber the instance to implement database isolation.
+- Treat `docs/architecture/uat-environment/README.md` as the UAT design contract; use the dated `docs/implementations/uat-platform/README.md` evidence for deployment claims. UAT must reuse the existing RDS endpoint/5432 and use a separate logical database and restricted identities; never create another RDS or renumber the instance to implement database isolation.
 - Keep proposed UAT compute independently deployable and on demand, with a verified bounded stop before start. Account for metered task/IPv4, storage, transfer, and request usage; never describe a subdomain or shared RDS as a guarantee of a zero-cost environment. Do not add standing capacity, secrets/key fees, or change registered local ports implicitly.
 - A UAT clone must preserve and verify the full logical baseline and referenced signature contents before traffic, while isolating runtime roles, token admission, outbound effects, and file access. Keep refresh and promotion explicit and main strictly outside restore/cleanup targets. Separate TestFlight delivery must not invoke the main App Review/public-release workflow. Implementing this proposal requires the corresponding application contracts, repository rules, bilingual topology, and bilingual cost ledger updates.
 
