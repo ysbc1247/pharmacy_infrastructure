@@ -1,0 +1,125 @@
+name: Operate UAT
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Explicit data or compute operation
+        required: true
+        type: choice
+        options: [prepare-main-role, clone, promote, rollback, start, stop]
+      clone_id:
+        description: Applied file and database generation
+        required: true
+        type: string
+      image_digest:
+        description: Backend sha256 digest for start only
+        required: false
+        type: string
+      minutes:
+        description: Testing session duration, from 2 to 240 minutes
+        required: true
+        default: 60
+        type: number
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-prototype
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  SOURCE_SHA: ${{ github.sha }}
+  ECR_REPOSITORY: pharmnote-prototype-uat-operator
+  ECR_REGISTRY: 876340401311.dkr.ecr.ap-northeast-2.amazonaws.com
+
+jobs:
+  operate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
+    timeout-minutes: 40
+    environment: prototype-apply
+    steps:
+      - name: Verify trusted current source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          test "$current_main" = "$SOURCE_SHA"
+
+      - name: Check out reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
+
+      - name: Validate operator syntax and workflows
+        run: |
+          actionlint .github/workflows/uat-operations.yml
+          /opt/homebrew/bin/python3 -m py_compile scripts/uat/*.py
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: pharmnote-uat-operator
+
+      - name: Prepare isolated image authentication
+        run: |
+          test "$(aws sts get-caller-identity --query Account --output text)" = 876340401311
+          docker_config="$RUNNER_TEMP/uat-operator-docker-$GITHUB_RUN_ID"
+          mkdir -p "$docker_config"
+          chmod 700 "$docker_config"
+          echo "DOCKER_CONFIG=$docker_config" >> "$GITHUB_ENV"
+
+      - name: Resolve or build the immutable operator image
+        id: operator
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          image="$ECR_REGISTRY/$ECR_REPOSITORY:$SOURCE_SHA"
+          digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$SOURCE_SHA" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
+          if [[ "$digest" == sha256:* ]]; then
+            docker pull --platform linux/amd64 "$ECR_REGISTRY/$ECR_REPOSITORY@$digest"
+            trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln "$ECR_REGISTRY/$ECR_REPOSITORY@$digest"
+          else
+            docker build --platform linux/amd64 --pull --file scripts/uat/Dockerfile \
+              --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --tag "$image" .
+            trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln "$image"
+            docker push "$image"
+            digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$SOURCE_SHA" --query 'imageDetails[0].imageDigest' --output text)
+          fi
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Install locked operator client
+        run: |
+          client_env="$RUNNER_TEMP/uat-client-$GITHUB_RUN_ID"
+          /opt/homebrew/bin/python3 -m venv "$client_env"
+          "$client_env/bin/pip" install --disable-pip-version-check -r scripts/uat/requirements.lock
+          echo "UAT_CLIENT_PYTHON=$client_env/bin/python" >> "$GITHUB_ENV"
+
+      - name: Execute and verify the selected operation
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CLONE_ID: ${{ inputs.clone_id }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          SESSION_MINUTES: ${{ inputs.minutes }}
+          OPERATOR_DIGEST: ${{ steps.operator.outputs.digest }}
+          UAT_ALLOWED_USER_IDS: ${{ vars.UAT_ALLOWED_USER_IDS }}
+        run: |
+          "$UAT_CLIENT_PYTHON" -m unittest discover -s scripts/uat/tests -p 'test_*.py'
+          "$UAT_CLIENT_PYTHON" scripts/uat/run_operator.py "$OPERATION" --clone-id "$CLONE_ID" \
+            --operator-digest "$OPERATOR_DIGEST" --image-digest "$IMAGE_DIGEST" --minutes "$SESSION_MINUTES"
+
+      - name: Remove temporary image authentication
+        if: always()
+        run: |
+          if [[ -n "${DOCKER_CONFIG:-}" && "$DOCKER_CONFIG" == "$RUNNER_TEMP"/uat-operator-docker-* ]]; then
+            rm -rf -- "$DOCKER_CONFIG"
+          fi

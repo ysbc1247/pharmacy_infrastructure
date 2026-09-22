@@ -182,6 +182,10 @@ resource "aws_ecs_task_definition" "uat" {
       { name = "DB_EXPECTED_USERNAME", value = "pharmnote_uat_runtime" },
       { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/pharmnote_uat?sslmode=require" },
       { name = "SPRING_LIQUIBASE_ENABLED", value = "false" },
+      { name = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE", value = "2" },
+      { name = "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE", value = "0" },
+      { name = "SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT", value = "5000" },
+      { name = "SPRING_DATASOURCE_HIKARI_CONNECTION_INIT_SQL", value = "SET statement_timeout = '15s'; SET lock_timeout = '2s'; SET idle_in_transaction_session_timeout = '30s'" },
       { name = "UAT_CLONE_ID", value = var.uat_clone_id },
       { name = "AUTH_JWT_ISSUER", value = "pharmnote-uat" },
       { name = "AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED", value = "false" },
@@ -209,8 +213,8 @@ resource "aws_ecs_task_definition" "uat" {
   }])
   lifecycle {
     precondition {
-      condition     = local.custom_domain_enabled && var.main_runtime_enforced
-      error_message = "UAT requires the existing domain and provisioned isolated main runtime credentials."
+      condition     = local.custom_domain_enabled
+      error_message = "UAT requires the existing domain. Its operator separately verifies the deployed main runtime boundary before start."
     }
   }
 }
