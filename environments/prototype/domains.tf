@@ -13,9 +13,12 @@ resource "aws_acm_certificate" "frontend" {
   count    = local.custom_domain_enabled ? 1 : 0
   provider = aws.us_east_1
 
-  domain_name               = local.frontend_domain_name
-  subject_alternative_names = local.tenant_frontend_domain_name != "" ? [local.tenant_frontend_domain_name] : []
-  validation_method         = "DNS"
+  domain_name = local.frontend_domain_name
+  subject_alternative_names = concat(
+    local.tenant_frontend_domain_name != "" ? [local.tenant_frontend_domain_name] : [],
+    var.uat_enabled ? [local.uat_frontend_domain] : [],
+  )
+  validation_method = "DNS"
 
   lifecycle {
     create_before_destroy = true
@@ -70,6 +73,7 @@ resource "aws_acm_certificate_validation" "frontend" {
   validation_record_fqdns = concat(
     [aws_route53_record.frontend_certificate_validation[0].fqdn],
     local.tenant_frontend_domain_name != "" ? [aws_route53_record.tenant_frontend_certificate_validation[0].fqdn] : [],
+    var.uat_enabled ? [aws_route53_record.uat_frontend_certificate_validation[0].fqdn] : [],
   )
 }
 
@@ -88,6 +92,14 @@ resource "aws_amplify_domain_association" "web" {
   sub_domain {
     branch_name = aws_amplify_branch.main.branch_name
     prefix      = var.frontend_subdomain
+  }
+
+  dynamic "sub_domain" {
+    for_each = var.uat_enabled ? [1] : []
+    content {
+      branch_name = aws_amplify_branch.uat[0].branch_name
+      prefix      = "uat"
+    }
   }
 
   dynamic "sub_domain" {

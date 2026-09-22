@@ -24,9 +24,38 @@ mock_provider "aws" {
   }
 
   mock_resource "aws_amplify_app" {
+    override_during = plan
     defaults = {
       default_domain = "mock.amplifyapp.com"
     }
+  }
+
+  mock_resource "aws_ecr_repository" {
+    override_during = plan
+    defaults = {
+      arn            = "arn:aws:ecr:ap-northeast-2:123456789012:repository/mock"
+      repository_url = "123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/mock"
+    }
+  }
+  mock_resource "aws_db_instance" {
+    override_during = plan
+    defaults        = { address = "mock.rds.amazonaws.com" }
+  }
+  mock_resource "aws_secretsmanager_secret" {
+    override_during = plan
+    defaults        = { arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:backend-mock" }
+  }
+  mock_resource "aws_efs_file_system" {
+    override_during = plan
+    defaults        = { arn = "arn:aws:elasticfilesystem:ap-northeast-2:123456789012:file-system/fs-mock" }
+  }
+  mock_resource "aws_efs_access_point" {
+    override_during = plan
+    defaults        = { arn = "arn:aws:elasticfilesystem:ap-northeast-2:123456789012:access-point/fsap-mock" }
+  }
+  mock_resource "aws_iam_role" {
+    override_during = plan
+    defaults        = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
 
   mock_resource "aws_apigatewayv2_api" {
@@ -338,5 +367,82 @@ run "existing_hosted_zone" {
   assert {
     condition     = local.custom_domain_enabled && !local.create_route53_zone && length(aws_route53_zone.public) == 0
     error_message = "An existing Route 53 zone must be reused instead of duplicated."
+  }
+}
+
+run "uat_bootstrap_is_stopped_and_reuses_existing_platform" {
+  command = plan
+  variables {
+    uat_enabled            = true
+    uat_clone_id           = "test-generation-01"
+    uat_retained_clone_ids = ["test-generation-00"]
+    route53_zone_id        = "Z1234567890"
+  }
+  assert {
+    condition     = aws_ecs_service.uat[0].desired_count == 0 && !aws_ecs_service.uat[0].enable_execute_command && !var.main_runtime_enforced
+    error_message = "Bootstrap must provision UAT without starting compute or prematurely enforcing main credentials."
+  }
+  assert {
+    condition     = length(aws_route53_zone.public) == 0 && aws_db_instance.postgres.db_name == "pharmnote" && aws_db_instance.postgres.port == 5432 && aws_db_instance.postgres.instance_class == "db.t4g.micro"
+    error_message = "UAT must preserve the existing database host capacity, listener and hosted zone."
+  }
+  assert {
+    condition     = aws_amplify_branch.uat[0].branch_name == "uat" && !aws_amplify_branch.uat[0].enable_auto_build && aws_ecs_task_definition.uat[0].cpu == "512" && aws_ecs_task_definition.uat[0].memory == "1024"
+    error_message = "UAT requires explicit web publishing and bounded application compute."
+  }
+  assert {
+    condition     = toset(keys(aws_efs_access_point.uat)) == toset(["test-generation-00", "test-generation-01"]) && aws_efs_access_point.uat["test-generation-01"].root_directory[0].path == "/uat/test-generation-01" && aws_efs_access_point.uat["test-generation-01"].posix_user[0].uid == 10002
+    error_message = "Current and retained file generations must be separate, explicit namespaces."
+  }
+  assert {
+    condition     = aws_ecr_repository.uat_operator[0].image_tag_mutability == "IMMUTABLE" && jsondecode(aws_ecr_lifecycle_policy.uat_operator[0].policy).rules[0].selection.countNumber == 5
+    error_message = "Operator images must have independent bounded retention and immutable tags."
+  }
+  assert {
+    condition     = length(aws_acm_certificate.frontend[0].subject_alternative_names) == 2 && contains(aws_acm_certificate.frontend[0].subject_alternative_names, "uat.pharm-note.com") && contains(aws_acm_certificate.frontend[0].subject_alternative_names, "dapharm.pharm-note.com")
+    error_message = "UAT certificate expansion must retain the existing company hostname."
+  }
+}
+
+run "uat_runtime_and_maintenance_permissions" {
+  command = plan
+  override_resource {
+    target          = aws_ecs_service.backend
+    override_during = plan
+    values          = { arn = "arn:aws:ecs:ap-northeast-2:123456789012:service/pharmnote-prototype/backend" }
+  }
+  override_resource {
+    target          = aws_ecs_service.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:ecs:ap-northeast-2:123456789012:service/pharmnote-prototype/backend-uat" }
+  }
+  variables {
+    uat_enabled           = true
+    uat_clone_id          = "test-generation-01"
+    main_runtime_enforced = true
+  }
+  assert {
+    condition     = alltrue([for secret in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].secrets : startswith(secret.valueFrom, "${local.parameter_arn_prefix}/pharmnote-prototype/uat/generations/test-generation-01/")]) && length(jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].secrets) == 6
+    error_message = "UAT application secrets must come only from the active generation."
+  }
+  assert {
+    condition     = one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE"]) == "2" && one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "INVITATION_PROVIDER"]) == "unconfigured"
+    error_message = "UAT must limit its database pool and disable real invitation delivery."
+  }
+  assert {
+    condition     = one([for item in local.backend_environment : item.value if item.name == "SPRING_LIQUIBASE_ENABLED"]) == "false" && length([for item in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets : item if startswith(item.name, "DB_MIGRATION_")]) == 0
+    error_message = "Enforced main must not receive owner migration credentials or run in-process Liquibase."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.uat_stop[0].policy).Statement[0].Resource == aws_ecs_service.uat[0].arn && jsondecode(aws_iam_role_policy.uat_main_recovery[0].policy).Statement[0].Resource == aws_ecs_service.backend.arn
+    error_message = "UAT stop and main recovery must have separate exact service scopes."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.uat_backend_deploy[0].policy, "ecs:") && !strcontains(aws_iam_role_policy.uat_backend_deploy[0].policy, "iam:PassRole") && !strcontains(aws_iam_role_policy.uat_files[0].policy, "secretsmanager:") && !strcontains(aws_iam_role_policy.uat_files[0].policy, "ses:")
+    error_message = "UAT image publishing and runtime files must not imply deployment, production secrets or email rights."
+  }
+  assert {
+    condition     = contains([for statement in jsondecode(aws_efs_file_system_policy.uat_isolation[0].policy).Statement : try(statement.Sid, "")], "OperatorCannotWriteMain") && contains([for statement in jsondecode(aws_efs_file_system_policy.uat_isolation[0].policy).Statement : try(statement.Sid, "")], "DenyAnonymousAndUnknownClients")
+    error_message = "EFS must explicitly deny anonymous access and operator writes outside the UAT generation."
   }
 }

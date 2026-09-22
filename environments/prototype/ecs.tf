@@ -16,6 +16,13 @@ locals {
       { name = "CORS_ALLOWED_ORIGINS", value = join(",", local.frontend_origins) },
       { name = "SIGNATURE_STORAGE_ROOT", value = "/var/lib/pharmnote/private-data" }
     ],
+    var.main_runtime_enforced ? [
+      { name = "APP_ENVIRONMENT", value = "main" },
+      { name = "DB_RUNTIME_ENFORCE", value = "true" },
+      { name = "DB_EXPECTED_NAME", value = var.database_name },
+      { name = "DB_EXPECTED_USERNAME", value = "pharmnote_main_runtime" },
+      { name = "SPRING_LIQUIBASE_ENABLED", value = "false" }
+    ] : [],
     local.custom_domain_enabled ? [
       { name = "AWS_REGION", value = var.aws_region },
       { name = "INVITATION_PROVIDER", value = "ses" },
@@ -77,8 +84,8 @@ resource "aws_ecs_task_definition" "backend" {
       ]
       environment = local.backend_environment
       secrets = [
-        { name = "DB_USERNAME", valueFrom = "${aws_secretsmanager_secret.backend.arn}:DB_USERNAME::" },
-        { name = "DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.backend.arn}:DB_PASSWORD::" },
+        { name = "DB_USERNAME", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_USERNAME" : "${aws_secretsmanager_secret.backend.arn}:DB_USERNAME::" },
+        { name = "DB_PASSWORD", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_PASSWORD" : "${aws_secretsmanager_secret.backend.arn}:DB_PASSWORD::" },
         { name = "AUTH_JWT_SECRET", valueFrom = "${aws_secretsmanager_secret.backend.arn}:AUTH_JWT_SECRET::" },
         { name = "SIGNATURE_STORAGE_ENCRYPTION_KEY_BASE64", valueFrom = "${aws_secretsmanager_secret.backend.arn}:SIGNATURE_STORAGE_ENCRYPTION_KEY_BASE64::" }
       ]
