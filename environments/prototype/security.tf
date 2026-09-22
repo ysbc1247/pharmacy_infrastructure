@@ -83,6 +83,17 @@ resource "aws_security_group" "database" {
     security_groups = [aws_security_group.backend.id]
   }
 
+  dynamic "ingress" {
+    for_each = var.uat_enabled ? [1] : []
+    content {
+      description     = "PostgreSQL from the isolated UAT service"
+      from_port       = 5432
+      to_port         = 5432
+      protocol        = "tcp"
+      security_groups = [aws_security_group.uat[0].id]
+    }
+  }
+
   tags = { Name = "${local.name}-database" }
 }
 
@@ -97,6 +108,17 @@ resource "aws_security_group" "efs" {
     to_port         = 2049
     protocol        = "tcp"
     security_groups = [aws_security_group.backend.id]
+  }
+
+  dynamic "ingress" {
+    for_each = var.uat_enabled ? [1] : []
+    content {
+      description     = "NFS from isolated UAT generation access points"
+      from_port       = 2049
+      to_port         = 2049
+      protocol        = "tcp"
+      security_groups = [aws_security_group.uat[0].id]
+    }
   }
 
   tags = { Name = "${local.name}-efs" }

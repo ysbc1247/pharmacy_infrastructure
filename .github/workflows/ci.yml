@@ -108,3 +108,30 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: "1"
+
+      - name: Scan enabled UAT declarations
+        run: trivy config --tf-vars scripts/uat/tests/security.tfvars --severity HIGH,CRITICAL --exit-code 1 environments/prototype
+
+  uat-operator:
+    name: UAT failure guards and PostgreSQL clone rehearsal
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked verification dependencies
+        run: |
+          test_env="$RUNNER_TEMP/uat-tests-$GITHUB_RUN_ID"
+          /opt/homebrew/bin/python3 -m venv "$test_env"
+          "$test_env/bin/pip" install --disable-pip-version-check -r scripts/uat/requirements.lock
+          echo "UAT_TEST_PYTHON=$test_env/bin/python" >> "$GITHUB_ENV"
+      - name: Verify failure paths
+        run: |
+          "$UAT_TEST_PYTHON" -m unittest discover -s scripts/uat/tests -p 'test_*.py' -v
+          shellcheck scripts/uat/tests/run-integration.sh
+      - name: Rehearse complete clone and rollback with synthetic PostgreSQL
+        run: scripts/uat/tests/run-integration.sh
+      - name: Scan the operator image
+        run: trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln pharmnote-uat-operator:test
