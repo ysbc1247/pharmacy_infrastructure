@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from database import (AESGCM, MAIN, MAIN_ROLE, UAT, UAT_ROLE, Operator, connect, generation_names, marker, psycopg, source_fence, wait_source_clients)
+from database import (AESGCM, MAIN, MAIN_ROLE, UAT, UAT_ROLE, Operator, connect, generation_names, marker, psycopg, source_fence, wait_source_clients, pg_command, canonical_schema_casts)
 
 class SSM:
     class exceptions:
@@ -48,9 +48,14 @@ class CloneTest(unittest.TestCase):
             db.execute("CREATE TABLE visit_session_header(client_signature_url text,signed_payload_hash text);CREATE TABLE marketing.inquiry(content text,created_at timestamptz)")
             db.execute("INSERT INTO marketing.inquiry VALUES ('한글 Unicode',now())")
             db.execute("CREATE TABLE sample(id uuid PRIMARY KEY, value jsonb, raw bytea, numeric_value numeric(20,5), time timestamptz);INSERT INTO sample VALUES(gen_random_uuid(),'{\"null\":null,\"a\":[1,2]}',decode('002fff','hex'),-12345.6789,now())")
-            db.execute("CREATE TABLE duplicates(value text);INSERT INTO duplicates SELECT 'same' FROM generate_series(1,1001)")
+            db.execute("CREATE TABLE duplicates(value varchar);INSERT INTO duplicates SELECT 'same' FROM generate_series(1,1001)")
+            # The original IN expression and its restored deparse place varchar
+            # to text casts differently despite identical constraint semantics.
+            db.execute("ALTER TABLE duplicates ADD CONSTRAINT allowed_value CHECK(value IN ('same'::varchar,'tampered'::varchar)); CREATE INDEX partial_literal_cast ON duplicates(value) WHERE value IN ('same'::varchar,'tampered'::varchar)")
             db.execute("ALTER TABLE sample ENABLE ROW LEVEL SECURITY;CREATE POLICY tenant_isolation ON sample USING (current_setting('app.test',true)='allowed')")
             db.execute("CREATE TABLE databasechangelog(id text);CREATE TABLE databasechangeloglock(id int, locked boolean)")
+        original_schema = pg_command(['pg_dump', '--schema-only', '--no-owner', '--no-acl'], MAIN, creds).decode()
+        self.assertNotEqual(canonical_schema_casts(original_schema), original_schema)
         with tempfile.TemporaryDirectory() as tmp:
             source=Path(tmp)/"main";target=Path(tmp)/"uat";source.mkdir();target.mkdir()
             content=b"synthetic signature";digest=hashlib.sha256(content).hexdigest();key=f"private/signatures/{digest}.sig";nonce=b"n"*12
