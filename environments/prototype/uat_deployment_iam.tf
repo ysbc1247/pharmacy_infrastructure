@@ -50,32 +50,13 @@ resource "aws_iam_role_policy" "uat_frontend_deploy" {
 
 resource "aws_iam_role_policy" "uat_backend_deploy" {
   count = var.uat_enabled ? 1 : 0
-  name  = "deploy-uat-service-with-bounded-stop"
+  name  = "publish-uat-image-only"
   role  = aws_iam_role.uat_deploy["backend"].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
-      { Effect = "Allow", Action = local.backend_ecr_repository_actions, Resource = aws_ecr_repository.backend.arn },
-      { Effect = "Allow", Action = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"], Resource = "*" },
-      { Effect = "Allow", Action = ["ecs:DescribeServices", "ecs:UpdateService"], Resource = aws_ecs_service.uat[0].arn },
-      {
-        Effect    = "Allow", Action = "iam:PassRole", Resource = [aws_iam_role.uat_execution[0].arn, aws_iam_role.uat_task[0].arn],
-        Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
-      },
-      {
-        Effect    = "Allow", Action = "iam:PassRole", Resource = aws_iam_role.uat_stop[0].arn,
-        Condition = { StringEquals = { "iam:PassedToService" = "scheduler.amazonaws.com" } }
-      },
-      {
-        Effect   = "Allow", Action = ["scheduler:CreateSchedule", "scheduler:GetSchedule", "scheduler:DeleteSchedule"],
-        Resource = "arn:${data.aws_partition.current.partition}:scheduler:${var.aws_region}:${data.aws_caller_identity.current.account_id}:schedule/${local.uat_name}/stop-*"
-      },
-      {
-        Effect   = "Allow", Action = "ssm:GetParameter",
-        Resource = ["${local.parameter_arn_prefix}/${local.name}/uat/control", "${local.parameter_arn_prefix}/${local.name}/uat/generations/*/manifest"]
-      },
-      { Effect = "Allow", Action = "ssm:PutParameter", Resource = "${local.parameter_arn_prefix}/${local.name}/uat/control" }
+      { Effect = "Allow", Action = local.backend_ecr_repository_actions, Resource = aws_ecr_repository.backend.arn }
     ]
   })
 }

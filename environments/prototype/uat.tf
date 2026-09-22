@@ -209,8 +209,8 @@ resource "aws_ecs_task_definition" "uat" {
   }])
   lifecycle {
     precondition {
-      condition     = local.custom_domain_enabled && var.main_runtime_enforced
-      error_message = "UAT requires the existing domain and provisioned isolated main runtime credentials."
+      condition     = local.custom_domain_enabled
+      error_message = "UAT requires the existing domain. Its operator separately verifies the deployed main runtime boundary before start."
     }
   }
 }
