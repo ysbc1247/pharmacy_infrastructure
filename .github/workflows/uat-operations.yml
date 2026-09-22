@@ -79,7 +79,14 @@ jobs:
       - name: Resolve or build the immutable operator image
         id: operator
         run: |
-          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          password=$(aws ecr get-login-password --region "$AWS_REGION")
+          echo "::add-mask::$password"
+          auth=$(printf 'AWS:%s' "$password" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          jq -n --arg registry "$ECR_REGISTRY" --arg auth "$auth" \
+            '{auths: {($registry): {auth: $auth}}}' > "$DOCKER_CONFIG/config.json"
+          chmod 600 "$DOCKER_CONFIG/config.json"
+          unset password auth
           image="$ECR_REGISTRY/$ECR_REPOSITORY:$SOURCE_SHA"
           digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$SOURCE_SHA" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
           if [[ "$digest" == sha256:* ]]; then
