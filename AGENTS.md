@@ -2,6 +2,10 @@
 
 ## Platform boundaries
 
+- Treat `docs/architecture/uat-environment/README.md` as the proposed UAT implementation contract, not evidence of deployed resources. UAT must reuse the existing RDS endpoint/5432 and use a separate logical database and restricted identities; never create another RDS or renumber the instance to implement database isolation.
+- Keep proposed UAT compute independently deployable and on demand, with a verified bounded stop before start. Account for metered task/IPv4, storage, transfer, and request usage; never describe a subdomain or shared RDS as a guarantee of a zero-cost environment. Do not add standing capacity, secrets/key fees, or change registered local ports implicitly.
+- A UAT clone must preserve and verify the full logical baseline and referenced signature contents before traffic, while isolating runtime roles, token admission, outbound effects, and file access. Keep refresh and promotion explicit and main strictly outside restore/cleanup targets. Separate TestFlight delivery must not invoke the main App Review/public-release workflow. Implementing this proposal requires the corresponding application contracts, repository rules, bilingual topology, and bilingual cost ledger updates.
+
 - Keep this repository limited to the PharmNote prototype deployment platform. Application code belongs in the backend, frontend, and mobile repositories.
 - Use AWS Amplify Hosting for the static web build, API Gateway HTTPS through a VPC Link and AWS Cloud Map service discovery to ECS Fargate for the API, RDS PostgreSQL for relational data, ECR for images, and EFS for persisted private signature data. Do not add an ALB for the single prototype service.
 - Configure Amplify's SPA fallback as a `200` rewrite from extensionless client routes to `/index.html`, excluding static asset extensions. Never use a `404` or `404-200` fallback for React Router paths because direct navigation must return HTTP 200.
