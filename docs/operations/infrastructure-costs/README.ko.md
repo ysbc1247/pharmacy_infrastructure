@@ -312,3 +312,7 @@ aws ce get-cost-and-usage \
 - [ACM 요금](https://aws.amazon.com/certificate-manager/pricing/)
 - [Amazon SES 요금](https://aws.amazon.com/ses/pricing/)
 - [Gabia 도메인 가격 및 `.kr` 정책](https://domain.gabia.com/regist/regist_domain.php)
+
+## 선택적 UAT 사용 비용
+
+UAT는 RDS, NAT Gateway, 로드 밸런서, 호스팅 영역, 고객 관리 KMS 키, Secrets Manager 보안 암호, 전용 VPC Link를 추가하지 않는다. 기존 RDS의 CPU·메모리·저장 공간을 복제 데이터베이스와 공유한다. Standard SSM과 AWS 관리 암호화를 사용하여 보안 암호·키의 추가 고정 비용을 피한다. 정지한 UAT ECS 서비스에는 태스크·공인 IPv4 실행 시간 비용이 없다. 테스트 중 0.5 vCPU + 1 GiB + 공인 IPv4 1개의 서울 리전 예상 비용은 2026-09-22 계획 시점 기준 시간당 약 USD 0.03339, 40시간 약 USD 1.34이다. 요청·로그·저장·백업·전송·빌드 사용량은 별도다. UAT 로그는 7일 보관하며 복제 데이터·서명·롤백 세대는 공유 저장 공간과 백업 사용량을 늘린다. 실행 전에 영속적인 일회성 자동 종료 일정을 검증해야 한다. 하위 도메인 사용만으로 청구액이 동일하게 유지되는 것은 아니다.

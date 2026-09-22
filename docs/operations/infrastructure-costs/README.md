@@ -312,3 +312,7 @@ Never edit an old row to represent a new architecture. Append a new row and link
 - [ACM pricing](https://aws.amazon.com/certificate-manager/pricing/)
 - [Amazon SES pricing](https://aws.amazon.com/ses/pricing/)
 - [Gabia domain pricing and `.kr` policy](https://domain.gabia.com/regist/regist_domain.php)
+
+## Optional UAT usage
+
+UAT creates no additional RDS, NAT gateway, load balancer, hosted zone, customer-managed KMS key, Secrets Manager secret, or dedicated VPC Link. The existing instance shares CPU/memory/storage headroom with the clone. Standard SSM and AWS-managed encryption avoid a new per-secret/key standing charge. A stopped UAT ECS service consumes no task/IPv4 hours. When enabled for testing, 0.5 vCPU + 1 GiB + one public IPv4 is approximately USD 0.03339/hour in Seoul using the 2026-09-22 planning price snapshot (about USD 1.34 for 40 hours); this excludes request, logging, storage, backup, transfer and build usage. UAT logs retain seven days. Clone data/signatures and retained rollback generations increase shared storage/backup usage. The lifecycle must verify a durable one-time stop before start; a subdomain alone does not guarantee an unchanged bill.

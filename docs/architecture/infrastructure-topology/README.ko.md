@@ -367,3 +367,7 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 | Plan, apply, lint, security gate | [`.github/workflows/`](../../../.github/workflows/) |
 
 모든 아키텍처 변경은 소스를 근거로 Mermaid node와 edge를 갱신하고, 이 문서와 [영문 문서](README.md)를 같은 상태로 유지해야 합니다. 현재 구성, 선택 사항, 런타임 소유, 명시적으로 없는 구성을 구분해야 합니다. AWS service가 문장에 등장한다는 이유만으로 node를 추가하지 말고, 커밋된 구성에서 생성되거나 호출되거나 필수인 경우에만 표시합니다.
+
+## 선택적 UAT 경계
+
+`uat.tf`, `uat_domains.tf`, `uat_deployment_iam.tf`는 `uat.pharm-note.com`의 Amplify `uat` 브랜치와 `uat-api.pharm-note.com`의 별도 HTTP API를 조건부로 구성한다. 기존 VPC Link, ECS 클러스터와 비공개 네임스페이스를 공유하며 별도 `backend-uat` 서비스만 연결한다. 0.5 vCPU/1 GiB 서비스의 초기 태스크 수는 0이다. 데이터베이스는 기존 RDS 호스트의 동일한 5432 포트에 있는 `pharmnote_uat`를 사용한다. EFS는 `/uat/<clone-id>`와 UID/GID 10002의 전용 접근점을 사용한다. 선택된 복제 세대만 마운트하고 접근을 허용한다. 자동 종료 역할은 UAT 서비스만 수정할 수 있다. Standard SSM 파라미터 값은 Terraform 외부에서 관리한다. 이 설명은 코드 구성의 의미이며 실제 배포 완료 증거가 아니다.

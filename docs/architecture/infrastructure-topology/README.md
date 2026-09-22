@@ -367,3 +367,7 @@ If one of these components is introduced, update both topology documents, the pl
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |
 
 Every architecture change must update Mermaid nodes and edges from source, keep this file synchronized with [the Korean version](README.ko.md), and distinguish current, optional, runtime-owned, and explicitly absent components. Do not add a node merely because an AWS service is mentioned in prose; it must be created, called, or required by the committed configuration.
+
+## Optional UAT boundary
+
+The conditional `uat.tf`, `uat_domains.tf`, and `uat_deployment_iam.tf` add `uat.pharm-note.com` on Amplify branch `uat` and `uat-api.pharm-note.com` on an independent HTTP API. That API shares the existing VPC Link and reaches only `backend-uat` in the existing ECS cluster/private namespace. The separate 0.5 vCPU/1 GiB service starts at zero tasks. Its PostgreSQL database is `pharmnote_uat` on the same RDS host/5432. Its EFS access point uses `/uat/<clone-id>` and UID/GID 10002. Only the selected generation is mounted and authorized. The scheduler execution role can update only the UAT service. Standard SSM parameter values are provisioned outside Terraform. This section describes committed configuration, not a deployed-state claim.

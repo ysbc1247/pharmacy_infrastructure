@@ -118,3 +118,9 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 
 - Keep Terraform plan and typed-confirmation apply dispatches on trusted main. Reuse the repository provider download cache with read-only lockfiles; retain protected environments, OIDC, state locking and exact saved-plan apply.
 - Do not work around a runner setup/authentication failure by granting broader credentials, changing runner labels, or blindly retrying an apply.
+
+## UAT infrastructure boundary
+
+- Keep UAT opt-in (`uat_enabled`) and its ECS desired count zero in Terraform. Reuse the one RDS host on 5432, existing VPC Link, Amplify app, private namespace and EFS filesystem; use a separate API, service, generation access point, protected `uat` deployment roles and Standard SSM parameters. Secret values belong outside Terraform. Never grant the UAT task production secret, file, SES or database access.
+- Enable `main_runtime_enforced` only after dedicated main runtime credentials exist and migrations have an explicit operator/job path. Enforced main and UAT app containers never receive database owner credentials; automatic in-process Liquibase is disabled. UAT deployment must establish and verify its durable stop schedule before starting compute.
+- Keep retained clone access points explicit until coordinated rollback retention expires. Adding UAT expands the existing web certificate SAN set with create-before-destroy; this is the only expected existing certificate replacement and must preserve all main DNS names. Review the exact live plan before apply.
