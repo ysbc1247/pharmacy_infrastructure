@@ -116,7 +116,31 @@ def data_manifest(connection):
 def schema_digest(raw):
     # pg_dump banners and random psql restrict markers differ independently of schema meaning.
     lines = [line for line in raw.decode().splitlines() if not line.startswith(("--", "\\restrict", "\\unrestrict"))]
-    return hashlib.sha256("\n".join(lines).strip().encode()).hexdigest()
+    return hashlib.sha256(canonical_schema_casts("\n".join(lines).strip()).encode()).hexdigest()
+
+
+def canonical_schema_casts(schema):
+    """Normalize only lossless literal varchar-array to text-array cast placement.
+
+    PostgreSQL redistributes this cast when reparsing its own dump. Keep values,
+    order, all other casts, quoted identifiers, strings and function bodies exact.
+    """
+    literal = r"'(?:[^']|'')*'"
+    before = literal + r"::character varying"
+    after = r"\(" + before + r"\)::text"
+    expression = re.compile(
+        r"(?P<before>\(ARRAY\[" + before + r"(?:, " + before + r")*\]\)::text\[\])"
+        r"|(?P<after>ARRAY\[" + after + r"(?:, " + after + r")*\])"
+        r"|(?P<protected>(?:[eE])?'(?:[^'\\]|\\.|'')*'|\"(?:[^\"]|\"\")*\""
+        r"|(?P<dollar>\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$)[\s\S]*?(?P=dollar)"
+        r"|--[^\n]*|/\*[\s\S]*?\*/)"
+    )
+    def normalize(match):
+        if match.group("protected") is not None:
+            return match.group()
+        values = re.findall(literal, match.group())
+        return "ARRAY[" + ", ".join(value + "::text" for value in values) + "]"
+    return expression.sub(normalize, schema)
 
 
 def copy_signatures(source, target, old_key, new_key):
