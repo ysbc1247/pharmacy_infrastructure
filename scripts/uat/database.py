@@ -350,6 +350,8 @@ class Operator:
         require(240 <= (recovery_time - datetime.now(timezone.utc)).total_seconds() <= 900, "Source recovery deadline outside its safe window")
         require(self.get(f"{self.prefix}/manifest") is None, "Generation already has a manifest; use a new generation")
         with self.lock() as admin, tempfile.TemporaryDirectory(prefix="uat-private-") as temp:
+            from lifecycle import verify_main
+            verify_main(self)
             self.capacity()
             os.chmod(temp, 0o700)
             require(not admin.execute("SELECT EXISTS(SELECT FROM pg_database WHERE datname=%s)", (self.candidate,)).fetchone()[0], "Candidate already exists; inspect failed work before cleanup")

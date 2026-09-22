@@ -65,7 +65,7 @@ resource "aws_iam_role_policy" "uat_main_recovery" {
   role  = aws_iam_role.uat_main_recovery[0].id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "ecs:UpdateService", Resource = aws_ecs_service.backend.id }]
+    Statement = [{ Effect = "Allow", Action = "ecs:UpdateService", Resource = aws_ecs_service.backend.arn }]
   })
 }
 
