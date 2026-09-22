@@ -1,6 +1,6 @@
 # UAT operator and delivery contract
 
-UAT reuses the existing RDS host on port 5432 with database `pharmnote_uat`. A PostgreSQL instance has one listener port; database names and restricted roles provide isolation on that listener. No second RDS, public database endpoint or extra database listener is created. The web URL is `https://uat.pharm-note.com` and the API URL is `https://uat-api.pharm-note.com`. They are configured targets until live deployment evidence is recorded.
+UAT reuses the existing RDS host on port 5432 with database `pharmnote_uat`. A PostgreSQL instance has one listener port; database names and restricted roles provide isolation on that listener. No second RDS, public database endpoint or extra database listener is created. The web URL is `https://uat.pharm-note.com` and the API URL is `https://uat-api.pharm-note.com`. Both HTTPS routes are deployed; the API is available during bounded UAT sessions. See the dated live acceptance record below.
 
 ## Ownership and bootstrap
 
@@ -46,7 +46,7 @@ Rollback operates on a known retained database/OID and returns it to `pharmnote_
 
 ## Verification status
 
-Implementation is not a live deployment result. Local default Terraform mock tests and a synthetic PostgreSQL 18.3 dump/restore, file re-encryption, permission, repeat-promotion and rollback rehearsal passed during development. The dependent isolation-test milestone provides repeatable committed coverage. Live AWS apply, real snapshot parity, TLS, web login/mutations, native TestFlight delivery and main unchanged checks remain required before a completed-delivery claim.
+The local and synthetic results below are retained as development evidence. The live acceptance record separately identifies applied resources, the captured baseline, deployed runtime checks and client delivery.
 
 The committed isolation suite passed on 2026-09-22: six prototype Terraform mock plan tests, two bootstrap mock tests, thirteen operator failure-path tests and one complete PostgreSQL 18.3 clone/promotion/rollback integration scenario. The scenario includes 9 tables, 1,007 rows with duplicates and mixed PostgreSQL types, RLS, four extensions, encrypted signature verification, tamper rejection, capture failure recovery and lock contention. Its owner has CREATEDB/CREATEROLE without superuser/BYPASSRLS. Terraform formatting/validation, TFLint, actionlint, shellcheck, tunnel regression checks, default and UAT-enabled high/critical configuration scans, and the operator image high/critical vulnerability scan passed. The read-only tunnel prerequisite check succeeded under the intended AWS profile; no tunnel was left running. These are local/mock and read-only results, not AWS provisioning evidence.
 
@@ -56,4 +56,38 @@ Run the failure suite in a virtual environment containing `scripts/uat/requireme
 
 Live start run `35738039194` failed and safely returned UAT desired count to zero. Spring Boot interpreted the extra underscores in `SPRING_DATASOURCE_HIKARI_CONNECTION_INIT_SQL` as nested property traversal, opened the pool during binding, then rejected configuration of the sealed pool. The exact live names reproduced that failure in the backend restricted-role PostgreSQL integration context.
 
-The task now uses Spring Boot's documented environment naming: dots become underscores and dashes are removed (`MAXIMUMPOOLSIZE`, `MINIMUMIDLE`, `CONNECTIONTIMEOUT`, `CONNECTIONINITSQL`). Pool limits remain two connections, zero idle, five-second acquisition, and session timeouts of 15/2/30 seconds. See [Spring Boot environment binding](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.relaxed-binding.environment-variables). Terraform assertions cover all four values; backend acceptance checks the actual pool and SQL `SHOW` values. This correction does not alter the promoted clone or main task configuration. Live restart must be recorded separately after the reviewed apply.
+The task now uses Spring Boot's documented environment naming: dots become underscores and dashes are removed (`MAXIMUMPOOLSIZE`, `MINIMUMIDLE`, `CONNECTIONTIMEOUT`, `CONNECTIONINITSQL`). Pool limits remain two connections, zero idle, five-second acquisition, and session timeouts of 15/2/30 seconds. See [Spring Boot environment binding](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.relaxed-binding.environment-variables). Terraform assertions cover all four values; backend acceptance checks the actual pool and SQL `SHOW` values. This correction does not alter the promoted clone or main task configuration. The reviewed pool correction was applied in run `35739761823`; restart `35739914412` passed with task definition revision 5.
+
+## Live acceptance — 2026-09-22
+
+The existing Seoul RDS remains one private `db.t4g.micro`, PostgreSQL 18.3, port 5432, with 20 GiB allocated storage. No RDS instance, standing compute capacity, NAT gateway, load balancer, hosted zone, customer-managed KMS key or Secrets Manager secret was added for UAT. The separate stopped-by-default ECS service uses the existing network, EFS, VPC Link and Amplify application. Testing and retained data/images incur metered usage.
+
+Generation **`uat-20260922-baseline-02`** was cloned in [run 35737278452](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/35737278452) and promoted in [run 35737855268](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/35737855268). Its exported main snapshot cutoff is **2026-09-22 14:01:58 UTC / 23:01:58 KST**. Complete logical comparison verified **54 tables, 12,755 rows, three schemas, four extensions and 18 encrypted signature files**. The comparison included every row/chunk and schema definition; it was not a sample. See [aggregate clone evidence](evidence/clone.json). The manifest is encrypted in the existing state bucket under `prototype/uat/uat-20260922-baseline-02/baseline-manifest.json`; raw dumps and customer rows are not committed.
+
+The clone is a point-in-time baseline, not ongoing replication. Subsequent test sign-ins and UAT business changes intentionally diverge from main. Normal main acceptance login/refresh/logout changes authentication and audit records; no claim is made that every main row stayed unchanged throughout this task. Restore and promotion never targeted main. The unpublished generation-01 candidate and its encrypted EFS directory remain quarantined and unmounted; do not promote it or delete it as routine cleanup.
+
+[Start 35739914412](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/35739914412) passed with `pharmnote-prototype-uat-backend:5`, backend digest `sha256:b902aaf33d35d3aa3f2faf9107d685eb2bf672a1ba5b7699f3aefe9eaab07f33`. The initial accepted session has an independently verified stop at **2026-09-23 00:54:19 KST** (15:54:19 UTC Sep 22). This is a recorded session deadline, not a perpetual operating schedule. Use the current control journal for later sessions.
+
+Live [database isolation](evidence/database-isolation.json) verified both restricted roles, TLS, no ownership/administrative inheritance, denied cross-database CONNECT and login, zero unscoped RLS products, independent signing/encryption keys and three allowed users. [API proof](evidence/api-isolation.json) verified ordinary main/UAT login and catalog reads, rejected cross-environment access tokens, rejected a refresh token actually copied in the baseline, and successful fresh UAT rotation. Both acceptance API sessions were logged out. [HTTP boundaries](evidence/http-isolation.json) admit only the UAT origin, reject main/unrelated origins, disable passwordless admin login and reject public inquiry writes. [Runtime signature proof](evidence/signature-runtime.json) read all eight copied signatures authorized to the approved sales tester through the live API and matched every plaintext digest, without retaining response content.
+
+[Resource inventory](evidence/shared-resources.json) records the unchanged RDS and additional logical storage. Main remains independently deployed under its restricted role; migration credentials run only in the bounded owner job. UAT startup failures were observed and corrected without relaxing guards: operator temporary-volume ownership, graceful source-client drain, PostgreSQL's equivalent array-cast rendering, and Hikari environment binding. The failed application start was stopped and its control journal reconciled before the accepted restart.
+
+Web source `2d3c7c3cce0651e0c247f029e24497bc90c8479e` was delivered by [35740479933](https://github.com/ysbc1247/pharmacy_frontend/actions/runs/35740479933); hosted `release.json` identifies UAT and its dedicated API. Separate PharmNote UAT **1.0.19 (2)** passed signed-archive identity, upload, Apple `VALID` processing and `IN_BETA_TESTING` for the same three internal testers in [35733759209](https://github.com/ysbc1247/pharmacy_mobile/actions/runs/35733759209). No App Review or public release occurred. Client repositories retain their distinct browser/native acceptance records; TestFlight availability does not prove physical-device installation.
+
+To start this verified generation again from trusted current infrastructure main:
+
+```sh
+gh workflow run uat-operations.yml --repo ysbc1247/pharmacy_infrastructure --ref main \
+  -f operation=start -f clone_id=uat-20260922-baseline-02 \
+  -f image_digest=sha256:b902aaf33d35d3aa3f2faf9107d685eb2bf672a1ba5b7699f3aefe9eaab07f33 \
+  -f minutes=60
+# Stop and reconcile after a scheduled expiry or before maintenance:
+gh workflow run uat-operations.yml --repo ysbc1247/pharmacy_infrastructure --ref main \
+  -f operation=stop -f clone_id=uat-20260922-baseline-02
+```
+
+The pinned image is the reviewed acceptance image, not an instruction to select the latest unverified image. A later application change requires its own image publication and compatibility checks. Neither command reclones data.
+
+Browser and native acceptance also passed: Arc rendered the authenticated UAT dashboard, and the signed Release iPhone 14 simulator reached its home screen and retained its session after relaunch. Each client created exactly one independently verified UAT session with no corresponding session or new session in main during its check. Both test clients logged out afterward. The mobile run is simulator evidence; physical TestFlight installation remains outside the observed results. Main's subsequent test-only source rollout completed on revision 80 in workflow `35740970713`, and both APIs returned readiness `UP`.
+
+The [implementation merge ledger](evidence/implementation-merges.json) records all 32 implementation/fix PRs, their immediate bases, guarded full head SHAs and merge commits. Documentation acceptance PRs form the final independent review milestone in each repository.

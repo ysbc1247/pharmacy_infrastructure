@@ -394,3 +394,6 @@ flowchart LR
 보호된 인프라 워크플로가 복제·승격·롤백·시작·종료를 소유한다. 백엔드 UAT 배포는 이미지만, 프런트엔드 UAT 배포는 Amplify `uat` 브랜치만 게시할 수 있다. main 마이그레이션과 모든 UAT 작업은 하나의 PostgreSQL advisory lock을 공유한다. 독립적인 main 복구 역할은 main의 desired count만 복구하며 자동 종료 역할은 UAT만 종료한다. 두 역할을 분리한다. 초기 리소스 생성은 main 권한 전환 전에 가능하지만 UAT 시작은 실제 main 배포 상태를 검증하고 소유자 자격 증명이 남은 런타임을 거부한다.
 
 `uat.tf`, `uat_domains.tf`, `uat_deployment_iam.tf`는 `uat.pharm-note.com`의 Amplify `uat` 브랜치와 `uat-api.pharm-note.com`의 별도 HTTP API를 조건부로 구성한다. 기존 VPC Link, ECS 클러스터와 비공개 네임스페이스를 공유하며 별도 `backend-uat` 서비스만 연결한다. 0.5 vCPU/1 GiB 서비스의 초기 태스크 수는 0이다. 데이터베이스는 기존 RDS 호스트의 동일한 5432 포트에 있는 `pharmnote_uat`를 사용한다. EFS는 `/uat/<clone-id>`와 UID/GID 10002의 전용 접근점을 사용한다. 선택된 복제 세대만 마운트하고 접근을 허용한다. 자동 종료 역할은 UAT 서비스만 수정할 수 있다. Standard SSM 파라미터 값은 Terraform 외부에서 관리한다. 이 설명은 코드 구성의 의미이며 실제 배포 완료 증거가 아니다.
+
+
+2026-09-22 UAT 실제 배포 및 검증 결과는 [운영 절차서](../../implementations/uat-platform/README.md#live-acceptance--2026-09-22)에 별도로 기록했다. 기존 RDS의 02 세대가 활성 상태이며, 미승인 01 세대는 격리 보존한다.

@@ -1,8 +1,8 @@
 # Documentation
 
-- [UAT platform operations](implementations/uat-platform/README.md): isolated operator, snapshot parity, role cutover, bounded start/stop, recovery and retained-generation rollback; live delivery evidence remains separate.
+- [UAT platform operations](implementations/uat-platform/README.md): isolated operator, snapshot parity, role cutover, bounded start/stop, recovery and retained-generation rollback; includes the dated live acceptance record and aggregate evidence.
 
-- [UAT environment implementation plan](architecture/uat-environment/README.md): proposed exact logical clone on the existing RDS, on-demand isolated API, UAT subdomain, separate TestFlight app, cost model, dependency stacks, and acceptance gates; not deployed.
+- [UAT environment implementation plan](architecture/uat-environment/README.md): design for the exact logical clone on the existing RDS, on-demand isolated API, UAT subdomain, separate TestFlight app, cost model, dependency stacks, and acceptance gates; deployed results are in the implementation record.
 
 - [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, `pharm-note.com` plus `dapharm.pharm-note.com` Route 53/ACM boundaries, and deliberate omissions.
 - [Complete infrastructure topology](architecture/infrastructure-topology/README.md) ([한국어](architecture/infrastructure-topology/README.ko.md)): Mermaid views of runtime/data flow, VPC and security boundaries, bootstrap/deployment identity, DNS/TLS, and the full Terraform resource inventory.
@@ -16,3 +16,5 @@
 - [CI scheduling](architecture/ci-scheduling/README.md) — main integration checks, documentation exclusions and immediate failure repair.
 
 - [GitHub Actions efficiency and reliability](implementations/github-actions-efficiency/README.md)
+
+- [UAT implementation merge ledger](implementations/uat-platform/evidence/implementation-merges.json): guarded PR heads, immediate stack bases and merge commits.
