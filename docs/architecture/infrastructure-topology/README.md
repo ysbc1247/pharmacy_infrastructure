@@ -370,6 +370,25 @@ Every architecture change must update Mermaid nodes and edges from source, keep 
 
 ## Optional UAT boundary
 
+```mermaid
+flowchart LR
+  workflow["Protected infrastructure workflow"] --> operator["One-off UAT operator"]
+  workflow --> recovery["One-time main recovery"]
+  registry["Operator ECR / five versions"] --> operator
+  operator --> mainDb["Main database / fenced read"]
+  operator --> candidate["Candidate and active UAT databases"]
+  operator --> mainFiles["Main EFS access point / read only"]
+  operator --> uatFiles["UAT generation access point / read-write"]
+  operator --> evidence["Existing S3 and KMS / aggregate evidence"]
+  operator --> parameters["Standard SSM / runtime and generation credentials"]
+  operator --> capacity["RDS CloudWatch capacity metrics"]
+  operator --> stop["One-time UAT stop"]
+  operator --> uatService["UAT ECS service / zero or one task"]
+  stop --> uatService
+  recovery --> mainService["Main ECS service"]
+  migration["One-off main migration / shared database lock"] --> mainDb
+```
+
 The one-off operator in `uat_operator.tf` uses a separate immutable ECR repository retaining five versions, the existing backend secret for maintenance, generation-scoped Standard SSM parameters, and aggregate verification manifests under `prototype/uat/` in the existing encrypted state bucket. It shares the UAT network/security group; main EFS is mounted read-only and the candidate access point read-write. The filesystem policy denies unrelated/anonymous principals, unencrypted access, main/UAT cross-access-point mounts, and operator writes outside its candidate. The operator reads RDS CloudWatch capacity metrics before clone/start. `uat_main_migration.tf` adds a separate bounded owner-credential task with no application AWS permissions. All application containers use runtime credentials after staged main enforcement. No standing operator service is created.
 
 The protected infrastructure workflow owns clone, promote, rollback, start and stop. Backend UAT delivery can publish only images; frontend UAT delivery can publish only the Amplify `uat` branch. Main migrations and all UAT operations share one PostgreSQL advisory lock. The independent main recovery role can restore only main desired count; the independent stop role can stop only UAT. These roles are deliberately separate. Bootstrap may enable UAT declarations before main role enforcement, but startup checks the actual main deployment and refuses an owner-credential runtime.
