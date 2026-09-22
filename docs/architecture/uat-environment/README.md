@@ -313,6 +313,7 @@ The planning milestone is `docs/uat-environment-plan` → `main`. Implementation
 | Mobile `feat/uat-app-status` | `feat/uat-app-variant` | Visible UAT banner, safe-area handling and honest offline messages |
 | Mobile `feat/uat-testflight-delivery` | `feat/uat-app-status` | Dedicated UAT build/upload workflow with explicit app-ID/bundle/channel guards and no App Review dispatch |
 | Mobile `test/uat-app-isolation` | `feat/uat-testflight-delivery` | Main/UAT coexistence, offline/API isolation, OTA separation, submission guard tests and docs/rules |
+| Mobile `fix/uat-release-dependencies` | `test/uat-app-isolation` | Compatible XML/YAML security patches, unchanged audit policy, repeatable native simulator build and login evidence |
 
 Split non-trivial client API wiring, UI, styling, tests and docs further if implementation scope requires it; do not flatten the stacks. Update each affected repository's AGENTS and durable implementation documentation as the corresponding behavior is introduced. Keep generated secret/data artifacts out of these stacks. Merge only on an explicit merge instruction, tip to base with merge commits and fresh full-SHA guards.
 
