@@ -1,5 +1,7 @@
 # Documentation
 
+- [UAT platform operations](implementations/uat-platform/README.md): isolated operator, snapshot parity, role cutover, bounded start/stop, recovery and retained-generation rollback; live delivery evidence remains separate.
+
 - [UAT environment implementation plan](architecture/uat-environment/README.md): proposed exact logical clone on the existing RDS, on-demand isolated API, UAT subdomain, separate TestFlight app, cost model, dependency stacks, and acceptance gates; not deployed.
 
 - [Prototype platform architecture](architecture/prototype-platform/README.md): low-cost service choices, trust boundaries, ECR delivery, `pharm-note.com` plus `dapharm.pharm-note.com` Route 53/ACM boundaries, and deliberate omissions.

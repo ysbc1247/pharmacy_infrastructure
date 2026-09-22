@@ -370,4 +370,8 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 
 ## 선택적 UAT 경계
 
+`uat_operator.tf`의 일회성 운영 태스크는 최근 5개 버전을 보관하는 별도 불변 ECR 저장소, 유지보수용 기존 백엔드 보안 암호, 세대별 Standard SSM 파라미터, 기존 암호화 상태 버킷의 `prototype/uat/` 집계 검증 매니페스트를 사용한다. UAT 네트워크·보안 그룹을 공유하며 main EFS는 읽기 전용, 후보 접근점은 읽기·쓰기로 마운트한다. 파일 시스템 정책은 무관한 역할·익명 주체, 비암호화 접근, main/UAT의 다른 접근점 마운트, 운영 태스크의 후보 외부 쓰기를 거부한다. 복제·시작 전 RDS CloudWatch 용량 지표를 확인한다. `uat_main_migration.tf`는 애플리케이션 AWS 권한이 없는 별도의 실행 시간 제한 소유자 자격 증명 태스크를 추가한다. main 권한 전환 이후 모든 애플리케이션 컨테이너는 실행 전용 자격 증명을 사용한다. 상시 운영 태스크 서비스는 생성하지 않는다.
+
+보호된 인프라 워크플로가 복제·승격·롤백·시작·종료를 소유한다. 백엔드 UAT 배포는 이미지만, 프런트엔드 UAT 배포는 Amplify `uat` 브랜치만 게시할 수 있다. main 마이그레이션과 모든 UAT 작업은 하나의 PostgreSQL advisory lock을 공유한다. 독립적인 main 복구 역할은 main의 desired count만 복구하며 자동 종료 역할은 UAT만 종료한다. 두 역할을 분리한다. 초기 리소스 생성은 main 권한 전환 전에 가능하지만 UAT 시작은 실제 main 배포 상태를 검증하고 소유자 자격 증명이 남은 런타임을 거부한다.
+
 `uat.tf`, `uat_domains.tf`, `uat_deployment_iam.tf`는 `uat.pharm-note.com`의 Amplify `uat` 브랜치와 `uat-api.pharm-note.com`의 별도 HTTP API를 조건부로 구성한다. 기존 VPC Link, ECS 클러스터와 비공개 네임스페이스를 공유하며 별도 `backend-uat` 서비스만 연결한다. 0.5 vCPU/1 GiB 서비스의 초기 태스크 수는 0이다. 데이터베이스는 기존 RDS 호스트의 동일한 5432 포트에 있는 `pharmnote_uat`를 사용한다. EFS는 `/uat/<clone-id>`와 UID/GID 10002의 전용 접근점을 사용한다. 선택된 복제 세대만 마운트하고 접근을 허용한다. 자동 종료 역할은 UAT 서비스만 수정할 수 있다. Standard SSM 파라미터 값은 Terraform 외부에서 관리한다. 이 설명은 코드 구성의 의미이며 실제 배포 완료 증거가 아니다.
