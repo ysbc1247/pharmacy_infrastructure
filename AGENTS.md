@@ -138,3 +138,5 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 - After ECS reports main stopped, wait at most 60 seconds for every other source client to disconnect while holding the source write fence. ECS running counts can reach zero before graceful task shutdown closes its pool. Never ignore or terminate remaining clients; fail closed at the drain deadline.
 
 - Schema hashing may normalize only PostgreSQL's equivalent placement of the lossless cast from a literal unbounded-varchar array to text array. Preserve literal values/order, bounded casts, all other SQL, strings and function bodies; never ignore constraint or index differences broadly. Include real dump/restore coverage and negative canonicalization tests.
+
+- Bind Spring Boot Hikari settings using canonical environment names: `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE`, `MINIMUMIDLE`, `CONNECTIONTIMEOUT`, and `CONNECTIONINITSQL` (with the same prefix). Do not insert underscores inside a property name; verify the exact task environment against a real restricted-role application startup and PostgreSQL session settings.
