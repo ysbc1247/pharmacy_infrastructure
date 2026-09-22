@@ -1,5 +1,7 @@
 # UAT environment implementation plan
 
+Implementation companion: [UAT platform operations](../../implementations/uat-platform/README.md) records the executable workflow, current limits and verification evidence. The dated discovery below is the planning baseline; it is not a statement that these resources are already deployed. The implemented operator uses its own five-version storage-only ECR repository, while application images reuse the backend repository. This preserves application rollback images without a new fixed infrastructure charge.
+
 Status: **proposed architecture; not provisioned or deployed**. Prepared on 2026-09-22, Asia/Seoul, from current remote `main` revisions, live read-only AWS inventory, PostgreSQL catalog queries, and official provider documentation. This document is the planning deliverable. It does not authorize or report a Terraform apply, database copy, release, or App Store submission.
 
 ## 1. Decision and requirements
@@ -290,11 +292,11 @@ Official pricing references: [Amplify](https://aws.amazon.com/amplify/pricing/),
 
 ## 8. Implementation milestones and PR dependency plan
 
-This planning PR is one documentation milestone: `docs/uat-environment-plan` → `main`. No implementation branches or resources have been created. The future implementation is multi-repository and must be sharded before edits. Each repository has its own stack; cross-repository dependencies are delivery gates, not invalid cross-repository PR bases.
+The planning milestone is `docs/uat-environment-plan` → `main`. Implementation proceeds in the following repository-local stacks; cross-repository dependencies are delivery gates, not cross-repository PR bases. Branch creation and passing local checks are not resource-provisioning evidence.
 
 | Repository / branch | Immediate PR target | Success criterion |
 | --- | --- | --- |
-| Infrastructure `feat/uat-platform-foundation` | Updated `main` containing this plan | Conditional UAT network/service/API/Amplify/IAM/storage declarations; zero new RDS/zone/NAT/ALB; normally stopped task |
+| Infrastructure `feat/uat-platform-foundation` | `docs/uat-environment-plan` | Conditional UAT network/service/API/Amplify/IAM/storage declarations; zero new RDS/zone/NAT/ALB; normally stopped task |
 | Infrastructure `feat/uat-clone-lifecycle` | `feat/uat-platform-foundation` | Guarded clone/verify/promote/rollback commands and expiry-controlled start/stop; all destructive targets explicit |
 | Infrastructure `test/uat-platform-isolation` | `feat/uat-clone-lifecycle` | Terraform mock tests and operator failure tests: no main replacement, no wrong-target restore, protected stop scope |
 | Infrastructure `docs/uat-platform-operations` | `test/uat-platform-isolation` | Both existing topology languages and both cost ledgers synchronized; implementation runbook and repository rules agree |
@@ -302,11 +304,14 @@ This planning PR is one documentation milestone: `docs/uat-environment-plan` →
 | Backend `feat/uat-runtime-guards` | `feat/uat-database-role-contract` | Fixed-environment startup checks, copied-token cutoffs, tester access, safe delivery adapters, maintenance fence and signature-copy contract |
 | Backend `test/uat-runtime-isolation` | `feat/uat-runtime-guards` | Real PostgreSQL cross-database, RLS, token, signature and side-effect tests with duplicate tenant/user IDs |
 | Backend `docs/uat-runtime-contract` | `test/uat-runtime-isolation` | Runtime/migration/deployment contract and AGENTS rules; exact file/command ownership |
+| Backend `feat/uat-runtime-delivery` | `docs/uat-runtime-contract` | Explicit bounded main migration task; tested/scanned UAT image publishing without service mutation |
+| Backend `test/uat-delivery-guards` | `feat/uat-runtime-delivery` | Real restricted main/UAT application writes, database separation, tenant reset and maintenance-lock exclusion |
 | Frontend `feat/uat-web-configuration` | Updated `main` | UAT API/tenant mapping and protected `uat` deployment target; emitted bundle verification |
 | Frontend `feat/uat-web-status` | `feat/uat-web-configuration` | Visible environment/generation, honest offline state; application code separate from styling commits |
 | Frontend `test/uat-web-delivery` | `feat/uat-web-status` | Hostname, session, deep-link/CORS and target-isolation tests plus docs/rules |
-| Mobile `feat/uat-app-variant` | Updated `main` | Separate identity, storage, API, icon/name, runtime and update channel |
-| Mobile `feat/uat-testflight-delivery` | `feat/uat-app-variant` | Dedicated UAT build/upload workflow with explicit app-ID/bundle/channel guards and no App Review dispatch |
+| Mobile `feat/uat-app-variant` | Updated `main` | Separate identity, storage, API, name, runtime and update channel |
+| Mobile `feat/uat-app-status` | `feat/uat-app-variant` | Visible UAT banner, safe-area handling and honest offline messages |
+| Mobile `feat/uat-testflight-delivery` | `feat/uat-app-status` | Dedicated UAT build/upload workflow with explicit app-ID/bundle/channel guards and no App Review dispatch |
 | Mobile `test/uat-app-isolation` | `feat/uat-testflight-delivery` | Main/UAT coexistence, offline/API isolation, OTA separation, submission guard tests and docs/rules |
 
 Split non-trivial client API wiring, UI, styling, tests and docs further if implementation scope requires it; do not flatten the stacks. Update each affected repository's AGENTS and durable implementation documentation as the corresponding behavior is introduced. Keep generated secret/data artifacts out of these stacks. Merge only on an explicit merge instruction, tip to base with merge commits and fresh full-SHA guards.
@@ -314,11 +319,11 @@ Split non-trivial client API wiring, UI, styling, tests and docs further if impl
 ### Execution order and rollback checkpoints
 
 1. Implement and locally validate role/grant changes and UAT guard contracts; keep UAT disabled. Rehearse clone and file handling against an isolated local test instance using the registered project ports only.
-2. Review the Terraform plan and exact privilege transition. Preserve main resource addresses and deny unexpected replacements. Apply only through the explicit protected apply action.
-3. Prove main still functions with restricted runtime credentials and the maintenance control; retain a tested rollback task/credential mapping. Changes to main authorization require a specific deployment checkpoint, not an incidental clone side effect.
-4. Provision UAT metadata/resources at desired count zero and create restricted identities. Do not publish UAT data access yet.
+2. Review the Terraform plan and exact privilege transition. Preserve main resource addresses and deny unexpected replacements. Apply only through the explicit protected apply action, initially with UAT enabled and main enforcement disabled.
+3. Provision UAT metadata/resources at desired count zero. Run `prepare-main-role` to create restricted main credentials, deploy the explicit backend migration entry point, then enable main runtime enforcement and deploy that runtime configuration.
+4. Prove main still functions with restricted credentials and the maintenance control; retain the prior task/credential mapping. Changes to main authorization require a specific deployment checkpoint. UAT clone/start verify the actual stable restricted main deployment.
 5. Execute the full baseline clone and file verification; publish the exact clone manifest only after all comparisons pass.
-6. Start a bounded UAT session, run candidate migrations explicitly, deploy pinned API/web candidates, and verify cross-client effects. Route traffic only after UAT readiness passes.
+6. Promote the verified exact baseline, start a bounded UAT session, deploy matching pinned API/web artifacts, and verify cross-client effects. This first release preserves main's exact schema; a future UAT schema-evolution job requires its own explicit implementation and approval scope. Route traffic only after UAT readiness passes.
 7. Register/configure the Apple UAT app, build and upload its exact candidate, verify processing/tester installation, and capture physical-device evidence.
 8. Complete the acceptance matrix, retain rollback evidence, and stop the UAT task at session end. Promote code to main through the normal reviewed delivery process; never copy modified UAT business data back into main.
 
