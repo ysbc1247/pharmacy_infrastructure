@@ -132,3 +132,5 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 - Authenticate unattended UAT operator image operations with masked, job-scoped ECR auth in a private temporary Docker config and always remove it. Do not use `docker login`, which can invoke the interactive macOS Keychain helper on the self-hosted runner.
 
 - Configure the pinned Docker Buildx action after setting the isolated Docker config, and build operator images explicitly for `linux/amd64` with `--load` before local scanning. Never fall back to the legacy Docker builder on the ARM64 runner.
+
+- Declare the operator's `/tmp` volume in its Dockerfile with UID/GID 10002 ownership and mode 0700 so ECS initializes the matching ephemeral mount for the non-root user. Rehearse with a read-only root and the image-declared volume; a permissive local tmpfs override hides Fargate permission failures.
