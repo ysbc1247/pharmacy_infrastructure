@@ -426,8 +426,16 @@ run "uat_runtime_and_maintenance_permissions" {
     error_message = "UAT application secrets must come only from the active generation."
   }
   assert {
-    condition     = one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE"]) == "2" && one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "INVITATION_PROVIDER"]) == "unconfigured"
+    condition     = one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE"]) == "2" && one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == "INVITATION_PROVIDER"]) == "unconfigured"
     error_message = "UAT must limit its database pool and disable real invitation delivery."
+  }
+  assert {
+    condition = alltrue([for key, value in {
+      SPRING_DATASOURCE_HIKARI_MINIMUMIDLE       = "0"
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT = "5000"
+      SPRING_DATASOURCE_HIKARI_CONNECTIONINITSQL = "SET statement_timeout = '15s'; SET lock_timeout = '2s'; SET idle_in_transaction_session_timeout = '30s'"
+    } : one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == key]) == value])
+    error_message = "Use Spring Boot environment binding names without word-separating underscores inside Hikari property names."
   }
   assert {
     condition     = one([for item in local.backend_environment : item.value if item.name == "SPRING_LIQUIBASE_ENABLED"]) == "false" && length([for item in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets : item if startswith(item.name, "DB_MIGRATION_")]) == 0
