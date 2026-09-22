@@ -11,6 +11,9 @@ RUN apk upgrade --no-cache \
 COPY scripts/uat/requirements.lock /opt/uat/requirements.lock
 RUN /opt/uat-venv/bin/pip install --no-cache-dir -r /opt/uat/requirements.lock
 COPY scripts/uat/*.py /opt/uat/
+# ECS copies this directory's ownership into its matching ephemeral bind mount.
+RUN chown operator:operator /tmp && chmod 0700 /tmp
+VOLUME ["/tmp"]
 ENV PATH="/opt/uat-venv/bin:${PATH}" \
     PGSSLROOTCERT=/etc/ssl/certs/rds-global-bundle.pem \
     PGSSLMODE=verify-full \
