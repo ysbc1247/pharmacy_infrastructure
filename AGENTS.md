@@ -130,3 +130,5 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 - Validate both disabled and enabled UAT Terraform plans, scan enabled declarations with `scripts/uat/tests/security.tfvars`, and run operator failure tests plus the no-host-port PostgreSQL clone rehearsal before publishing lifecycle changes. The synthetic operator owner must have CREATEDB/CREATEROLE without superuser or BYPASSRLS. Preserve the two-connection UAT pool and bounded query/lock/idle-transaction timeouts.
 
 - Authenticate unattended UAT operator image operations with masked, job-scoped ECR auth in a private temporary Docker config and always remove it. Do not use `docker login`, which can invoke the interactive macOS Keychain helper on the self-hosted runner.
+
+- Configure the pinned Docker Buildx action after setting the isolated Docker config, and build operator images explicitly for `linux/amd64` with `--load` before local scanning. Never fall back to the legacy Docker builder on the ARM64 runner.
