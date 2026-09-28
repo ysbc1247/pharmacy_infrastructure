@@ -1,9 +1,12 @@
 # SES production-access request draft
 
-**Prepared, not submitted.** Region: `ap-northeast-2`. Account: `876340401311`.
+**Deferred by the user on 2026-09-29; prepared, not submitted.** The user chose
+to release the validated application fixes and keep the current invitation
+process. This draft does not authorize an AWS request or permission change.
+Region: `ap-northeast-2`. Account: `876340401311`.
 Mail type: `TRANSACTIONAL`. Website: `https://pharm-note.com`.
-Requested contact language: English. Additional contact address must be
-selected by the operator; no recipient or support address is inferred.
+Requested contact language: English. The user selected a private address for
+AWS contact and feedback ownership; retain it only in private operator input.
 
 ## Draft use-case description
 
@@ -27,15 +30,21 @@ per-user invitation rate limits. The operator must complete the recipient
 request/consent, feedback monitoring and volume details below before this
 draft can be submitted as a production-access request.
 
-## Facts requiring operator confirmation
+## Confirmed inputs and remaining facts
+
+The user estimates **at most 100 invitations per month** and selected the same
+private address for AWS contact and bounce/complaint ownership. These inputs
+do not establish recipient consent or a working feedback route.
+
+Before any future submission, confirm:
 
 - How each invited person explicitly requests or agrees to receive the
   invitation, including invitations entered by an administrator.
 - The monitored bounce/complaint destination, responsible operator and actual
   response/suppression process. Enabled forwarding alone is not evidence of
   a working inbox or monitoring.
-- Expected daily/monthly invitation volume and peak send rate.
-- Contact address for AWS review and any existing case visible in the console.
+- Expected daily distribution and peak send rate within the monthly estimate.
+- Any existing case visible in the console.
 
 Do not replace these missing facts with assumed processes or numerical
 estimates. [AWS's production-access procedure](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)

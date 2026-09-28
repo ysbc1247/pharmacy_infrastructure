@@ -2,6 +2,8 @@
 
 Status: SES infrastructure and the verified-recipient sandbox IAM correction were applied on 2026-08-29. That delivery established provider acceptance for the mailbox simulator and one verified Gmail recipient, user-confirmed inbox receipt, and account activation. It did not enable arbitrary recipients. The 2026-09-29 read-only [QA-55 investigation](../../operations/invitation-delivery/README.md) confirms that SES remains sandboxed and the deployed task role still permits only the existing verified mailbox and simulator; the reported recipient failed with `ses_accessdeniedexception`. General invitation delivery remains blocked pending separately approved provider remediation and delivery acceptance.
 
+On 2026-09-29 the user explicitly authorized release of the validated application fixes while deferring QA-55 delivery and SES production access. The current invitation process and AWS permissions remain unchanged. This release waiver is not a delivery pass; the investigation and unsubmitted request draft remain a deferred operational follow-up.
+
 ## 2026-08-29 pre-apply live audit (historical)
 
 Read-only production checks confirm the apply boundary is still open:

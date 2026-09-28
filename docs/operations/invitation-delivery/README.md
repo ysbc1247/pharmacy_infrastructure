@@ -15,6 +15,13 @@ recipient verification message, invitation email, IAM update, Terraform apply,
 or production account mutation was performed for this investigation. Delivery
 and inbox receipt remain unverified for the reported recipient.
 
+On **2026-09-29**, the user explicitly chose **“Release validated fixes; defer
+QA-55 delivery”**, retained the current invitation process and deferred SES
+production access. The validated application fixes and this diagnostic
+documentation may proceed through release. This is a waiver of the delivery
+gate for that release, not a delivery pass or QA-55 completion. All operational
+steps below remain deferred and require separate authorization.
+
 ## Observed evidence
 
 | Boundary | Read-only result |
@@ -30,6 +37,24 @@ and inbox receipt remain unverified for the reported recipient.
 | SES review metadata | Mail type, website and review details are null in `GetAccount`. This does not prove that no console-only support case exists. |
 | Support case discovery | `DescribeCases` returned `SubscriptionRequiredException`; case status is unavailable through this API. |
 | Bounce/complaint settings | Account suppression reasons include `BOUNCE` and `COMPLAINT`; identity feedback forwarding is enabled; no identity configuration set is attached. Monitoring ownership and a working feedback inbox have not been verified. |
+
+A follow-up read-only audit found no identity SNS notification topics, no SES
+configuration sets and no SNS topics in Seoul. The application supplies only
+`FromEmailAddress` and does not set `FeedbackForwardingEmailAddress`; the
+existing feedback path therefore falls back to `invite@pharm-note.com`.
+The custom MAIL FROM domain is not a monitored mailbox or a Gmail forwarder.
+The user designated one private address for AWS contact and feedback ownership
+and estimated at most 100 invitations per month. No working route to that
+inbox, recipient-consent procedure or actual feedback handling has been
+established. Keep the address outside Git.
+
+If this work resumes, a same-region SNS Standard topic attached to both bounce
+and complaint notifications is one option that does not require application
+sender changes. It needs an exact-identity SES publish policy and an email
+subscription confirmed by the mailbox owner. This is a proposal only: no topic,
+subscription, verification message or configuration change was created. See
+[SES feedback destinations](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html)
+and [SES SNS notifications](https://docs.aws.amazon.com/ses/latest/dg/configure-sns-notifications.html).
 
 The database query ran with `default_transaction_read_only=on`, an explicit
 `BEGIN READ ONLY`, a ten-second statement timeout, and `ROLLBACK`. It selected
@@ -125,6 +150,7 @@ After the selected provider action and apply are separately authorized:
   retry semantics on synthetic local data, including preservation of the same
   user after a delivery failure.
 - Do not mark QA-55 complete until these required delivery outcomes exist.
+  The user's 2026-09-29 release waiver preserves this deferred acceptance row.
 
 If unexpected recipients become permitted, restore the prior exact sandbox
 recipient policy through a reviewed plan and authorized apply. Preserve every
