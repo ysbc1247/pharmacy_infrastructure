@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-Status: source-backed documentation of the committed prototype architecture as of 2026-08-28.
+Status: source-backed documentation of the committed prototype architecture as of 2026-09-29.
 
 This document is the complete visual map of the Terraform in `bootstrap/` and `environments/prototype/`. It describes configured architecture, not proof that the resources are currently deployed. The [platform decision](../prototype-platform/README.md) explains why these services were selected, the [deployment runbook](../../implementations/prototype-deployment/README.md) explains how to operate them, and the [cost ledger](../../operations/infrastructure-costs/README.md) records their prices.
 
@@ -69,7 +69,7 @@ flowchart LR
     apiGateway -->|"Writes access logs"| apiLogs
     signatures -.->|"Automatic backups"| backups
     ecsBackend -.->|"HTTPS egress"| dependencies
-    ecsBackend -->|"Task-role-authorized send"| ses
+    ecsBackend -.->|"Default SES: task-role send"| ses
     ses -.->|"Authenticated invitation"| recipient
 
     style client fill:#C2E5FF,stroke:#3DADFF
@@ -83,7 +83,7 @@ The browser receives the static Vite SPA from Amplify. Extensionless client-side
 
 The Spring Boot container runs on port `8080`, reads PostgreSQL over `5432`, mounts the encrypted EFS access point at `/var/lib/pharmnote/private-data` over `2049`, reads four values from one Secrets Manager secret through the execution role, and writes application logs with the `awslogs` driver. API Gateway writes structured access logs separately. Both log groups retain data for 14 days.
 
-When the custom domain is enabled, the backend sends activation invitations through the Terraform-managed SES domain identity. Its task role can call only `ses:SendEmail` on that exact sender identity and, while the account is sandboxed, exact verified-recipient identity ARNs. The policy also constrains the sender and recipients; no wildcard SES resource is used. Terraform injects the verified sender address, while the same-account application request deliberately omits delegation-only SES v2 `FromEmailAddressIdentityArn`. The sender is `invite@pharm-note.com`, and the activation link targets the Dapharm company hostname. SES delivery is outbound only; recipient mailbox hosting and inbound mail remain external.
+With the default SES provider and custom domain enabled, the backend sends activation invitations through the Terraform-managed SES domain identity. Its task role can call only `ses:SendEmail` on that exact sender identity and, while the account is sandboxed, exact verified-recipient identity ARNs. The policy also constrains the sender and recipients; no wildcard SES resource is used. Terraform injects the verified sender address, while the same-account application request deliberately omits delegation-only SES v2 `FromEmailAddressIdentityArn`. The sender is `invite@pharm-note.com`, and the activation link targets the Dapharm company hostname. SES delivery is outbound only; recipient mailbox hosting and inbound mail remain external.
 
 Authorized local database clients use `scripts/rds-tunnel.sh` to open an IAM-authenticated Systems Manager session to the task's non-essential `rds-tunnel` sidecar. ECS Exec requires a writable container root filesystem, so the application backend remains read-only while the digest-pinned sidecar is writable and carries no application secrets or persistent mounts. Both containers share the task ENI and security group, allowing the sidecar to reach the private RDS endpoint over the existing TCP `5432` rule. The local client sees only `127.0.0.1:35432`; the password is read on demand from Secrets Manager and is never committed or printed by the tunnel workflow.
 
@@ -314,6 +314,27 @@ Amplify requires a `us-east-1` certificate for the `pharm-note.com` apex with `d
 
 SES uses a `pharm-note.com` domain identity with 2048-bit Easy DKIM. Route 53 publishes the three generated DKIM CNAME records, `bounce.pharm-note.com` MX/SPF records for the custom MAIL FROM domain, and `_dmarc.pharm-note.com` with monitoring policy `p=none`. MX failure rejects the message instead of falling back to the default SES MAIL FROM domain. While the account remains sandboxed, both protected GitHub environments provide the same JSON list of verified recipients; Terraform adds only those recipient identity ARNs and restricts `ses:Recipients`. The list returns to empty after production access is live. These records authenticate outbound invitation delivery; they do not create a mailbox.
 
+## Optional SMTP invitation path — 2026-09-29
+
+SES remains the default. Selecting SMTP retains the SES identity/DNS and, by default, the exact SES send grant during transition. The existing service stays on its deployed revision until the backend workflow renders the reviewed immutable image into the latest configured family revision and updates the service. Terraform registration alone does not cut over, and its `:bootstrap` image must never be run directly. Only an explicit post-acceptance `invitation_ses_send_enabled=false` removes the old grant; restore it before SES rollback.
+
+```mermaid
+flowchart LR
+    owner["Mailbox owner: private credential provisioning"]
+    smtpParams[("Two Standard SecureStrings: main/invitation-smtp")]
+    execution["Main ECS execution role: exact GetParameters"]
+    mainApp["Main backend: credential snapshot at task start"]
+    smtpProvider["External authenticated SMTP provider"]
+    smtpRecipient["Approved recipient mailbox"]
+    owner -.->|"Outside Terraform; default aws/ssm key"| smtpParams
+    smtpParams -->|"Two exact ARNs only"| execution
+    execution -->|"ECS secrets injection"| mainApp
+    mainApp -.->|"Selected TLS port: STARTTLS 587 or implicit 465"| smtpProvider
+    smtpProvider -.->|"Invitation delivery"| smtpRecipient
+```
+
+This opt-in path creates no mailbox or credential values in Terraform. Main egress permits only the selected SMTP port to public IPv4; backend certificate/hostname validation secures the configured provider. The exact paths are outside the UAT-operator-readable `/main/runtime/` prefix. UAT receives no credentials or SMTP egress and stays unconfigured; empty-domain mode rejects SMTP. Two secret values are supplied outside Terraform as Standard SecureStrings using the existing AWS-managed SSM key; no customer-managed key or Secrets Manager resource is added. The main execution-role grant precedes task-template registration. See the [SMTP operations guide](../../operations/invitation-smtp/README.md) for configuration, permission/cutover order and evidence boundaries.
+
 ## Terraform resource inventory
 
 | Layer | Terraform-managed resources | Placement or lifecycle |
@@ -335,6 +356,7 @@ SES uses a `pharm-note.com` domain identity with 2048-bit Easy DKIM. Route 53 pu
 | External mobile delivery | Expo EAS Build, Update, and Submit | Outside Terraform; consumes `mobile_api_base_url` |
 | Public DNS/TLS | Route 53 registration-created `pharm-note.com` zone reused by ID, two ACM certificates and validations, apex plus `dapharm.pharm-note.com` Amplify associations, `api.pharm-note.com` custom domain/mapping, A/AAAA aliases | Configured by default; company hostname may be disabled with an explicit empty `tenant_frontend_subdomain`; all custom resources are omitted by the empty-domain fallback |
 | Invitation email | SES v2 domain identity, Easy DKIM, custom MAIL FROM, three DKIM CNAME records, MAIL FROM MX/SPF, DMARC, ECS sender configuration, and temporary verified-recipient sandbox allowlist | Outbound invitations from `invite@pharm-note.com`; all resources and runtime values are omitted by the empty-domain fallback |
+| Optional SMTP invitations | Conditional main execution-role exact-parameter policy, selected-port egress, ECS SMTP configuration and two secret ARN references | External mailbox/provider and operator-created Standard SecureStrings; no Terraform credential values; SES grant retained until explicit post-cutover retirement; absent for UAT/no-domain |
 
 ## Explicitly absent from the architecture
 
@@ -361,7 +383,7 @@ If one of these components is introduced, update both topology documents, the pl
 | ECS runtime and IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
 | RDS, EFS, secrets, ECR, and Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | Public domains and certificates | [`domains.tf`](../../../environments/prototype/domains.tf) |
-| Invitation identity, authentication DNS, and send permission | [`email.tf`](../../../environments/prototype/email.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
+| Invitation identity, authentication DNS, and send permission | [`email.tf`](../../../environments/prototype/email.tf), [`invitation_smtp.tf`](../../../environments/prototype/invitation_smtp.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
 | Deployment roles and exported contracts | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
 | Private RDS operator access | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS access runbook](../../operations/rds-access/README.md) |
 | Plan, apply, lint, and security gates | [`.github/workflows/`](../../../.github/workflows/) |

@@ -327,3 +327,14 @@ UAT creates no additional RDS, NAT gateway, load balancer, hosted zone, customer
 Observed at 2026-09-22 14:29 UTC: one private RDS still has 20 GiB allocated; active UAT uses 20,682,431 logical database bytes and the quarantined candidate 20,649,663 bytes. Five operator image manifests sum to 318,228,479 bytes; shared layers mean this is not billed unique storage. Existing EFS signatures, logs, build runs, transient operator/migration/application tasks and requests remain usage charges. Cost Explorer was not queried and no exact final bill is claimed. See [observed inventory](../../implementations/uat-platform/evidence/shared-resources.json).
 
 The seven recent stopped operator tasks retained by ECS ran for a summed 850.078 seconds, spanning starts/stops from 22:41:58 to 23:29:25 KST. This is a bounded observed subset and execution time, not a complete billed-duration total; app and migration usage is separate.
+
+
+## Optional SMTP preparation — 2026-09-29
+
+The SMTP path references two operator-created **Standard SecureString** parameters with the existing AWS-managed `aws/ssm` key. [Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/) rechecked 2026-09-29 lists no additional charge for Standard parameters or standard-throughput interactions. This adds no per-secret subscription or customer-managed-key monthly fee. KMS request charges can apply to SecureString encryption/decryption, and existing compute, logging and network usage remain metered; see [SecureString encryption](https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html). No higher-throughput or Advanced tier is requested.
+
+The owner selected an existing Gmail account with at most 100 invitations/month; this preparation purchases no mailbox or provider subscription. Provider terms/limits remain external, and the volume is an operating estimate, not measured usage. SMTP sends do not incur SES outbound-message charges; retained SES identity/DNS and compatibility IAM add no new fixed resource. No SNS, Secrets Manager secret, customer-managed key, RDS, NAT, task capacity or standing service is added. The private address/password remain outside Git. No live configuration changed, so no new observed charge is claimed and Cost Explorer was not queried.
+
+| Change date | Evidence state | Added behavior | Cost effect |
+| --- | --- | --- | --- |
+| 2026-09-29 | Configured and locally tested; not applied | Optional SMTP, two exact Standard SecureString references, selected TLS egress; retain SES grant through cutover | No new fixed AWS or purchased mailbox charge; existing/request/network usage remains metered; no actual invoice claimed. [Feature PR #93](https://github.com/ysbc1247/pharmacy_infrastructure/pull/93), official SSM pricing checked 2026-09-29 |
