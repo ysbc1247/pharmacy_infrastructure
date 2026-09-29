@@ -22,6 +22,10 @@ documentation may proceed through release. This is a waiver of the delivery
 gate for that release, not a delivery pass or QA-55 completion. All operational
 steps below remain deferred and require separate authorization.
 
+## Subsequent SMTP preparation — 2026-09-29
+
+After the release waiver, the user selected their existing Gmail account for authenticated SMTP and created an app password. The private address and password remain outside this repository. The [SMTP operations guide](../invitation-smtp/README.md) defines exact operator-created Standard SecureString references, protected configuration, ordered cutover and separate delivery acceptance. Subsequent user provisioning is confirmed by version 1 Standard SecureString metadata only; the corrected remote-state proposal is verified, while runtime change and delivery remain unperformed. The SES evidence below remains a dated diagnosis of the former path; production access and SNS proposals remain deferred. QA-55 is not complete.
+
 ## Observed evidence
 
 | Boundary | Read-only result |

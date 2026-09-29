@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-상태: 2026-08-28 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
+상태: 2026-09-29 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
 
 이 문서는 `bootstrap/`과 `environments/prototype/`의 Terraform 전체를 시각적으로 설명합니다. 구성된 아키텍처를 나타내며, 해당 리소스가 현재 배포되어 있다는 증거는 아닙니다. 서비스 선정 이유는 [플랫폼 결정 문서](../prototype-platform/README.md), 운영 방법은 [배포 런북](../../implementations/prototype-deployment/README.md), 비용은 [비용 원장](../../operations/infrastructure-costs/README.ko.md)에서 확인합니다.
 
@@ -69,7 +69,7 @@ flowchart LR
     apiGateway -->|"액세스 로그 기록"| apiLogs
     signatures -.->|"자동 백업"| backups
     ecsBackend -.->|"HTTPS 송신"| dependencies
-    ecsBackend -->|"Task role로 승인된 발송"| ses
+    ecsBackend -.->|"기본 SES: task role 발송"| ses
     ses -.->|"인증된 초대"| recipient
 
     style client fill:#C2E5FF,stroke:#3DADFF
@@ -83,7 +83,7 @@ flowchart LR
 
 Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽고 쓰며, 암호화된 EFS access point를 `2049`로 `/var/lib/pharmnote/private-data`에 마운트합니다. Execution role을 통해 Secrets Manager의 secret 하나에서 값 4개를 읽고, `awslogs` driver로 애플리케이션 로그를 기록합니다. API Gateway access log는 별도 log group에 구조화되어 저장됩니다. 두 log group의 보존 기간은 모두 14일입니다.
 
-Custom domain이 활성화되면 backend는 Terraform이 관리하는 SES domain identity로 activation 초대를 발송합니다. Task role은 정확한 발신자 identity와 account가 sandbox 상태인 동안의 정확한 검증 수신자 identity ARN에 대해서만 `ses:SendEmail`을 호출할 수 있습니다. Policy는 발신자와 수신자도 제한하며 wildcard SES resource를 사용하지 않습니다. Terraform은 검증된 발신자 주소를 주입하고, 같은 계정에서 보내는 애플리케이션 요청은 위임 전용 SES v2 `FromEmailAddressIdentityArn`을 의도적으로 생략합니다. 발신자는 `invite@pharm-note.com`이고 activation link는 Dapharm 회사 hostname을 대상으로 합니다. SES는 outbound 전달만 담당하며 수신자 mailbox hosting과 inbound mail은 외부에 남습니다.
+기본 SES provider와 custom domain이 활성화되면 backend는 Terraform이 관리하는 SES domain identity로 activation 초대를 발송합니다. Task role은 정확한 발신자 identity와 account가 sandbox 상태인 동안의 정확한 검증 수신자 identity ARN에 대해서만 `ses:SendEmail`을 호출할 수 있습니다. Policy는 발신자와 수신자도 제한하며 wildcard SES resource를 사용하지 않습니다. Terraform은 검증된 발신자 주소를 주입하고, 같은 계정에서 보내는 애플리케이션 요청은 위임 전용 SES v2 `FromEmailAddressIdentityArn`을 의도적으로 생략합니다. 발신자는 `invite@pharm-note.com`이고 activation link는 Dapharm 회사 hostname을 대상으로 합니다. SES는 outbound 전달만 담당하며 수신자 mailbox hosting과 inbound mail은 외부에 남습니다.
 
 권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
@@ -314,6 +314,27 @@ Amplify에는 `pharm-note.com` apex와 subject alternative name `dapharm.pharm-n
 
 SES는 2048-bit Easy DKIM이 설정된 `pharm-note.com` domain identity를 사용합니다. Route 53은 생성된 DKIM CNAME record 3개, custom MAIL FROM domain용 `bounce.pharm-note.com` MX/SPF record, monitoring policy `p=none`인 `_dmarc.pharm-note.com`을 공개합니다. MX 실패 시 기본 SES MAIL FROM으로 fallback하지 않고 message를 거부합니다. Account가 sandbox 상태인 동안 두 protected GitHub environment는 동일한 검증 수신자 JSON 목록을 제공하고, Terraform은 그 수신자 identity ARN만 추가해 `ses:Recipients`를 제한합니다. Production access가 활성화되면 목록을 다시 비웁니다. 이 record는 outbound 초대 전달을 인증하지만 mailbox를 만들지는 않습니다.
 
+## 선택적 SMTP 초대 경로 — 2026-09-29
+
+기본 provider는 SES다. SMTP를 선택해도 SES identity/DNS를 유지하고 전환 중에는 정확한 SES 발송 권한도 기본으로 유지한다. 백엔드 workflow가 검증된 최신 family 설정에 검토한 immutable image를 넣고 service를 갱신할 때까지 기존 배포 revision은 바뀌지 않는다. Terraform 등록만으로 전환되지 않으며 `:bootstrap` image를 직접 실행하면 안 된다. 전달 검증 후 명시적으로 `invitation_ses_send_enabled=false`를 설정할 때만 기존 권한을 제거하고, SES rollback 전에 먼저 복구한다.
+
+```mermaid
+flowchart LR
+    owner["메일함 소유자: 비공개 자격 증명 등록"]
+    smtpParams[("Standard SecureString 2개: main/invitation-smtp")]
+    execution["Main ECS execution role: 정확한 GetParameters"]
+    mainApp["Main backend: task 시작 시 자격 증명 복사"]
+    smtpProvider["외부 인증 SMTP provider"]
+    smtpRecipient["승인된 수신자 메일함"]
+    owner -.->|"Terraform 외부; 기본 aws/ssm key"| smtpParams
+    smtpParams -->|"정확한 ARN 2개만"| execution
+    execution -->|"ECS secrets 주입"| mainApp
+    mainApp -.->|"선택된 TLS port: STARTTLS 587 또는 implicit 465"| smtpProvider
+    smtpProvider -.->|"초대 전달"| smtpRecipient
+```
+
+이 선택적 경로는 Terraform에서 메일함이나 자격 증명 값을 생성하지 않는다. Main egress는 선택한 SMTP port만 public IPv4로 허용하고 backend의 인증서/hostname 검증이 지정 provider 연결을 보호한다. 정확한 parameter 경로는 UAT operator가 읽을 수 있는 `/main/runtime/` prefix 밖에 있다. UAT에는 자격 증명이나 SMTP egress를 주지 않고 unconfigured를 유지하며 empty-domain mode는 SMTP를 거부한다. Secret 값 2개는 기존 AWS 관리 SSM key를 쓰는 Standard SecureString으로 Terraform 외부에서 등록한다. Customer-managed key나 Secrets Manager resource는 추가하지 않는다. Main execution-role 권한 부여가 task template 등록에 선행한다. 설정, 권한/전환 순서와 증거 경계는 [SMTP 운영 절차서](../../operations/invitation-smtp/README.md)를 따른다.
+
 ## Terraform 리소스 인벤토리
 
 | 계층 | Terraform 관리 리소스 | 배치 또는 수명 주기 |
@@ -335,6 +356,7 @@ SES는 2048-bit Easy DKIM이 설정된 `pharm-note.com` domain identity를 사�
 | 외부 모바일 전달 | Expo EAS Build, Update, Submit | Terraform 외부. `mobile_api_base_url` 사용 |
 | 퍼블릭 DNS/TLS | ID로 재사용하는 Route 53 등록 생성 `pharm-note.com` zone, ACM 인증서 2개와 validation, apex 및 `dapharm.pharm-note.com` Amplify association, `api.pharm-note.com` custom domain/mapping, A/AAAA alias | 기본 구성. 회사 hostname은 `tenant_frontend_subdomain`을 명시적으로 비워 끌 수 있고, 모든 custom resource는 empty-domain fallback에서 생략 |
 | 초대 이메일 | SES v2 domain identity, Easy DKIM, custom MAIL FROM, DKIM CNAME record 3개, MAIL FROM MX/SPF, DMARC, ECS 발신 설정, 임시 검증 수신자 sandbox allowlist | `invite@pharm-note.com`의 outbound 초대. Empty-domain fallback에서 모든 resource와 runtime 값 생략 |
+| 선택적 SMTP 초대 | 조건부 main execution-role exact-parameter policy, 선택 port egress, ECS SMTP 설정 및 secret ARN reference 2개 | 외부 mailbox/provider와 operator-created Standard SecureString. Terraform credential 값 없음. 명시적 전환 후 제거까지 SES 권한 유지. UAT/no-domain에서 없음 |
 
 ## 아키텍처에 명시적으로 없는 구성
 
@@ -361,7 +383,7 @@ Terraform이 만들지 않는 다음 항목은 다이어그램에도 의도적�
 | ECS runtime과 IAM | [`ecs.tf`](../../../environments/prototype/ecs.tf), [`ecs_iam.tf`](../../../environments/prototype/ecs_iam.tf) |
 | RDS, EFS, secret, ECR, Amplify | [`database.tf`](../../../environments/prototype/database.tf), [`storage.tf`](../../../environments/prototype/storage.tf), [`secrets.tf`](../../../environments/prototype/secrets.tf), [`ecr.tf`](../../../environments/prototype/ecr.tf), [`amplify.tf`](../../../environments/prototype/amplify.tf) |
 | 퍼블릭 domain과 certificate | [`domains.tf`](../../../environments/prototype/domains.tf) |
-| 초대 identity, 인증 DNS, 발송 permission | [`email.tf`](../../../environments/prototype/email.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
+| 초대 identity, 인증 DNS, 발송 permission | [`email.tf`](../../../environments/prototype/email.tf), [`invitation_smtp.tf`](../../../environments/prototype/invitation_smtp.tf), [`ecs.tf`](../../../environments/prototype/ecs.tf) |
 | Deployment role과 export 계약 | [`deployment_iam.tf`](../../../environments/prototype/deployment_iam.tf), [`outputs.tf`](../../../environments/prototype/outputs.tf) |
 | Private RDS 운영자 접근 | [`scripts/rds-tunnel.sh`](../../../scripts/rds-tunnel.sh), [RDS 접근 런북](../../operations/rds-access/README.md) |
 | Plan, apply, lint, security gate | [`.github/workflows/`](../../../.github/workflows/) |

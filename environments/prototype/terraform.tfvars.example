@@ -3,12 +3,22 @@ github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.action
 # Route 53 Domains creates and delegates the pharm-note.com hosted zone during
 # registration. Replace the empty review-only placeholder with that zone ID
 # before apply so Terraform reuses it instead of creating a duplicate zone.
-domain_name        = "pharm-note.com"
-route53_zone_id    = "" # Review only; set the registration-created zone ID before apply.
-frontend_subdomain = ""
+domain_name               = "pharm-note.com"
+route53_zone_id           = "" # Review only; set the registration-created zone ID before apply.
+frontend_subdomain        = ""
 tenant_frontend_subdomain = "dapharm"
-api_subdomain      = "api"
+api_subdomain             = "api"
 
 # While SES is sandboxed, list only addresses already verified in this AWS
 # account and region. Set this back to [] after production access is enabled.
 invitation_sandbox_recipient_addresses = []
+
+# Optional authenticated SMTP; SES remains the deployed/default provider.
+# Keep both protected environments aligned. Supply sender privately, not in Git.
+# Credentials are operator-created Standard SecureString references, never tfvars.
+invitation_provider         = "ses"
+invitation_ses_send_enabled = true # Retire only after SMTP service cutover/acceptance.
+invitation_from_address     = ""
+invitation_smtp_host        = ""
+invitation_smtp_port        = null # starttls -> 587; implicit -> 465.
+invitation_smtp_tls_mode    = "starttls"
