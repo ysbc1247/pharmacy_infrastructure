@@ -338,3 +338,15 @@ The owner selected an existing Gmail account with at most 100 invitations/month;
 | Change date | Evidence state | Added behavior | Cost effect |
 | --- | --- | --- | --- |
 | 2026-09-29 | Configured and locally tested; not applied | Optional SMTP, two exact Standard SecureString references, selected TLS egress; retain SES grant through cutover | No new fixed AWS or purchased mailbox charge; existing/request/network usage remains metered; no actual invoice claimed. [Feature PR #93](https://github.com/ysbc1247/pharmacy_infrastructure/pull/93), official SSM pricing checked 2026-09-29 |
+
+
+### SMTP infrastructure applied — 2026-09-29 15:13 KST
+
+The user provisioned the two Standard SecureString values and approved the existing-account SMTP path. [Apply 36529869791](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/36529869791) registered the new main task template, exact parameter-read IAM policy and TCP 587 egress. It added no standing capacity, paid mailbox subscription, Secrets Manager resource or customer-managed key. Existing service revision 85 remained at one healthy task; backend SMTP rollout and production delivery were still pending at this timestamp. The Standard SSM/no-fixed-fee assumptions above remain unchanged; encryption requests, network, compute and logs remain metered. No billing export was queried and no exact charge is claimed.
+
+| Change date | Evidence state | Added behavior | Cost effect |
+| --- | --- | --- | --- |
+| 2026-09-29 15:13 KST | Applied; template readiness verified, runtime adoption pending | Two operator-provisioned Standard SecureStrings, exact IAM read grant and SMTP egress; existing service unchanged | No additional fixed capacity/subscription; metered requests and existing usage remain. Infrastructure main `26c1af6b`, apply 36529869791. |
+
+
+At 2026-09-29 15:40 KST, [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669) had adopted SMTP as healthy revision 87 with desired/running count 1/1, and the bounded production invitation receipt/activation passed. Two real invitations were sent in total (one local and one production). No standing capacity or provider subscription was added, and no additional infrastructure apply retired SES permission. Existing metered usage remains; invoice amounts are unknown because billing was not queried.

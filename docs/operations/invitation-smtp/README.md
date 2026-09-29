@@ -1,6 +1,6 @@
 # Optional SMTP invitation delivery
 
-Status, 2026-09-29: implementation, local validation and a verified read-only remote-state proposal are ready. SES remains the default. The user privately provisioned both Standard SecureString credentials; metadata confirms version 1 at 14:40:05/06 KST, without reading decrypted values. No mailbox was created, no GitHub environment was changed, no Terraform apply or service cutover occurred, and no invitation was sent. QA-55 delivery remains deferred until the application sends to an approved recipient, receipt is confirmed and activation succeeds.
+Status, **2026-09-29 15:40 KST**: infrastructure apply, backend SMTP rollout and production delivery/activation acceptance have passed. The backend adopted configuration template 86 as healthy service revision **87** with its reviewed immutable image. The owner confirmed production inbox receipt and activation; the exact API record is `active` / `used`, with one delivery attempt, no error and a 172800-second invitation lifetime. Both authorized real invitations are consumed (one local, one production); no additional send is implied. SES permission remains available for rollback, and UAT isolation is preserved.
 
 The user selected their existing Gmail account and expects at most 100 invitations per month. The address is private operator input; it must never enter Git. The user created an app password and stored it privately; only parameter metadata was checked. There is no new mailbox subscription, DNS change, SNS setup or SES production-access request in this path. Gmail delivery limits and account restrictions still apply; the volume estimate is not a delivery guarantee.
 
@@ -8,7 +8,7 @@ The user selected their existing Gmail account and expects at most 100 invitatio
 
 Terraform supports `invitation_provider = "ses"` (default) or `"smtp"`. SMTP requires a nonempty domain so the existing HTTPS activation URL remains valid. The empty-domain fallback injects no invitation configuration and cannot select SMTP. UAT remains `unconfigured`, receives no SMTP credentials and has no SMTP egress.
 
-| Protected environment variable | Terraform variable | Proposed Gmail value |
+| Protected environment variable | Terraform variable | Approved Gmail value |
 | --- | --- | --- |
 | `INVITATION_PROVIDER` | `invitation_provider` | `smtp` |
 | `INVITATION_SES_SEND_ENABLED` | `invitation_ses_send_enabled` | `true` through rollout and acceptance |
@@ -83,6 +83,44 @@ The release owner ran the isolated review-only plan from `e15d68e7a5bb658d818173
 
 The raw plan and normalized delta inventory are private operator artifacts (`remote-plan-20260929T054038Z`). This is verified proposal evidence, not an applied plan or a runtime result. Regenerate under normal locking after the protected-input corrections are authorized and applied; never apply the unlocked review artifact.
 
+## Applied infrastructure — 2026-09-29 15:13 KST
+
+The user approved the reviewed configuration, rollout and two bounded invitation tests: one local test and one deployed-application test. The local send and owner-confirmed receipt/activation passed before infrastructure integration. No production test had been sent at this evidence timestamp.
+
+The original stack merged in immediate-parent order [#95](https://github.com/ysbc1247/pharmacy_infrastructure/pull/95) → [#94](https://github.com/ysbc1247/pharmacy_infrastructure/pull/94) → [#93](https://github.com/ysbc1247/pharmacy_infrastructure/pull/93), retaining branches. Initial main CI correctly blocked on a cached operator-image `libexpat` vulnerability; [#96](https://github.com/ysbc1247/pharmacy_infrastructure/pull/96) requires the patched minimum and refreshes its runtime package stage without weakening security gates. Final infrastructure main is `26c1af6b4956946bdfc301d8699931b5f9c9c07b`.
+
+| Evidence | Verified result |
+| --- | --- |
+| [Final-main CI 36529400190](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/36529400190) | Success, including refreshed operator-image security scan and real synthetic PostgreSQL clone/rollback rehearsal. |
+| [Trusted-main plan 36529596323](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/36529596323) | Exactly the approved three resource actions; state object version unchanged by planning. |
+| [Protected apply 36529869791](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/36529869791) | Success: replace the managed task template, create the exact two-ARN execution-role read policy, and add main TCP 587 egress. No other resource action. |
+| Post-apply read-only verification, 15:13:36 KST | Latest ACTIVE family revision 86 has the approved host/TLS/sender and two SSM references. No credential values were read. |
+| Running service at that timestamp | Revision 85, completed rollout, desired/running 1/1, existing backend image `sha256:bca22fc77642982faf540ced658ccdd5eeeabcfe4e16c1992fbc94e5eb467e01` unchanged. |
+| Preserved boundaries | Exact prior SES policy fingerprint unchanged; no removed egress; UAT, EFS, RDS, DNS and capacity unchanged. |
+
+Both protected environments contain the same approved SMTP values, `INVITATION_SES_SEND_ENABLED=true`, `UAT_ENABLED=true`, active clone `uat-20260922-baseline-02`, retained clone list `["uat-20260922-baseline-01"]` and main runtime enforcement. The previously discovered preservation omissions were corrected before the trusted plan/apply. Every unrelated variable was retained. SMTP secret entries remain operator-managed Standard SecureStrings using `alias/aws/ssm`; private addresses/passwords and raw plans are outside Git.
+
+Revision 86 is a **configuration template**, with Terraform's `:bootstrap` image. The backend workflow must render its reviewed immutable image into that configuration before updating the service. Infrastructure readiness does not establish SMTP application deployment, inbox receipt or activation. The retained SES grant was not retired.
+
+## Deployed SMTP and production acceptance — 2026-09-29
+
+Backend main `0882d378b4c49b8d177a78432977229bac793887` passed [CI 36530267102](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36530267102) and [deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669). The deployment adopted template 86, preserved its SMTP environment/secret references and rendered image `sha256:702e599513403da5a70921691a1d480b6eb055b91259b9d3fe1a281e76be78df`. ECR reported zero HIGH and CRITICAL findings. Revision 87 is the exclusive healthy rollout, desired/running 1/1; the bootstrap image was never deployed. Both the custom-domain and shipping execute-api readiness endpoints returned HTTP 200 / `UP`.
+
+The second approved invitation was submitted through the deployed web application for the designated synthetic test account. Provider acceptance, owner confirmation and persisted activation were recorded separately:
+
+| Acceptance boundary | Verified evidence |
+| --- | --- |
+| Deployed application send | Invitation `sentAt=2026-09-29T06:39:33.208951Z`, status `sent`, delivery attempt count 1 and no delivery error. |
+| Recipient receipt | The owner explicitly confirmed receipt in the approved inbox. Address and message content remain private. |
+| Activation | The owner confirmed completion; subsequent API reads returned account `active`, invitation `used`, `usedAt=2026-09-29T06:40:27.020572Z` and no delivery error. |
+| Lifetime | Persisted creation/expiry values differ by exactly 172800 seconds (48 hours). |
+| Authorization bound | Two real invitations sent out of two authorized: local acceptance plus deployed acceptance. No further send or retry occurred. |
+| Evidence privacy | Credential values, email addresses and activation tokens were not recorded in the committed evidence. |
+
+Private `backend-smtp-deployed-verification.json`, `production-invitation-sent.json`, `production-invitation-activated.json`, UI screenshots and `authorization.json` retain the detailed audit. The sent and activated captures each passed all seven explicit state/timestamp checks. This closes the QA-55 production delivery/activation gate; the earlier release waiver is no longer the evidence used for SMTP acceptance. Native/TestFlight delivery is a separate workflow and is not inferred from this result.
+
+The SES grant remains enabled; no retirement apply was performed. Gmail delivery limits, ongoing mailbox monitoring and credential rotation remain operational responsibilities. This successful bounded acceptance is not a claim of an exact future invoice or unrestricted provider capacity.
+
 ## Approved cutover order
 
 1. Finish review/merge/CI of infrastructure and the SMTP-capable backend. Record the currently running service revision and immutable image digest for rollback. Freeze competing backend deployments across configuration registration and adoption.
@@ -107,4 +145,4 @@ For rollback, retain SMTP parameter values until the SMTP tasks have stopped. If
 
 Local checks on 2026-09-29: 21 prototype and two bootstrap mock plans; backend-disabled initialization/validation; recursive format, TFLint, actionlint, tunnel script syntax/ShellCheck/help/regressions; normal and UAT-enabled HIGH/CRITICAL Trivy scans. All passed. Prototype initialization was repeated with an isolated `TF_DATA_DIR` after cached backend metadata caused a denied read-only S3 access; no cloud state changed. UAT lifecycle code was unchanged, so no clone rehearsal or live tunnel was started.
 
-Current missing evidence: authorized protected-input corrections and apply, adopted backend revision, approved real-recipient delivery, receipt and activation. No local test closes those gates. See the bilingual [cost ledger](../infrastructure-costs/README.md) and [topology](../../architecture/infrastructure-topology/README.md).
+The former missing gates are now verified in the deployed acceptance record above. The protected apply and backend deployment remain distinct events, and owner-confirmed receipt plus persisted activation establish the outcome that local tests alone could not prove. See the bilingual [cost ledger](../infrastructure-costs/README.md) and [topology](../../architecture/infrastructure-topology/README.md).

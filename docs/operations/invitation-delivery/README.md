@@ -1,6 +1,6 @@
 # Invitation delivery diagnosis and QA-55 remediation
 
-## Current conclusion
+## Original SES diagnosis — 2026-09-29
 
 Read-only evidence collected on **2026-09-29 05:47 KST (2026-09-28 20:47 UTC)**
 ties [QA-55](https://www.notion.so/3e957ca303fc8028b96ed0b12acebafb) to the
@@ -25,6 +25,20 @@ steps below remain deferred and require separate authorization.
 ## Subsequent SMTP preparation — 2026-09-29
 
 After the release waiver, the user selected their existing Gmail account for authenticated SMTP and created an app password. The private address and password remain outside this repository. The [SMTP operations guide](../invitation-smtp/README.md) defines exact operator-created Standard SecureString references, protected configuration, ordered cutover and separate delivery acceptance. Subsequent user provisioning is confirmed by version 1 Standard SecureString metadata only; the corrected remote-state proposal is verified, while runtime change and delivery remain unperformed. The SES evidence below remains a dated diagnosis of the former path; production access and SNS proposals remain deferred. QA-55 is not complete.
+
+## Approved SMTP infrastructure delivery — 2026-09-29 15:13 KST
+
+The user subsequently approved the existing-account SMTP rollout and two bounded invitation tests. The local application test was delivered and activated, with owner confirmation. Infrastructure main `26c1af6b4956946bdfc301d8699931b5f9c9c07b` passed CI, trusted plan and protected apply. Read-only verification confirms SMTP template revision 86, exact secret-reference access and TCP 587 egress while the existing API remains on healthy revision 85 and its previous image. SES permission remains intact; UAT and other resources are preserved.
+
+The deployed SMTP backend and the second, production-path receipt/activation test are still pending at this timestamp. QA-55 remains incomplete; local receipt is not production proof. Follow the [applied evidence and cutover guide](../invitation-smtp/README.md#applied-infrastructure--2026-09-29-1513-kst). The historical SES production-access/SNS proposals below were not executed.
+
+## Production acceptance passed — 2026-09-29 15:40 KST
+
+The approved SMTP rollout is complete: backend main `0882d378b4c49b8d177a78432977229bac793887` passed CI and [deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669), adopting template 86 as exclusive healthy revision 87 with the reviewed image. Both readiness endpoints are `UP` and ECR has zero HIGH/CRITICAL findings.
+
+The deployed web application sent the second authorized invitation at `2026-09-29T06:39:33.208951Z`. The owner confirmed inbox receipt and activation. Exact API reads then showed `active` / `used`, one delivery attempt, no error, the 172800-second lifetime and `usedAt=2026-09-29T06:40:27.020572Z`. Both authorized sends are consumed; no further retry is implied. Detailed private artifacts preserve the synthetic-account audit without committing the recipient, credentials or token. See the [production acceptance record](../invitation-smtp/README.md#deployed-smtp-and-production-acceptance--2026-09-29).
+
+The QA-55 delivery/activation gate now passes on actual deployed SMTP evidence. The original SES diagnosis and release waiver below remain history; no SES production-access/SNS request was performed, and the exact SES grant remains for rollback.
 
 ## Observed evidence
 
