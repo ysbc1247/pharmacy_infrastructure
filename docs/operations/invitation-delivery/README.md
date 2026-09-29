@@ -1,6 +1,6 @@
 # Invitation delivery diagnosis and QA-55 remediation
 
-## Current conclusion
+## Original SES diagnosis — 2026-09-29
 
 Read-only evidence collected on **2026-09-29 05:47 KST (2026-09-28 20:47 UTC)**
 ties [QA-55](https://www.notion.so/3e957ca303fc8028b96ed0b12acebafb) to the
@@ -25,6 +25,12 @@ steps below remain deferred and require separate authorization.
 ## Subsequent SMTP preparation — 2026-09-29
 
 After the release waiver, the user selected their existing Gmail account for authenticated SMTP and created an app password. The private address and password remain outside this repository. The [SMTP operations guide](../invitation-smtp/README.md) defines exact operator-created Standard SecureString references, protected configuration, ordered cutover and separate delivery acceptance. Subsequent user provisioning is confirmed by version 1 Standard SecureString metadata only; the corrected remote-state proposal is verified, while runtime change and delivery remain unperformed. The SES evidence below remains a dated diagnosis of the former path; production access and SNS proposals remain deferred. QA-55 is not complete.
+
+## Approved SMTP infrastructure delivery — 2026-09-29 15:13 KST
+
+The user subsequently approved the existing-account SMTP rollout and two bounded invitation tests. The local application test was delivered and activated, with owner confirmation. Infrastructure main `26c1af6b4956946bdfc301d8699931b5f9c9c07b` passed CI, trusted plan and protected apply. Read-only verification confirms SMTP template revision 86, exact secret-reference access and TCP 587 egress while the existing API remains on healthy revision 85 and its previous image. SES permission remains intact; UAT and other resources are preserved.
+
+The deployed SMTP backend and the second, production-path receipt/activation test are still pending at this timestamp. QA-55 remains incomplete; local receipt is not production proof. Follow the [applied evidence and cutover guide](../invitation-smtp/README.md#applied-infrastructure--2026-09-29-1513-kst). The historical SES production-access/SNS proposals below were not executed.
 
 ## Observed evidence
 
