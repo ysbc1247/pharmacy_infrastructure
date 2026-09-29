@@ -55,6 +55,8 @@ resource "aws_ecs_task_definition" "backend" {
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
 
+  depends_on = [aws_iam_role_policy.invitation_smtp_parameters]
+
   volume {
     name = "private-data"
 

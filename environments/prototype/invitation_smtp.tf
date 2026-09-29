@@ -14,6 +14,17 @@ variable "invitation_provider" {
   }
 }
 
+variable "invitation_ses_send_enabled" {
+  description = "Retain the existing main SES send grant during SMTP cutover. Disable only after the SMTP task rollout and delivery acceptance."
+  type        = bool
+  default     = true
+
+  validation {
+    condition     = var.invitation_ses_send_enabled || var.invitation_provider == "smtp"
+    error_message = "The SES grant may be retired only when SMTP is selected."
+  }
+}
+
 variable "invitation_from_address" {
   description = "Operator-approved mailbox address, required for SMTP. SES retains invite@domain_name. This is not a credential."
   type        = string

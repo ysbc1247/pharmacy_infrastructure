@@ -25,6 +25,7 @@ env:
   TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID }}
   TF_VAR_invitation_sandbox_recipient_addresses: ${{ vars.INVITATION_SANDBOX_RECIPIENT_ADDRESSES || '[]' }}
   TF_VAR_invitation_provider: ${{ vars.INVITATION_PROVIDER || 'ses' }}
+  TF_VAR_invitation_ses_send_enabled: ${{ vars.INVITATION_SES_SEND_ENABLED || 'true' }}
   TF_VAR_invitation_from_address: ${{ vars.INVITATION_FROM_ADDRESS || '' }}
   TF_VAR_invitation_smtp_host: ${{ vars.INVITATION_SMTP_HOST || '' }}
   TF_VAR_invitation_smtp_port: ${{ vars.INVITATION_SMTP_PORT || 'null' }}
