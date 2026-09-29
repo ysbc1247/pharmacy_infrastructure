@@ -1,8 +1,8 @@
-FROM alpine:3.23@sha256:85fe1e81d6758c208f3e1eed4338a1997e19d4be002d4dd32d3100c9a8c010a0
+FROM alpine:3.23@sha256:85fe1e81d6758c208f3e1eed4338a1997e19d4be002d4dd32d3100c9a8c010a0 AS runtime
 
 USER root
 RUN apk upgrade --no-cache \
-    && apk add --no-cache python3 py3-pip postgresql18-client libffi ca-certificates \
+    && apk add --no-cache python3 py3-pip postgresql18-client libffi ca-certificates 'libexpat>=2.8.5-r0' \
     && addgroup -g 10002 operator && adduser -D -u 10002 -G operator operator \
     && python3 -m venv /opt/uat-venv \
     && wget -q \
