@@ -91,3 +91,12 @@ The pinned image is the reviewed acceptance image, not an instruction to select 
 Browser and native acceptance also passed: Arc rendered the authenticated UAT dashboard, and the signed Release iPhone 14 simulator reached its home screen and retained its session after relaunch. Each client created exactly one independently verified UAT session with no corresponding session or new session in main during its check. Both test clients logged out afterward. The mobile run is simulator evidence; physical TestFlight installation remains outside the observed results. Main's subsequent test-only source rollout completed on revision 80 in workflow `35740970713`, and both APIs returned readiness `UP`.
 
 The [implementation merge ledger](evidence/implementation-merges.json) records all 32 implementation/fix PRs, their immediate bases, guarded full head SHAs and merge commits. Documentation acceptance PRs form the final independent review milestone in each repository.
+
+
+## Operator image package refresh — 2026-09-29
+
+The SMTP infrastructure main check [36528657199](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/36528657199/job/109277157615) passed Terraform checks and the synthetic PostgreSQL clone rehearsal but its refreshed Trivy database found HIGH `CVE-2026-93990` in cached `libexpat 2.8.4-r0`; the scanner reported `2.8.5-r0` as fixed. `apk upgrade --no-cache` prevents APK's own index cache, but Docker can still reuse the entire existing install layer.
+
+The operator Dockerfile now requires `libexpat>=2.8.5-r0`. Both the CI rehearsal and new release image build use the named `runtime` stage with `--no-cache-filter runtime`, retaining the pinned Alpine base digest. CI also builds and exercises `linux/amd64`, matching the published operator architecture. Existing immutable release images are still pulled by digest and scanned before reuse; no vulnerability exclusion, severity reduction, mutable tag overwrite or gate bypass was added.
+
+The rebuilt amd64 image installed `libexpat 2.8.5-r0`, passed a current HIGH/CRITICAL Trivy scan with zero findings, all 15 unit/failure guards, and the real synthetic PostgreSQL clone/rollback rehearsal. Rehearsal containers expose no host ports and are removed on exit. This build correction changes no Terraform resource, live UAT generation, credential, or production task. Main CI must pass before the SMTP configuration apply resumes.
