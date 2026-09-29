@@ -327,3 +327,14 @@ UAT는 RDS, NAT Gateway, 로드 밸런서, 호스팅 영역, 고객 관리 KMS �
 2026-09-22 14:29 UTC 실측: 비공개 RDS는 1개이며 할당 용량은 20 GiB 그대로다. 활성 UAT DB는 20,682,431바이트, 격리 후보 DB는 20,649,663바이트다. 운영 도구 이미지 5개 명세의 합계는 318,228,479바이트이며, 공유 계층 때문에 실제 과금 저장량과 같지는 않다. EFS 서명, 로그, 빌드, 일시 실행 작업 및 요청은 사용량 과금 대상이다. Cost Explorer를 조회하지 않았으므로 최종 청구액을 단정하지 않는다. [실측 기록](../../implementations/uat-platform/evidence/shared-resources.json)을 참고한다.
 
 ECS에 보존된 최근 종료 운영 작업 7개의 실행 시간 합계는 850.078초이며 관측 구간은 KST 22:41:58–23:29:25다. 이는 일부 작업의 실행 시간으로 전체 과금 시간 합계가 아니며, 앱 및 마이그레이션 사용량은 별도다.
+
+
+## 선택적 SMTP 준비 — 2026-09-29
+
+SMTP 경로는 기존 AWS 관리 `aws/ssm` key를 사용하는 operator-created **Standard SecureString** parameter 2개를 참조한다. 2026-09-29에 다시 확인한 [Systems Manager 가격](https://aws.amazon.com/systems-manager/pricing/)에서 Standard parameter와 standard-throughput interaction은 추가 요금이 없다. Secret별 구독료나 customer-managed-key 월 요금이 추가되지 않는다. SecureString 암호화/복호화에는 KMS request 요금이 발생할 수 있으며 기존 compute, logging, network 사용량도 계속 과금 대상이다. [SecureString 암호화](https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html)를 참고한다. Higher-throughput이나 Advanced tier는 요청하지 않는다.
+
+소유자는 기존 Gmail 계정과 월 최대 100건 초대를 선택했다. 이번 준비는 mailbox나 provider 구독을 구매하지 않는다. Provider 약관/한도는 외부 경계이고 발송량은 실제 측정값이 아닌 운영 추정이다. SMTP 발송에는 SES outbound-message 요금이 없으며 유지하는 SES identity/DNS와 전환용 IAM은 새 고정 resource 비용을 추가하지 않는다. SNS, Secrets Manager secret, customer-managed key, RDS, NAT, task capacity 또는 상시 service를 추가하지 않는다. 비공개 주소/비밀번호는 Git 밖에 둔다. 실제 구성을 바꾸지 않았으므로 새 관측 요금을 주장하지 않으며 Cost Explorer도 조회하지 않았다.
+
+| 변경일 | 증거 상태 | 추가 동작 | 비용 영향 |
+| --- | --- | --- | --- |
+| 2026-09-29 | 구성 및 로컬 검증 완료, 미적용 | 선택적 SMTP, 정확한 Standard SecureString reference 2개, 선택 TLS egress, 전환까지 SES 권한 유지 | 새 AWS 고정비나 구매 mailbox 요금 없음. 기존/request/network 사용량은 계속 과금 대상. 실제 청구액 주장 없음. [Feature PR #93](https://github.com/ysbc1247/pharmacy_infrastructure/pull/93), 공식 SSM 가격 2026-09-29 확인 |

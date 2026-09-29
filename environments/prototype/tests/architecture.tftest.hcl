@@ -111,7 +111,10 @@ run "aws_endpoints_without_domain_cost" {
       length([for entry in local.backend_environment : entry if startswith(entry.name, "INVITATION_")]) == 0 &&
       output.invitation_email_identity_arn == null &&
       output.invitation_from_address == null &&
-      output.invitation_activation_url == null
+      output.invitation_activation_url == null &&
+      output.invitation_smtp_parameter_names == null &&
+      length(aws_iam_role_policy.invitation_smtp_parameters) == 0 &&
+      length(local.invitation_smtp_secrets) == 0
     )
     error_message = "The no-domain fallback must leave invitation email fail-closed without SES, DNS, IAM, or runtime configuration."
   }
@@ -330,7 +333,10 @@ run "pharm_note_domain_default" {
       length([for entry in local.backend_environment : entry if entry.name == "INVITATION_FROM_IDENTITY_ARN"]) == 0 &&
       one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_ACTIVATION_URL_TEMPLATE"]) == "https://dapharm.pharm-note.com/activate" &&
       output.invitation_from_address == "invite@pharm-note.com" &&
-      output.invitation_activation_url == "https://dapharm.pharm-note.com/activate"
+      output.invitation_activation_url == "https://dapharm.pharm-note.com/activate" &&
+      length(aws_iam_role_policy.invitation_smtp_parameters) == 0 &&
+      length(local.invitation_smtp_secrets) == 0 &&
+      length([for entry in local.backend_environment : entry if startswith(entry.name, "INVITATION_SMTP_")]) == 0
     )
     error_message = "The ECS task must receive the verified sender and exact Dapharm activation route without a same-account delegation ARN."
   }
@@ -453,4 +459,249 @@ run "uat_runtime_and_maintenance_permissions" {
     condition     = contains([for statement in jsondecode(aws_efs_file_system_policy.uat_isolation[0].policy).Statement : try(statement.Sid, "")], "OperatorCannotWriteMain") && contains([for statement in jsondecode(aws_efs_file_system_policy.uat_isolation[0].policy).Statement : try(statement.Sid, "")], "DenyAnonymousAndUnknownClients")
     error_message = "EFS must explicitly deny anonymous access and operator writes outside the UAT generation."
   }
+}
+
+run "smtp_starttls_exact_secrets_and_uat_isolation" {
+  command = plan
+  override_resource {
+    target          = aws_ecs_service.backend
+    override_during = plan
+    values          = { id = "arn:aws:ecs:ap-northeast-2:123456789012:service/pharmnote-prototype/backend" }
+  }
+  override_resource {
+    target          = aws_ecs_service.uat[0]
+    override_during = plan
+    values          = { id = "arn:aws:ecs:ap-northeast-2:123456789012:service/pharmnote-prototype/backend-uat" }
+  }
+  override_data {
+    target = data.aws_kms_alias.uat_evidence[0]
+    values = { target_key_arn = "arn:aws:kms:ap-northeast-2:123456789012:key/mock-evidence-key" }
+  }
+  variables {
+    invitation_provider     = "smtp"
+    invitation_from_address = "invitations@example.com"
+    invitation_smtp_host    = "smtp.gmail.com"
+    uat_enabled             = true
+    uat_clone_id            = "smtp-isolation-01"
+  }
+  assert {
+    condition = alltrue([for name, value in {
+      INVITATION_PROVIDER                = "smtp"
+      INVITATION_FROM_ADDRESS            = "invitations@example.com"
+      INVITATION_ACTIVATION_URL_TEMPLATE = "https://dapharm.pharm-note.com/activate"
+      INVITATION_SMTP_HOST               = "smtp.gmail.com"
+      INVITATION_SMTP_PORT               = "587"
+      INVITATION_SMTP_TLS_MODE           = "starttls"
+    } : one([for entry in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : entry.value if entry.name == name]) == value])
+    error_message = "The main task must receive the reviewed SMTP sender, activation URL and STARTTLS configuration."
+  }
+  assert {
+    condition = (
+      length(jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets) == 6 &&
+      alltrue([for name, path in local.invitation_smtp_parameter_names :
+        one([for entry in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets : entry.valueFrom if entry.name == name]) == "${local.parameter_arn_prefix}${path}"
+      ]) &&
+      alltrue([for entry in local.backend_environment : !contains(["INVITATION_SMTP_USERNAME", "INVITATION_SMTP_PASSWORD"], entry.name)]) &&
+      toset(values(output.invitation_smtp_parameter_names)) == toset([
+        "/pharmnote-prototype/main/invitation-smtp/SMTP_USERNAME",
+        "/pharmnote-prototype/main/invitation-smtp/SMTP_PASSWORD"
+      ])
+    )
+    error_message = "SMTP credentials must exist only as the two exact ECS secret references, never plaintext environment values."
+  }
+  assert {
+    condition = (
+      aws_iam_role_policy.invitation_smtp_parameters[0].role == aws_iam_role.ecs_execution.id &&
+      length(jsondecode(aws_iam_role_policy.invitation_smtp_parameters[0].policy).Statement) == 1 &&
+      toset(jsondecode(aws_iam_role_policy.invitation_smtp_parameters[0].policy).Statement[0].Action) == toset(["ssm:GetParameters"]) &&
+      toset(jsondecode(aws_iam_role_policy.invitation_smtp_parameters[0].policy).Statement[0].Resource) == toset([
+        "arn:aws:ssm:ap-northeast-2:123456789012:parameter/pharmnote-prototype/main/invitation-smtp/SMTP_USERNAME",
+        "arn:aws:ssm:ap-northeast-2:123456789012:parameter/pharmnote-prototype/main/invitation-smtp/SMTP_PASSWORD"
+      ])
+    )
+    error_message = "Only the main execution role may read the exact two SMTP parameters without wildcards or write/decrypt administration."
+  }
+  assert {
+    condition = (
+      length(aws_iam_role_policy.ecs_ses_send) == 1 &&
+      local.invitation_ses_from_address == "invite@pharm-note.com" &&
+      length(aws_sesv2_email_identity.invitation) == 1 &&
+      length(aws_route53_record.invitation_dkim) == 3 &&
+      length(aws_route53_record.invitation_mail_from_mx) == 1 &&
+      length([for rule in aws_security_group.backend.egress : rule if rule.from_port == 587 && rule.to_port == 587 && rule.protocol == "tcp"]) == 1 &&
+      length([for rule in aws_security_group.backend.egress : rule if rule.from_port == 465 || rule.from_port == 25]) == 0
+    )
+    error_message = "SMTP preparation must retain the old task's exact SES grant and rollback resources while opening only the selected submission port."
+  }
+  assert {
+    condition = (
+      one([for entry in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : entry.value if entry.name == "INVITATION_PROVIDER"]) == "unconfigured" &&
+      length([for entry in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : entry if startswith(entry.name, "INVITATION_SMTP_")]) == 0 &&
+      alltrue([for entry in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].secrets : !startswith(entry.name, "INVITATION_")]) &&
+      alltrue([for resource in jsondecode(aws_iam_role_policy.uat_parameters[0].policy).Statement[0].Resource : !strcontains(resource, "/main/")]) &&
+      length([for rule in aws_security_group.uat[0].egress : rule if contains([25, 465, 587], rule.from_port)]) == 0
+    )
+    error_message = "UAT must keep invitation delivery disabled without SMTP secrets, main-secret access or SMTP egress."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for statement in jsondecode(aws_iam_role_policy.uat_operator[0].policy).Statement : [
+        for resource in try(tolist(statement.Resource), [statement.Resource]) :
+        alltrue([for secret in local.invitation_smtp_secrets : !startswith(secret.valueFrom, trimsuffix(resource, "*"))])
+      ] if try(contains(statement.Action, "ssm:GetParameter"), false)
+    ]))
+    error_message = "The UAT maintenance operator must not inherit SMTP credentials through its existing parameter prefixes."
+  }
+}
+
+run "smtp_implicit_tls_default_port" {
+  command = plan
+  variables {
+    invitation_provider      = "smtp"
+    invitation_from_address  = "invitations@example.com"
+    invitation_smtp_host     = "smtp.example.com"
+    invitation_smtp_tls_mode = "implicit"
+  }
+  assert {
+    condition = (
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_SMTP_PORT"]) == "465" &&
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_SMTP_TLS_MODE"]) == "implicit" &&
+      length([for rule in aws_security_group.backend.egress : rule if rule.from_port == 465 && rule.to_port == 465]) == 1 &&
+      length([for rule in aws_security_group.backend.egress : rule if rule.from_port == 587]) == 0
+    )
+    error_message = "Implicit TLS must use only port465 when the port is omitted."
+  }
+}
+
+run "smtp_explicit_starttls_port" {
+  command = plan
+  variables {
+    invitation_provider     = "smtp"
+    invitation_from_address = "invitations@example.com"
+    invitation_smtp_host    = "smtp.example.com"
+    invitation_smtp_port    = 587
+  }
+  assert {
+    condition     = local.invitation_smtp_port == 587
+    error_message = "Explicit STARTTLS port587 must remain valid."
+  }
+}
+
+run "ses_can_retain_staged_smtp_configuration_without_access" {
+  command = plan
+  variables {
+    invitation_from_address = "invitations@example.com"
+    invitation_smtp_host    = "smtp.example.com"
+  }
+  assert {
+    condition = (
+      one([for entry in local.backend_environment : entry.value if entry.name == "INVITATION_PROVIDER"]) == "ses" &&
+      output.invitation_from_address == "invite@pharm-note.com" &&
+      length(local.invitation_smtp_secrets) == 0 &&
+      length(aws_iam_role_policy.invitation_smtp_parameters) == 0 &&
+      length([for entry in local.backend_environment : entry if startswith(entry.name, "INVITATION_SMTP_")]) == 0 &&
+      length([for rule in aws_security_group.backend.egress : rule if contains([25, 465, 587], rule.from_port)]) == 0
+    )
+    error_message = "Staging host/sender values must not change SES or authorize SMTP until explicit provider selection."
+  }
+}
+
+run "smtp_rejects_missing_sender" {
+  command = plan
+  variables {
+    invitation_provider  = "smtp"
+    invitation_smtp_host = "smtp.example.com"
+  }
+  expect_failures = [var.invitation_from_address]
+}
+
+run "smtp_rejects_missing_host" {
+  command = plan
+  variables {
+    invitation_provider     = "smtp"
+    invitation_from_address = "invitations@example.com"
+  }
+  expect_failures = [var.invitation_smtp_host]
+}
+
+run "smtp_rejects_no_domain" {
+  command = plan
+  variables {
+    domain_name             = ""
+    invitation_provider     = "smtp"
+    invitation_from_address = "invitations@example.com"
+    invitation_smtp_host    = "smtp.example.com"
+  }
+  expect_failures = [var.invitation_provider]
+}
+
+run "smtp_rejects_plaintext" {
+  command = plan
+  variables {
+    invitation_smtp_tls_mode = "none"
+  }
+  expect_failures = [var.invitation_smtp_tls_mode]
+}
+
+run "smtp_rejects_wrong_port_for_starttls" {
+  command = plan
+  variables {
+    invitation_smtp_port = 465
+  }
+  expect_failures = [var.invitation_smtp_port]
+}
+
+run "smtp_rejects_wrong_port_for_implicit" {
+  command = plan
+  variables {
+    invitation_smtp_tls_mode = "implicit"
+    invitation_smtp_port     = 587
+  }
+  expect_failures = [var.invitation_smtp_port]
+}
+
+run "smtp_rejects_credential_url_as_host" {
+  command = plan
+  variables {
+    invitation_smtp_host = "smtp://user:password@example.com:587"
+  }
+  expect_failures = [var.invitation_smtp_host]
+}
+
+run "smtp_rejects_sender_header_injection" {
+  command = plan
+  variables {
+    invitation_from_address = "invitations@example.com\nBcc: someone@example.com"
+  }
+  expect_failures = [var.invitation_from_address]
+}
+
+run "invitation_rejects_unknown_provider" {
+  command = plan
+  variables {
+    invitation_provider = "unknown"
+  }
+  expect_failures = [var.invitation_provider]
+}
+
+run "smtp_can_retire_ses_permission_after_cutover" {
+  command = plan
+  variables {
+    invitation_provider         = "smtp"
+    invitation_from_address     = "invitations@example.com"
+    invitation_smtp_host        = "smtp.example.com"
+    invitation_ses_send_enabled = false
+  }
+  assert {
+    condition     = length(aws_iam_role_policy.ecs_ses_send) == 0 && length(aws_sesv2_email_identity.invitation) == 1 && length(aws_route53_record.invitation_dkim) == 3 && length(aws_iam_role_policy.invitation_smtp_parameters) == 1
+    error_message = "Explicit retirement must remove only the old main send grant while retaining mail identities and SMTP access."
+  }
+}
+
+run "cannot_retire_ses_permission_while_selected" {
+  command = plan
+  variables {
+    invitation_ses_send_enabled = false
+  }
+  expect_failures = [var.invitation_ses_send_enabled]
 }
