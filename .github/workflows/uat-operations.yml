@@ -96,7 +96,7 @@ jobs:
             docker pull --platform linux/amd64 "$ECR_REGISTRY/$ECR_REPOSITORY@$digest"
             trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln "$ECR_REGISTRY/$ECR_REPOSITORY@$digest"
           else
-            docker buildx build --load --platform linux/amd64 --pull --file scripts/uat/Dockerfile \
+            docker buildx build --load --platform linux/amd64 --pull --no-cache-filter runtime --file scripts/uat/Dockerfile \
               --label "org.opencontainers.image.revision=$SOURCE_SHA" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --tag "$image" .

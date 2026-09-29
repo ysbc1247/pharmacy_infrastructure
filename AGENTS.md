@@ -137,6 +137,8 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 
 - Configure the pinned Docker Buildx action after setting the isolated Docker config, and build operator images explicitly for `linux/amd64` with `--load` before local scanning. Never fall back to the legacy Docker builder on the ARM64 runner.
 
+- Refresh the operator Dockerfile's named `runtime` stage on every new CI/release image build with `--no-cache-filter runtime`; `apk upgrade --no-cache` alone does not invalidate Docker's cached layers. Keep the base digest pinned, enforce security-fix package minimums, and scan the exact rebuilt image before publication. Reused immutable release digests must still pass a current scan; never overwrite or waive a vulnerable image.
+
 - Declare the operator's `/tmp` volume in its Dockerfile with UID/GID 10002 ownership and mode 0700 so ECS initializes the matching ephemeral mount for the non-root user. Rehearse with a read-only root and the image-declared volume; a permissive local tmpfs override hides Fargate permission failures.
 
 - After ECS reports main stopped, wait at most 60 seconds for every other source client to disconnect while holding the source write fence. ECS running counts can reach zero before graceful task shutdown closes its pool. Never ignore or terminate remaining clients; fail closed at the drain deadline.
