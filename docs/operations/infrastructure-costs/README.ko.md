@@ -347,3 +347,6 @@ SMTP 경로는 기존 AWS 관리 `aws/ssm` key를 사용하는 operator-created 
 | 변경일 | 증거 상태 | 추가 동작 | 비용 영향 |
 | --- | --- | --- | --- |
 | 2026-09-29 15:13 KST | 적용 완료, template 준비 확인, runtime 반영 대기 | Operator가 등록한 Standard SecureString 2개, 정확한 IAM 조회 권한과 SMTP egress, 기존 service 유지 | 추가 고정 capacity/구독 없음. Request와 기존 사용량은 계속 과금 대상. Infrastructure main `26c1af6b`, apply 36529869791. |
+
+
+2026-09-29 15:40 KST 기준 [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669)가 SMTP를 정상 revision 87에 반영했고 desired/running count는 1/1이다. 승인 범위의 production 초대 수신/활성화도 통과했다. 실제 초대는 로컬 1건과 production 1건, 총 2건을 발송했다. 상시 capacity나 provider 구독은 추가하지 않았으며 SES 권한을 제거하는 추가 인프라 apply도 없었다. 기존 사용량 과금은 유지되며 billing을 조회하지 않아 청구 금액은 알 수 없다.

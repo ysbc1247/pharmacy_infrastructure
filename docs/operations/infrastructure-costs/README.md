@@ -347,3 +347,6 @@ The user provisioned the two Standard SecureString values and approved the exist
 | Change date | Evidence state | Added behavior | Cost effect |
 | --- | --- | --- | --- |
 | 2026-09-29 15:13 KST | Applied; template readiness verified, runtime adoption pending | Two operator-provisioned Standard SecureStrings, exact IAM read grant and SMTP egress; existing service unchanged | No additional fixed capacity/subscription; metered requests and existing usage remain. Infrastructure main `26c1af6b`, apply 36529869791. |
+
+
+At 2026-09-29 15:40 KST, [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669) had adopted SMTP as healthy revision 87 with desired/running count 1/1, and the bounded production invitation receipt/activation passed. Two real invitations were sent in total (one local and one production). No standing capacity or provider subscription was added, and no additional infrastructure apply retired SES permission. Existing metered usage remains; invoice amounts are unknown because billing was not queried.

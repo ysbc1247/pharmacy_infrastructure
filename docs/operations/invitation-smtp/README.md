@@ -1,6 +1,6 @@
 # Optional SMTP invitation delivery
 
-Status, **2026-09-29 15:13 KST**: the approved infrastructure configuration is applied and verified. Both protected environments select SMTP and preserve UAT; Standard SecureString metadata is verified without reading values. Latest ACTIVE task family revision **86** contains the SMTP configuration, while the running API remains healthy on revision **85** with its previous immutable image. Backend SMTP adoption and the approved production invitation/receipt/activation test remain pending. The earlier local application test reached the owner's inbox and was activated; that is local-path evidence, not deployed-path acceptance. QA-55 is not yet marked complete.
+Status, **2026-09-29 15:40 KST**: infrastructure apply, backend SMTP rollout and production delivery/activation acceptance have passed. The backend adopted configuration template 86 as healthy service revision **87** with its reviewed immutable image. The owner confirmed production inbox receipt and activation; the exact API record is `active` / `used`, with one delivery attempt, no error and a 172800-second invitation lifetime. Both authorized real invitations are consumed (one local, one production); no additional send is implied. SES permission remains available for rollback, and UAT isolation is preserved.
 
 The user selected their existing Gmail account and expects at most 100 invitations per month. The address is private operator input; it must never enter Git. The user created an app password and stored it privately; only parameter metadata was checked. There is no new mailbox subscription, DNS change, SNS setup or SES production-access request in this path. Gmail delivery limits and account restrictions still apply; the volume estimate is not a delivery guarantee.
 
@@ -102,6 +102,25 @@ Both protected environments contain the same approved SMTP values, `INVITATION_S
 
 Revision 86 is a **configuration template**, with Terraform's `:bootstrap` image. The backend workflow must render its reviewed immutable image into that configuration before updating the service. Infrastructure readiness does not establish SMTP application deployment, inbox receipt or activation. The retained SES grant was not retired.
 
+## Deployed SMTP and production acceptance — 2026-09-29
+
+Backend main `0882d378b4c49b8d177a78432977229bac793887` passed [CI 36530267102](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36530267102) and [deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669). The deployment adopted template 86, preserved its SMTP environment/secret references and rendered image `sha256:702e599513403da5a70921691a1d480b6eb055b91259b9d3fe1a281e76be78df`. ECR reported zero HIGH and CRITICAL findings. Revision 87 is the exclusive healthy rollout, desired/running 1/1; the bootstrap image was never deployed. Both the custom-domain and shipping execute-api readiness endpoints returned HTTP 200 / `UP`.
+
+The second approved invitation was submitted through the deployed web application for the designated synthetic test account. Provider acceptance, owner confirmation and persisted activation were recorded separately:
+
+| Acceptance boundary | Verified evidence |
+| --- | --- |
+| Deployed application send | Invitation `sentAt=2026-09-29T06:39:33.208951Z`, status `sent`, delivery attempt count 1 and no delivery error. |
+| Recipient receipt | The owner explicitly confirmed receipt in the approved inbox. Address and message content remain private. |
+| Activation | The owner confirmed completion; subsequent API reads returned account `active`, invitation `used`, `usedAt=2026-09-29T06:40:27.020572Z` and no delivery error. |
+| Lifetime | Persisted creation/expiry values differ by exactly 172800 seconds (48 hours). |
+| Authorization bound | Two real invitations sent out of two authorized: local acceptance plus deployed acceptance. No further send or retry occurred. |
+| Evidence privacy | Credential values, email addresses and activation tokens were not recorded in the committed evidence. |
+
+Private `backend-smtp-deployed-verification.json`, `production-invitation-sent.json`, `production-invitation-activated.json`, UI screenshots and `authorization.json` retain the detailed audit. The sent and activated captures each passed all seven explicit state/timestamp checks. This closes the QA-55 production delivery/activation gate; the earlier release waiver is no longer the evidence used for SMTP acceptance. Native/TestFlight delivery is a separate workflow and is not inferred from this result.
+
+The SES grant remains enabled; no retirement apply was performed. Gmail delivery limits, ongoing mailbox monitoring and credential rotation remain operational responsibilities. This successful bounded acceptance is not a claim of an exact future invoice or unrestricted provider capacity.
+
 ## Approved cutover order
 
 1. Finish review/merge/CI of infrastructure and the SMTP-capable backend. Record the currently running service revision and immutable image digest for rollback. Freeze competing backend deployments across configuration registration and adoption.
@@ -126,4 +145,4 @@ For rollback, retain SMTP parameter values until the SMTP tasks have stopped. If
 
 Local checks on 2026-09-29: 21 prototype and two bootstrap mock plans; backend-disabled initialization/validation; recursive format, TFLint, actionlint, tunnel script syntax/ShellCheck/help/regressions; normal and UAT-enabled HIGH/CRITICAL Trivy scans. All passed. Prototype initialization was repeated with an isolated `TF_DATA_DIR` after cached backend metadata caused a denied read-only S3 access; no cloud state changed. UAT lifecycle code was unchanged, so no clone rehearsal or live tunnel was started.
 
-Current missing evidence: adopted backend SMTP revision and the approved deployed-application invitation, receipt and activation. Infrastructure apply and the separate local application test have passed as recorded above. No local test closes those gates. See the bilingual [cost ledger](../infrastructure-costs/README.md) and [topology](../../architecture/infrastructure-topology/README.md).
+The former missing gates are now verified in the deployed acceptance record above. The protected apply and backend deployment remain distinct events, and owner-confirmed receipt plus persisted activation establish the outcome that local tests alone could not prove. See the bilingual [cost ledger](../infrastructure-costs/README.md) and [topology](../../architecture/infrastructure-topology/README.md).
