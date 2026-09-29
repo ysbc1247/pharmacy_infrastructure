@@ -35,6 +35,17 @@ resource "aws_security_group" "backend" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  dynamic "egress" {
+    for_each = local.invitation_smtp_enabled ? [local.invitation_smtp_port] : []
+    content {
+      description = "Authenticated invitation SMTP with required TLS"
+      from_port   = egress.value
+      to_port     = egress.value
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
   egress {
     description = "PostgreSQL in the VPC"
     from_port   = 5432

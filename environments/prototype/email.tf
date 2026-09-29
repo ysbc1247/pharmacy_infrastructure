@@ -1,5 +1,6 @@
 locals {
-  invitation_from_address     = local.custom_domain_enabled ? "invite@${var.domain_name}" : ""
+  invitation_ses_from_address = local.custom_domain_enabled ? "invite@${var.domain_name}" : ""
+  invitation_from_address     = local.custom_domain_enabled ? (var.invitation_provider == "smtp" ? var.invitation_from_address : local.invitation_ses_from_address) : ""
   invitation_mail_from_domain = local.custom_domain_enabled ? "bounce.${var.domain_name}" : ""
   invitation_activation_url = local.custom_domain_enabled ? (
     local.tenant_frontend_url != "" ? "${local.tenant_frontend_url}/activate" : "${local.frontend_url}/activate"
@@ -75,7 +76,7 @@ resource "aws_route53_record" "invitation_dmarc" {
 }
 
 data "aws_iam_policy_document" "ecs_ses_send" {
-  count = local.custom_domain_enabled ? 1 : 0
+  count = local.custom_domain_enabled && var.invitation_ses_send_enabled ? 1 : 0
 
   statement {
     actions   = ["ses:SendEmail"]
@@ -84,7 +85,7 @@ data "aws_iam_policy_document" "ecs_ses_send" {
     condition {
       test     = "StringEquals"
       variable = "ses:FromAddress"
-      values   = [local.invitation_from_address]
+      values   = [local.invitation_ses_from_address]
     }
 
     dynamic "condition" {
@@ -100,7 +101,7 @@ data "aws_iam_policy_document" "ecs_ses_send" {
 }
 
 resource "aws_iam_role_policy" "ecs_ses_send" {
-  count = local.custom_domain_enabled ? 1 : 0
+  count = local.custom_domain_enabled && var.invitation_ses_send_enabled ? 1 : 0
 
   name   = "send-invitation-email"
   role   = aws_iam_role.ecs_task.id
