@@ -24,6 +24,11 @@ env:
   TF_VAR_domain_name: ${{ vars.DOMAIN_NAME || 'pharm-note.com' }}
   TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID }}
   TF_VAR_invitation_sandbox_recipient_addresses: ${{ vars.INVITATION_SANDBOX_RECIPIENT_ADDRESSES || '[]' }}
+  TF_VAR_invitation_provider: ${{ vars.INVITATION_PROVIDER || 'ses' }}
+  TF_VAR_invitation_from_address: ${{ vars.INVITATION_FROM_ADDRESS || '' }}
+  TF_VAR_invitation_smtp_host: ${{ vars.INVITATION_SMTP_HOST || '' }}
+  TF_VAR_invitation_smtp_port: ${{ vars.INVITATION_SMTP_PORT || 'null' }}
+  TF_VAR_invitation_smtp_tls_mode: ${{ vars.INVITATION_SMTP_TLS_MODE || 'starttls' }}
   TF_VAR_uat_enabled: ${{ vars.UAT_ENABLED || 'false' }}
   TF_VAR_uat_clone_id: ${{ vars.UAT_CLONE_ID || 'unprovisioned' }}
   TF_VAR_uat_retained_clone_ids: ${{ vars.UAT_RETAINED_CLONE_IDS || '[]' }}

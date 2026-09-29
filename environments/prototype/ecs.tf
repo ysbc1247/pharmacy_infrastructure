@@ -25,9 +25,14 @@ locals {
     ] : [],
     local.custom_domain_enabled ? [
       { name = "AWS_REGION", value = var.aws_region },
-      { name = "INVITATION_PROVIDER", value = "ses" },
+      { name = "INVITATION_PROVIDER", value = var.invitation_provider },
       { name = "INVITATION_FROM_ADDRESS", value = local.invitation_from_address },
       { name = "INVITATION_ACTIVATION_URL_TEMPLATE", value = local.invitation_activation_url }
+    ] : [],
+    local.invitation_smtp_enabled ? [
+      { name = "INVITATION_SMTP_HOST", value = var.invitation_smtp_host },
+      { name = "INVITATION_SMTP_PORT", value = tostring(local.invitation_smtp_port) },
+      { name = "INVITATION_SMTP_TLS_MODE", value = var.invitation_smtp_tls_mode }
     ] : []
   )
 }
@@ -83,12 +88,12 @@ resource "aws_ecs_task_definition" "backend" {
         }
       ]
       environment = local.backend_environment
-      secrets = [
+      secrets = concat([
         { name = "DB_USERNAME", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_USERNAME" : "${aws_secretsmanager_secret.backend.arn}:DB_USERNAME::" },
         { name = "DB_PASSWORD", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_PASSWORD" : "${aws_secretsmanager_secret.backend.arn}:DB_PASSWORD::" },
         { name = "AUTH_JWT_SECRET", valueFrom = "${aws_secretsmanager_secret.backend.arn}:AUTH_JWT_SECRET::" },
         { name = "SIGNATURE_STORAGE_ENCRYPTION_KEY_BASE64", valueFrom = "${aws_secretsmanager_secret.backend.arn}:SIGNATURE_STORAGE_ENCRYPTION_KEY_BASE64::" }
-      ]
+      ], local.invitation_smtp_secrets)
       mountPoints = [
         {
           sourceVolume  = "private-data"
