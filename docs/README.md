@@ -19,6 +19,6 @@
 
 - [CI scheduling](architecture/ci-scheduling/README.md) — main integration checks, documentation exclusions and immediate failure repair.
 
-- [GitHub Actions efficiency and reliability](implementations/github-actions-efficiency/README.md)
+- [GitHub Actions efficiency and reliability](implementations/github-actions-efficiency/README.md) — runner caches and temporary Docker builder cleanup.
 
 - [UAT implementation merge ledger](implementations/uat-platform/evidence/implementation-merges.json): guarded PR heads, immediate stack bases and merge commits.
