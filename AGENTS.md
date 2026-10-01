@@ -148,3 +148,7 @@ Run `shellcheck scripts/rds-tunnel.sh`, the repository lint and security workflo
 - Schema hashing may normalize only PostgreSQL's equivalent placement of the lossless cast from a literal unbounded-varchar array to text array. Preserve literal values/order, bounded casts, all other SQL, strings and function bodies; never ignore constraint or index differences broadly. Include real dump/restore coverage and negative canonicalization tests.
 
 - Bind Spring Boot Hikari settings using canonical environment names: `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE`, `MINIMUMIDLE`, `CONNECTIONTIMEOUT`, and `CONNECTIONINITSQL` (with the same prefix). Do not insert underscores inside a property name; verify the exact task environment against a real restricted-role application startup and PostgreSQL session settings.
+
+## Temporary Docker build cleanup
+
+- Keep `docker/setup-buildx-action` cleanup enabled. Remove only the job-scoped registry auth file in an `always()` step; preserve `DOCKER_CONFIG` builder metadata until the action post cleanup removes its temporary builder. Verify task-owned containers are gone after success, failure or cancellation; reconcile interrupted leftovers only after excluding active builds, and never use global Docker prune.
