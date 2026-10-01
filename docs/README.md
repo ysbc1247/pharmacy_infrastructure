@@ -1,5 +1,7 @@
 # Documentation
 
+- [Notion task release contract](architecture/notion-task-release/README.md) — final-batch production, UAT, TestFlight and Apple delivery ownership and verification.
+
 - [UAT platform operations](implementations/uat-platform/README.md): isolated operator, snapshot parity, role cutover, bounded start/stop, recovery and retained-generation rollback; includes the dated live acceptance record and aggregate evidence.
 
 - [UAT environment implementation plan](architecture/uat-environment/README.md): design for the exact logical clone on the existing RDS, on-demand isolated API, UAT subdomain, separate TestFlight app, cost model, dependency stacks, and acceptance gates; deployed results are in the implementation record.
