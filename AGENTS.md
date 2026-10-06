@@ -1,5 +1,10 @@
 # Infrastructure working agreement
 
+## Disposable QA data
+
+- For auditing and QA, use fresh temporary Admin/SalesRep identities and synthetic business data in the approved main/UAT targets, then remove and verify every run-owned record. Follow the backend `scripts/qa-fixtures.py` operator and its disposable-QA runbook; retain the current task authorization, fresh run ID, private ownership journal, bounded watcher and post-commit cleanup proof. Never reuse customer accounts, change shared records/settings/stock, store credentials in logs/Git/screenshots, disable constraints, or close QA before cleanup and credential rejection evidence. This is the user-authorized default for future auditing/QA; preserve each task's environment and external-effect scope.
+- Stop only the run-owned UAT/client processes, preserve main capacity and unrelated sessions, remove only temporary UAT allowlist IDs, and retain recovery state until complete. Access-token expiry is separate from refresh/session revocation and row deletion. External signature/email/file effects require an exact cleanup adapter; mocks/exports do not replace shipping-client transport and persistence proof.
+
 ## Platform boundaries
 
 - Treat `docs/architecture/uat-environment/README.md` as the UAT design contract; use the dated `docs/implementations/uat-platform/README.md` evidence for deployment claims. UAT must reuse the existing RDS endpoint/5432 and use a separate logical database and restricted identities; never create another RDS or renumber the instance to implement database isolation.

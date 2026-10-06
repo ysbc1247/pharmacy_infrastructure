@@ -1,5 +1,7 @@
 # Documentation
 
+- [Disposable QA accounts and data](operations/disposable-qa/README.md) — private synthetic testers, ownership, cleanup and credential rejection.
+
 - [Notion task release contract](architecture/notion-task-release/README.md) — final-batch production, UAT, TestFlight and Apple delivery ownership and verification.
 
 - [UAT platform operations](implementations/uat-platform/README.md): isolated operator, snapshot parity, role cutover, bounded start/stop, recovery and retained-generation rollback; includes the dated live acceptance record and aggregate evidence.
