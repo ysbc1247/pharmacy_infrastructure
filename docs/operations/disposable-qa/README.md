@@ -28,10 +28,48 @@ recovery, not a completion claim. Notify the user immediately, keep the
 journal, restore approved access and rerun cleanup against that same run.
 
 Required external signature/email/file effects need an exact authorized
-cleanup adapter; current signature-bearing cleanup stops without one. Keep
+cleanup adapter; signature-bearing cleanup stops without the reviewed backend
+`scripts/qa_signature_objects.py` and `QaSignatureCleanup` worker. Keep
 unavailable physical IME, PDF/print, native/store or other required observations
 pending unless explicitly waived. Keep only sanitized acceptance/cleanup
 reports after private credentials and temporary state have been removed.
 
-No new cloud resources, permissions, local ports, clone refresh or customer
-mutations are introduced by this documentation.
+## Narrow signature-maintenance exception
+
+The user authorized synthetic main/UAT fixtures and their complete removal.
+Encrypted signatures require removal alongside database records, including
+older versions whose pointer normal editing cleared. The backend coordinator
+holds the shared PostgreSQL maintenance lock and all owned row locks while a
+bounded standalone worker removes only authenticated files under exact owned
+Visit UUID directories. The worker has no HTTP server, migration or product API.
+
+This maintenance exception allows separate
+`pharmnote-prototype-qa-signature-main` and
+`pharmnote-prototype-qa-signature-uat` Fargate task definitions and transient
+tasks through the existing approved operator profile. It does not authorize
+new IAM grants, EFS mounts, DB roles, ports or customer mutations. Reuse existing
+execution/runtime roles and network; use only an immutable deployed main image
+with a completed zero-high/critical scan and the reviewed worker class.
+Main must remain stable at desired/running/pending 1/1/0. UAT must be verified
+stopped at 0/0/0 with the exact generation, using its own DB runtime credentials,
+encryption key and EFS access point. Main uses `/backend` with UID/GID10001;
+UAT uses `/uat/<generation>` with UID/GID10002. Both appear inside their isolated
+task at `/var/lib/pharmnote/private-data`; never cross-mount them.
+
+Journal the exact launch request and idempotency token privately before
+`RunTask`; reconcile unknown launches read-only before any retry or stop.
+Stop only the recorded task after verifying task definition and `startedBy`.
+Retain the journal on unavailable/ambiguous status, missing proof, expired
+idempotency window, or file/database failure. Require all-file validation before
+deletion, live DB row fences, independent post-commit directory absence and
+confirmed worker termination. Report blocked cleanup immediately with its
+exact recorded task/run and remedy; never disable constraints or discard state.
+
+Clone/start/stop and migration operations remain exclusively on trusted-main
+`uat-operations.yml` in `prototype-apply`, sharing workflow concurrency and the
+PostgreSQL maintenance lock. This exception does not permit direct ECS service
+capacity changes or circumvent the protected lifecycle operator. Preflight the
+deployed adapter and exact runtime isolation before the first signed fixture.
+The backend's [signature cleanup implementation](https://github.com/ysbc1247/pharmacy_backend/blob/main/docs/implementations/qa-signature-cleanup/README.md)
+records its protocol, alternatives, validation and recovery limits. Local tests
+do not prove that a cloud file was removed.
