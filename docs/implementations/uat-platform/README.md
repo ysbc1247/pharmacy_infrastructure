@@ -28,6 +28,23 @@ PostgreSQL can reparse a lossless varchar-array-to-text-array cast into equivale
 
 Restore occurs only into `pharmnote_uat_build_<generation-hash>`, never main or active UAT. Only aggregate hashes/counts and file hashes go to the existing encrypted state bucket; raw dumps remain in private ephemeral task storage. A database comment, S3 manifest hash and Standard SSM generation journal bind the verified candidate. Promotion rechecks all data/schema/files and database OID, stops UAT, journals intent and atomically renames the candidate to `pharmnote_uat`, retaining the previous database. Repeated promotion resumes safely by matching both generation and OID. Promotion leaves UAT stopped.
 
+## Disposable QA coordination
+
+The backend fixture operator uses the same maintenance lock as this operator.
+Serialize fixture prepare/track/cleanup and UAT lifecycle/migration commands;
+wait for the exact acknowledged workflow outcome before issuing another
+fixture DB command. Starting UAT while committed-root tracking is in progress
+can correctly refuse the lock. Preserve the same ownership journal and
+recorded request rather than reseeding or bypassing the lock.
+
+After an acknowledged refusal, verify stopped service/control and inspect
+only the exact task's sanitized reason. Retry only after the conflicting
+operation ends or fresh shared-RDS capacity satisfies the unchanged guards.
+A capacity refusal never authorizes resizing, clone refresh, admission
+widening or a second unobserved start. Committed cleanup remains authoritative;
+subsequent credential tests wait for conservative access expiry and keep
+private recovery inputs until observed rejection and final removal.
+
 ## Bounded use and recovery
 
 Dispatch the following only from current trusted main. These examples select operations; substitute an already applied generation and a verified backend digest rather than inventing either value.
