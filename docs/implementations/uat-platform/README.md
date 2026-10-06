@@ -106,3 +106,11 @@ The repair merged as [PR #96](https://github.com/ysbc1247/pharmacy_infrastructur
 
 
 The subsequent SMTP backend rollout and bounded production receipt/activation also passed on 2026-09-29: [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669) adopted revision 87, while UAT remained isolated and unchanged. See the [production acceptance record](../../operations/invitation-smtp/README.md#deployed-smtp-and-production-acceptance--2026-09-29). No UAT clone or operator action was invoked to complete the invitation test.
+
+## QA-63–78 operator security recovery (2026-10-06)
+
+Trusted-main stop run37454974450 refused the reused immutable operator image before any operation. Trivy reported8 HIGH package findings for CVE-2026-19553/CVE-2026-82049 across Python3/bytecode packages at3.12.14-r0, fixed in3.12.15-r0. UAT remained off and the expired control journal unchanged.
+
+The scoped recovery requires `python3>=3.12.15-r0` in the existing named runtime stage, retaining the pinned Alpine base and `libexpat>=2.8.5-r0`. A new source commit yields a new immutable image tag; never overwrite the earlier tag or bypass its scan. Local amd64 rebuild installed Python3.12.15, passed15 operator unit/failure tests, non-root/read-only private-volume checks and the real synthetic PostgreSQL clone/rollback rehearsal. The exact rebuilt image passed a fresh HIGH/CRITICAL Trivy scan with0 findings. No existing application database/container or registered host port changed.
+
+The task-owned `qa63-78-uat-security` Buildx builder was removed in a finally block; cleanup confirmed no matching container remained. Evidence is in parent `.artifacts/qa63-78/uat-security-*`. After the guarded recovery merge, retry the trusted stop operation, verify its journal result, then migrate/start only the existing generation using the verified final backend digest.
