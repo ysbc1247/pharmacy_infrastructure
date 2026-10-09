@@ -96,7 +96,6 @@ def start(operator, digest, minutes):
     with operator.lock() as admin:
         verify_main(operator)
         verify_generation(operator, admin)
-        operator.capacity()
         current = json.loads(operator.get(CONTROL) or "{}")
         require(current.get("cloneId") == operator.clone_id and current.get("state") in ("stopped", "running"), "UAT control state needs recovery before start")
         task = register_backend(operator, digest)
