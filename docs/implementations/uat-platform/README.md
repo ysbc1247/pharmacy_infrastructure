@@ -12,7 +12,9 @@ Operator image authentication uses a mode-0600 Docker auth file in a private job
 
 The operator image declares `/tmp` as a volume owned by UID/GID 10002 with mode 0700. ECS initializes the matching ephemeral mount from that declaration; an undeclared mount defaults to root ownership and prevents the restricted process from creating a private dump directory. The local rehearsal uses the declared volume with a read-only root, without overriding permissions through tmpfs. This follows [AWS bind-mount ownership guidance](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/bind-mounts.html). The first live clone attempt stopped before capture with this mount-permission error; main remained healthy and no generation manifest was published.
 
-The UAT backend workflow publishes a tested/scanned immutable image and has no ECS write permission. The infrastructure operator checks that exact digest's scan, the actual stable main runtime, the active generation, restricted database access, independent keys and fresh shared-RDS capacity before starting UAT. At least three fresh minute samples must show CPU below 70%, free memory at least 100 MiB, free storage at least the greater of 5 GiB and three source-database sizes, and 20 connections of reserve. Failure requires investigation; capacity is never automatically purchased.
+The UAT backend workflow publishes a tested/scanned immutable image and has no ECS write permission. Before starting UAT, the infrastructure operator verifies that exact digest's scan, the actual stable main runtime, the active generation, restricted database access, independent keys and a durable stop schedule. Normal startup does not read capacity metrics or require CPU, memory, storage or connection-reserve thresholds. Public readiness must pass for the exact new task definition; a failed rollout stops UAT again.
+
+Capacity thresholds apply only to database cloning, which copies the source database and files. Clone preflight requires at least three fresh minute samples, CPU below 70%, free memory at least 100 MiB, free storage at least the greater of 5 GiB and three source-database sizes, and 20 connections of reserve. A clone refusal requires investigation; capacity is never automatically purchased.
 
 The UAT connection pool is limited to two connections with zero minimum idle and a five-second acquisition timeout. Each connection sets a 15-second statement timeout, two-second lock timeout and 30-second idle-in-transaction timeout. Clone also requires the actually deployed restricted main runtime before pausing it.
 
@@ -38,14 +40,23 @@ can correctly refuse the lock. Preserve the same ownership journal and
 recorded request rather than reseeding or bypassing the lock.
 
 After an acknowledged refusal, verify stopped service/control and inspect
-only the exact task's sanitized reason. Retry only after the conflicting
-operation ends or fresh shared-RDS capacity satisfies the unchanged guards.
-A capacity refusal never authorizes resizing, clone refresh, admission
+only the exact task's sanitized reason. Retry a lock refusal after the
+conflicting operation ends. Clone capacity refusals require fresh metrics
+that satisfy the clone guards; ordinary startup has no capacity threshold.
+A refusal never authorizes resizing, clone refresh, tester admission
 widening or a second unobserved start. Committed cleanup remains authoritative;
 subsequent credential tests wait for conservative access expiry and keep
 private recovery inputs until observed rejection and final removal.
 
 ## Bounded use and recovery
+
+### Startup policy correction — 2026-10-09
+
+The owner requested threshold-free UAT startup after the existing 100 MiB memory cutoff prevented login while production remained healthy. The previous implementation reused the clone preflight for ordinary startup and rejected any low sample in the preceding six minutes. That cutoff was an initial heuristic, not memory reserved for main or a measured minimum needed for login.
+
+`lifecycle.start` now omits the clone capacity preflight entirely. Lowering the cutoff or introducing an override would retain an arbitrary admission threshold, so neither is used. The shared database still has no per-environment memory reservation; startup verifies the existing isolation, image, main service state, stop deadline and UAT readiness contracts. The two-connection UAT pool and query timeouts remain bounded. Clone/restore behavior, instance size and on-demand session duration are unchanged. Runtime availability and successful login must be verified separately after the change reaches trusted main.
+
+Local validation on 2026-10-09 passed all 15 operator tests, including successful startup when capacity metrics would refuse or be unavailable; the real PostgreSQL clone/promotion/rollback rehearsal; 2 bootstrap and 21 prototype Terraform tests; Terraform formatting/validation, TFLint, actionlint, shell syntax/ShellCheck and tunnel regression checks. Configuration scans and the rebuilt amd64 operator image scan reported zero HIGH/CRITICAL findings. The live read-only RDS tunnel prerequisite check passed. The synthetic rehearsal container was removed, leaving the pre-existing local database intact. An initial Python 3.9 dependency install was corrected to the workflow's Homebrew Python; prototype validation used an isolated Terraform data directory after the existing local backend cache attempted an unauthorized state read. No infrastructure apply or live startup is implied by these local results.
 
 Dispatch the following only from current trusted main. These examples select operations; substitute an already applied generation and a verified backend digest rather than inventing either value.
 

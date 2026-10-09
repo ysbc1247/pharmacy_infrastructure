@@ -48,12 +48,22 @@ class StartGuards(unittest.TestCase):
         self.stop_schedule.assert_not_called()
         self.op.ecs.update_service.assert_not_called()
 
-    def test_no_start_when_shared_capacity_is_low(self):
-        self.op.capacity.side_effect = RuntimeError("insufficient reserve")
-        with self.assertRaisesRegex(RuntimeError, "insufficient reserve"):
-            lifecycle.start(self.op, "sha256:" + "a" * 64, 60)
-        self.register.assert_not_called()
-        self.op.ecs.update_service.assert_not_called()
+    def test_start_does_not_require_capacity_thresholds_or_metrics(self):
+        for reason in ("insufficient reserve", "capacity metrics are unavailable"):
+            with self.subTest(reason=reason):
+                op = operator()
+                op.capacity.side_effect = RuntimeError(reason)
+                op.ecs.describe_services.return_value = {"services": [{"runningCount": 1, "pendingCount": 0, "taskDefinition": "uat-task:42", "deployments": [{"rolloutState": "COMPLETED"}]}]}
+                response = io.BytesIO(b'{"status":"UP"}')
+                response.status = 200
+                with patch.object(lifecycle, "urlopen", return_value=response):
+                    lifecycle.start(op, "sha256:" + "a" * 64, 60)
+                op.capacity.assert_not_called()
+                self.main.assert_called_with(op)
+                self.generation.assert_called()
+                self.stop_schedule.assert_called_with(op, 60)
+                op.ecs.update_service.assert_called_once_with(cluster=op.cluster, service="backend-uat", taskDefinition="uat-task:42", desiredCount=1)
+                self.assertEqual(op.replace_json.call_args.args[1]["state"], "running")
 
     def test_failed_rollout_stops_only_uat_and_retains_stop(self):
         self.op.ecs.describe_services.return_value = {"services": [{"runningCount": 0, "pendingCount": 0, "deployments": [{"rolloutState": "FAILED"}]}]}
