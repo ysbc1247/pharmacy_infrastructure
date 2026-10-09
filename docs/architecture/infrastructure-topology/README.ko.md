@@ -87,7 +87,7 @@ Spring Boot container는 `8080`에서 실행되고, `5432`로 PostgreSQL을 읽�
 
 권한이 있는 로컬 데이터베이스 클라이언트는 `scripts/rds-tunnel.sh`로 task의 non-essential `rds-tunnel` sidecar에 IAM 인증 Systems Manager 세션을 엽니다. ECS Exec은 쓰기 가능한 container root filesystem이 필요하므로 애플리케이션 backend는 read-only를 유지하고, digest로 고정한 sidecar만 writable로 구성합니다. Sidecar에는 애플리케이션 secret과 persistent mount가 없습니다. 두 container는 task ENI와 security group을 공유하므로 sidecar는 기존 TCP `5432` rule로 private RDS endpoint에 연결할 수 있습니다. 로컬 클라이언트에는 `127.0.0.1:35432`만 보이며, 비밀번호는 필요할 때 Secrets Manager에서 읽고 터널 workflow는 이를 커밋하거나 출력하지 않습니다.
 
-Task definition은 프로토타입 전용 비밀번호 없는 데모 관리자 바로가기를 명시적으로 활성화합니다. 고정된 `demo` tenant와 관리자 계정, 정확한 frontend origin 검사, IP별 rate limit, security audit는 애플리케이션이 계속 강제합니다. 애플리케이션 기본값은 비활성화 상태이므로 이 Terraform 예외가 production 기본값으로 확장되지 않습니다.
+프로토타입과 격리된 UAT task definition은 비밀번호 없는 데모 관리자 바로가기를 명시적으로 활성화합니다. 애플리케이션은 고정된 `demo` tenant와 `admin` 계정, 정확한 frontend origin, 활성·잠금 해제 상태, IP별 rate limit, security audit를 계속 검사합니다. UAT에서는 현재 generation의 tester allowlist에 관리자 UUID가 포함되어 있어야 하며 UAT 전용 인증 정보만 발급합니다. 이 공개 데모 진입점은 호출자 본인의 신원을 인증하지 않습니다. 애플리케이션 기본값은 비활성화 상태로 유지하며, 다른 production 환경으로 예외를 확장하지 않습니다. 네트워크, 데이터베이스, 파일, 용량, 예약 종료 경계는 바뀌지 않습니다.
 
 ## 2. VPC, subnet, route, 보안 경계
 
