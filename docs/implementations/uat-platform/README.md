@@ -1,5 +1,7 @@
 # UAT operator and delivery contract
 
+The 2026-10-10 UAT administrator shortcut change enables `AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED` for fixed tenant `demo` and login `admin`. The deployed API must enforce `UAT_ALLOWED_USER_IDS` for this path. Include the verified existing administrator UUID in the current generation parameter through an explicit operator update; preserve all existing testers and never infer membership from a role alone. This supersedes the historical shortcut-disabled proof below. Database/file/key isolation, two-connection pool, desired count zero and verified bounded stop schedule remain required. Roll out the compatible API image before starting with this template; no main capacity, domain, role or cost changes are required.
+
 UAT reuses the existing RDS host on port 5432 with database `pharmnote_uat`. A PostgreSQL instance has one listener port; database names and restricted roles provide isolation on that listener. No second RDS, public database endpoint or extra database listener is created. The web URL is `https://uat.pharm-note.com` and the API URL is `https://uat-api.pharm-note.com`. Both HTTPS routes are deployed; the API is available during bounded UAT sessions. See the dated live acceptance record below.
 
 ## Ownership and bootstrap

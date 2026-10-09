@@ -428,6 +428,15 @@ run "uat_runtime_and_maintenance_permissions" {
     main_runtime_enforced = true
   }
   assert {
+    condition = alltrue([for name, value in {
+      AUTH_PROTOTYPE_ADMIN_SHORTCUT_ENABLED  = "true"
+      AUTH_PROTOTYPE_ADMIN_SHORTCUT_TENANT   = "demo"
+      AUTH_PROTOTYPE_ADMIN_SHORTCUT_LOGIN_ID = "admin"
+      AUTH_JWT_ISSUER                        = "pharmnote-uat"
+    } : one([for item in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].environment : item.value if item.name == name]) == value])
+    error_message = "UAT shortcut must target only the fixed demo administrator and retain the UAT issuer and external tester allowlist."
+  }
+  assert {
     condition     = alltrue([for secret in jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].secrets : startswith(secret.valueFrom, "${local.parameter_arn_prefix}/pharmnote-prototype/uat/generations/test-generation-01/")]) && length(jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0].secrets) == 6
     error_message = "UAT application secrets must come only from the active generation."
   }
