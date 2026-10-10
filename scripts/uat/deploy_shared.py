@@ -37,9 +37,10 @@ def render(template, active, manifest):
             "Shared rollout must retain the existing CPU and memory allocation")
     require(set(apps) == {"backend", "uat-backend", "gateway", "rds-tunnel"},
             "Apply the reviewed shared-task template first")
-    require(sum(item.get("memory", 0) for item in apps.values()) <= 1024 and
-            all(item.get("memory", 0) > 0 for item in apps.values()),
-            "Every shared container needs a bounded memory allocation")
+    require(sum(item.get("memory", item.get("memoryReservation", 0)) for item in apps.values()) <= 1024 and
+            all(apps[name].get("memory", 0) > 0 for name in ("backend", "uat-backend", "gateway")) and
+            apps["rds-tunnel"].get("memoryReservation") == 16 and not apps["rds-tunnel"].get("memory"),
+            "Shared containers need bounded memory and the tunnel needs its soft reservation")
     uat = env(apps["uat-backend"])
     require(manifest.get("verified") is True and manifest.get("state") == "active" and
             manifest.get("cloneId") == uat.get("UAT_CLONE_ID"),
