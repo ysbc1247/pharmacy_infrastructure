@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-상태: 구성 기준 추정치. 2026-08-23에 `pharm-note.com` apex/API DNS/TLS 경로를 적용·관측했고, 고정비가 늘지 않는 `dapharm.pharm-note.com` 확장은 구성했지만 아직 apply하지 않았습니다. 이 문서는 청구서가 아니며 Cost Explorer는 조회하지 않았습니다.
+현재 관측(2026-10-10 19:11 KST): 기존 0.5 vCPU·1 GiB Fargate task 하나와 공인 IPv4 하나로 main/UAT API를 제공한다. 별도 UAT service는 실행 수 0을 유지한다. RDS, 로드 밸런서, NAT, 유료 보안 암호 또는 실행 중인 task를 추가하지 않았다. 상시 할당 용량은 그대로이며, 요청·로그·저장 용량의 종량요금과 실제 청구액은 사용량에 따라 달라진다. [실제 배포 검증](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst)을 참고한다.
+
+이전 기준(2026-08-23): 구성 기준 추정치. 2026-08-23에 `pharm-note.com` apex/API DNS/TLS 경로를 적용·관측했고, 고정비가 늘지 않는 `dapharm.pharm-note.com` 확장은 구성했지만 아직 apply하지 않았습니다. 이 문서는 청구서가 아니며 Cost Explorer는 조회하지 않았습니다.
 
 이 문서는 [프로토타입 아키텍처](../../architecture/prototype-platform/README.md)에 대응하는 비용 원장입니다. 커밋된 Terraform 구성이 만들 비용을 기록하며, AWS 청구액을 보장하지는 않습니다. 실제 비용은 실행 중인 태스크 수, 저장 용량, 요청 수, 데이터 전송량, 할인, 크레딧, 세금, 이 저장소 밖에서 만든 리소스에 따라 달라집니다.
 

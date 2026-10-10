@@ -2,6 +2,8 @@
 
 ## Shared-task variant — 2026-10-10
 
+Live verification at 2026-10-10 19:11 KST: shared mode and routing are applied, both APIs are healthy, and one 512-CPU-unit/1024-MiB task with one public IPv4 is running. The standalone UAT service remains stopped. See [deployment evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
+
 With `uat_shared_task_enabled=true`, the runtime below replaces the standalone-UAT variant in the historical diagrams. Both APIs keep their domains/CORS and the shared VPC Link; ECS manages one Cloud Map registration. Main/UAT share task IAM, network and restarts, while process credentials, databases and file mounts remain separate. The legacy UAT service stays at zero. CPU/memory/IP capacity remains unchanged; routing is enabled only after the shared runtime passes readiness. See the [rollout contract](../../implementations/uat-shared-task/README.md).
 
 ```mermaid

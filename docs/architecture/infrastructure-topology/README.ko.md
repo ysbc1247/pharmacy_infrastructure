@@ -2,6 +2,8 @@
 
 ## 동일 task 구성 — 2026-10-10
 
+2026-10-10 19:11 KST에 동일 task 구성과 UAT 경로 전환을 확인했다. 두 API는 정상 응답하며, CPU 512 units·메모리 1024 MiB·공인 IPv4 하나를 사용하는 task 하나만 실행 중이다. 별도 UAT service는 계속 정지 상태다. [배포 검증 기록](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst)을 참고한다.
+
 `uat_shared_task_enabled=true`이면 아래 구성이 기존 도식의 별도 UAT task 구성을 대체한다. 두 API의 도메인/CORS와 공용 VPC Link는 유지하며 ECS가 Cloud Map 등록 하나를 관리한다. Main/UAT는 task IAM, 네트워크와 재시작을 공유하지만 프로세스별 자격증명, 데이터베이스와 파일 마운트는 분리한다. 기존 UAT service는 실행 수 0을 유지한다. CPU/메모리/IP 용량은 바꾸지 않으며 공유 런타임의 readiness를 확인한 뒤 경로를 전환한다. [배포 절차](../../implementations/uat-shared-task/README.md)를 따른다.
 
 ```mermaid

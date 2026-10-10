@@ -2,7 +2,9 @@
 
 [한국어](README.ko.md)
 
-Status: configuration estimate with the `pharm-note.com` apex/API DNS/TLS path applied and observed on 2026-08-23, plus a cost-neutral `dapharm.pharm-note.com` extension configured but not yet applied; this is not an invoice and Cost Explorer was not queried.
+Current shared-UAT observation (2026-10-10 19:11 KST): one existing 0.5-vCPU/1-GiB Fargate task and one public IPv4 serve both APIs. The standalone UAT service remains at zero. No new RDS, load balancer, NAT, paid secret or running task was added. This confirms unchanged standing capacity; metered requests/logs/storage and invoice totals remain usage-dependent. See [live evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
+
+Historical baseline (2026-08-23): configuration estimate with the `pharm-note.com` apex/API DNS/TLS path applied and observed on 2026-08-23, plus a cost-neutral `dapharm.pharm-note.com` extension configured but not yet applied; this is not an invoice and Cost Explorer was not queried.
 
 This ledger is the cost companion to the [prototype architecture](../../architecture/prototype-platform/README.md). It records the cost implied by the committed Terraform, not a promise about an AWS invoice. Actual charges depend on runtime count, stored bytes, requests, data transfer, discounts, credits, taxes, and resources created outside this repository.
 
