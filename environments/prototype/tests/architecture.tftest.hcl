@@ -749,7 +749,7 @@ run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
     error_message = "Shared UAT must not add standing or rolling-overlap compute capacity."
   }
   assert {
-    condition     = length(jsondecode(aws_ecs_task_definition.backend.container_definitions)) == 4 && sum([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : try(c.memory, c.memoryReservation)]) <= 1024 && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memoryReservation == 16 && !can(c.memory) if c.name == "rds-tunnel"])
+    condition     = length(jsondecode(aws_ecs_task_definition.backend.container_definitions)) == 5 && sum([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : try(c.memory, c.memoryReservation)]) <= 1024 && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memoryReservation == 16 && !can(c.memory) if c.name == "rds-tunnel"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.dependsOn[0].containerName == "gateway-init" && c.dependsOn[0].condition == "SUCCESS" if c.name == "gateway"])
     error_message = "Both JVMs, gateway and tunnel must fit inside the existing allocation."
   }
   assert {

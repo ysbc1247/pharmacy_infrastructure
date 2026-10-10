@@ -65,6 +65,19 @@ locals {
       }
     })
     ] : [], [{
+      # Fargate empty volumes start root-owned. The public nginx image has no
+      # Dockerfile VOLUME metadata, so initialize only its private scratch dir.
+      name                   = "gateway-init"
+      image                  = local.rds_tunnel_image
+      essential              = false
+      memory                 = 16
+      user                   = "0:0"
+      readonlyRootFilesystem = true
+      entryPoint             = ["/bin/sh", "-ec"]
+      command                = ["chown 101:101 /gateway-tmp; chmod 700 /gateway-tmp"]
+      mountPoints            = [{ sourceVolume = "gateway-tmp", containerPath = "/gateway-tmp", readOnly = false }]
+      linuxParameters        = { initProcessEnabled = true }
+      }, {
       name                   = "gateway"
       image                  = local.shared_gateway_image
       essential              = true
@@ -75,6 +88,7 @@ locals {
       command                = ["printf '%s' \"$NGINX_CONFIG\" > /tmp/nginx.conf; exec nginx -c /tmp/nginx.conf -g 'daemon off;'"]
       environment            = [{ name = "NGINX_CONFIG", value = local.shared_gateway_config }]
       mountPoints            = [{ sourceVolume = "gateway-tmp", containerPath = "/tmp", readOnly = false }]
+      dependsOn              = [{ containerName = "gateway-init", condition = "SUCCESS" }]
       linuxParameters        = { initProcessEnabled = true }
       healthCheck = {
         command  = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/gateway-health >/dev/null || exit 1"]

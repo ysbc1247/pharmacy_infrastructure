@@ -14,8 +14,11 @@ The standalone UAT service automatically stopped after its 60-minute session at 
 | uat-backend | 400 MiB | 128 MiB | 127.0.0.1:8082, UAT |
 | gateway | 32 MiB | — | 8080, existing registered ingress |
 | rds-tunnel | 16 MiB soft reservation | — | existing operator tunnel |
+| gateway-init | 16 MiB, exits before gateway startup | — | initialize private scratch ownership |
 
 The tunnel retains burst access to unused task memory for its managed SSM agent; all containers remain subject to the unchanged 1024 MiB task limit. A read-only session on the existing task measured about 36 MiB for the base SSM agent/worker, plus about 19 MiB per session worker, so a 16 MiB hard limit would break operator access. Application and gateway limits remain hard caps.
+
+Fargate initializes empty bind volumes as root-owned 0755 unless the image declares matching `VOLUME` metadata. The pinned public gateway image has none. A 16 MiB non-essential initializer, reusing the existing tunnel image, changes only the gateway scratch volume to UID/GID 101 and mode 0700, then exits. Gateway startup depends on its successful completion. The integration rehearsal starts with root-owned 0755 storage to verify this exact boundary. See [AWS bind-mount ownership](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/bind-mounts.html).
 
 The two JVMs use Serial GC, capped metaspace/code cache and smaller thread pools. Automatic migrations stay disabled. Application startup, heap pressure and failure recovery must be verified on the deployed task; these small allocations are appropriate for the explicitly accepted low-stability prototype, not a production availability guarantee.
 
