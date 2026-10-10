@@ -716,7 +716,26 @@ run "cannot_retire_ses_permission_while_selected" {
 }
 
 run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
-  command = apply
+  command = plan
+  override_resource {
+    target          = aws_service_discovery_service.backend
+    override_during = plan
+    values          = { arn = "arn:aws:servicediscovery:ap-northeast-2:123456789012:service/srv-main" }
+  }
+  override_resource {
+    target          = aws_service_discovery_service.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:servicediscovery:ap-northeast-2:123456789012:service/srv-uat" }
+  }
+  override_resource {
+    target          = aws_ecs_task_definition.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:ecs:ap-northeast-2:123456789012:task-definition/pharmnote-prototype-uat-backend:1" }
+  }
+  override_data {
+    target = data.aws_kms_alias.uat_evidence[0]
+    values = { target_key_arn = "arn:aws:kms:ap-northeast-2:123456789012:key/mock" }
+  }
   variables {
     uat_enabled                = true
     main_runtime_enforced      = true
