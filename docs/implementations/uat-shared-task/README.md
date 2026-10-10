@@ -32,6 +32,8 @@ Task IAM, network and restart fate are now **shared**. The execution role can in
 
 Rejected alternatives: an always-running second task adds recurring compute/IPv4 usage; repeated one-hour restarts do not resolve availability; a wake-on-demand control plane adds complexity and still meters runtime. The chosen approach reuses the existing allocation and the owner accepted its shared failure domain.
 
+Shared mode disables ECS Availability Zone rebalancing. AWS rejects a deployment maximum of 100% while rebalancing is enabled; the first apply registered the shared templates and scoped policies but left the main service unchanged for this reason. The correction preserves one-task capacity instead of increasing the deployment maximum. Legacy mode retains rebalancing.
+
 ## Rollout
 
 Use trusted main and the protected `prototype-apply` environment. Inspect all active backend/infrastructure deployments before starting; do not overlap a backend rollout. Preserve an exact prior task-definition ARN for recovery. The user request authorizes this rollout; no database refresh or copied business-data changes are included.
