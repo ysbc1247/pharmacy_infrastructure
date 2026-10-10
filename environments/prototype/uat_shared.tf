@@ -32,8 +32,11 @@ locals {
         { name = "SERVER_TOMCAT_THREADS_MINSPARE", value = "2" }
       ])
       healthCheck = merge(local.backend_containers[0].healthCheck, {
-        command     = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health/readiness >/dev/null || exit 1"]
-        startPeriod = 180
+        command = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health/readiness >/dev/null || exit 1"]
+        # Two cold JVMs share 0.5 vCPU. The measured main startup was 269s;
+        # permit warmup before counting failures, without buying more CPU.
+        startPeriod = 300
+        retries     = 6
       })
     }),
     # The managed SSM agent needs burst memory during operator sessions. Keep a
@@ -61,7 +64,7 @@ locals {
       ]
       healthCheck = {
         command  = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8082/actuator/health/readiness >/dev/null || exit 1"]
-        interval = 30, timeout = 5, retries = 3, startPeriod = 180
+        interval = 30, timeout = 5, retries = 6, startPeriod = 300
       }
     })
     ] : [], [{

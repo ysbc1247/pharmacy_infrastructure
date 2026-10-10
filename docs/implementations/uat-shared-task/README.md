@@ -22,6 +22,8 @@ Fargate initializes empty bind volumes as root-owned 0755 unless the image decla
 
 The two JVMs use Serial GC, capped metaspace/code cache and smaller thread pools. Automatic migrations stay disabled. Application startup, heap pressure and failure recovery must be verified on the deployed task; these small allocations are appropriate for the explicitly accepted low-stability prototype, not a production availability guarantee.
 
+The first live shared task used a 180-second start period and three retries. ECS stopped it for failed health checks just before main completed startup in 268.88 seconds; neither application logged an out-of-memory failure, and observed task memory reached about 80% during startup. Restore the prior exact main revision before retrying. Both application checks now allow a 300-second start period and six retries at 30 seconds, within the 15-minute rollout deadline. Cold replacement can interrupt both APIs for several minutes with this unchanged half-vCPU allocation.
+
 ECS supports one service registry per service. Retain the existing ECS-managed `backend:8080` registration, but let nginx own that socket in the shared `awsvpc` network namespace. Both API Gateway integrations overwrite `X-Pharmnote-Runtime` with their fixed environment. The gateway selects only loopback 8081 or 8082, strips that header upstream, rejects absent/unknown selectors and never retries UAT against main. The internal listener ports create no host-port bindings. See [ECS service registries](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_ServiceRegistry.html).
 
 ## Isolation and accepted tradeoffs

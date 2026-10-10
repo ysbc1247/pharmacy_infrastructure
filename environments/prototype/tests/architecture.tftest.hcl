@@ -757,6 +757,10 @@ run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
     error_message = "Read-only application roots and UAT-driven task recovery must remain enabled."
   }
   assert {
+    condition     = alltrue([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.healthCheck.startPeriod == 300 && c.healthCheck.retries == 6 if contains(["backend", "uat-backend"], c.name)])
+    error_message = "Shared JVMs need the measured cold-start grace within the existing half-vCPU task."
+  }
+  assert {
     condition     = alltrue([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : alltrue([for secret in c.secrets : startswith(secret.valueFrom, "${local.parameter_arn_prefix}/pharmnote-prototype/uat/generations/shared-test-01/")]) && c.mountPoints[0].sourceVolume == "uat-private-data" if c.name == "uat-backend"])
     error_message = "The UAT container must receive only its generation secrets and own file mount."
   }
