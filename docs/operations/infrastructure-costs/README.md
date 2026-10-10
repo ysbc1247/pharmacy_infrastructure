@@ -350,3 +350,13 @@ The user provisioned the two Standard SecureString values and approved the exist
 
 
 At 2026-09-29 15:40 KST, [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669) had adopted SMTP as healthy revision 87 with desired/running count 1/1, and the bounded production invitation receipt/activation passed. Two real invitations were sent in total (one local and one production). No standing capacity or provider subscription was added, and no additional infrastructure apply retired SES permission. Existing metered usage remains; invoice amounts are unknown because billing was not queried.
+
+## Shared main/UAT allocation — 2026-10-10
+
+The owner chose two application processes inside the existing main Fargate task and accepted shared memory/restart risk. AWS Price List API rates rechecked on 2026-10-10 for Seoul Linux/x86 were **$0.04656/vCPU-hour** (`APN2-Fargate-vCPU-Hours:perCPU`) and **$0.00511/GB-hour** (`APN2-Fargate-GB-Hours`), effective 2026-07-01. The task retains 0.5 vCPU and 1 GiB: **$0.02839/hour**, unchanged from the existing allocation. AWS [Fargate pricing](https://aws.amazon.com/fargate/pricing/) bills requested task capacity over running time, not container count.
+
+Main remains one running task/public IPv4; standalone UAT remains zero. The shared gateway is another small container within that allocation, not a new task, load balancer, NAT or fixed-charge service. Deployment maximum 100% avoids adding a second task during rollout, with accepted downtime. Existing RDS/storage/domain/keys/secret subscriptions are unchanged. Incremental standing compute and IPv4 capacity cost is **$0** relative to the one-task baseline; it also removes the earlier extra standalone-UAT task-hours. API requests, logs, storage, encryption and transfer remain usage-based, so this is not a guarantee of an identical total invoice.
+
+| Change date | Evidence state | Added behavior | Cost effect |
+| --- | --- | --- | --- |
+| 2026-10-10 | Configuration/local validation; live evidence belongs in the shared-task runbook | Main/UAT/gateway inside one 512 CPU/1024 MiB task, standalone UAT zero, 0/100 deployment | No additional standing compute/IP or fixed-charge resources; variable usage remains. No invoice queried. |

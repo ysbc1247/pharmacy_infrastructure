@@ -1,5 +1,24 @@
 # PharmNote infrastructure topology
 
+## Shared-task variant — 2026-10-10
+
+With `uat_shared_task_enabled=true`, the runtime below replaces the standalone-UAT variant in the historical diagrams. Both APIs keep their domains/CORS and the shared VPC Link; ECS manages one Cloud Map registration. Main/UAT share task IAM, network and restarts, while process credentials, databases and file mounts remain separate. The legacy UAT service stays at zero. CPU/memory/IP capacity remains unchanged; routing is enabled only after the shared runtime passes readiness. See the [rollout contract](../../implementations/uat-shared-task/README.md).
+
+```mermaid
+flowchart LR
+    M["Main API: fixed main selector"] --> V["Existing VPC Link / ECS Cloud Map"]
+    U["UAT API: fixed uat selector"] --> V
+    subgraph T["One Fargate task: 0.5 vCPU / 1 GiB / one IPv4"]
+        G["Gateway :8080"] --> A["Main JVM 127.0.0.1:8081"]
+        G --> B["UAT JVM 127.0.0.1:8082"]
+    end
+    V --> G
+    A --> D["Existing RDS / separate logical databases"]
+    B --> D
+    A --> F["Existing EFS / separate mounts"]
+    B --> F
+```
+
 [한국어](README.ko.md)
 
 Status: source-backed documentation of the committed prototype architecture as of 2026-09-29.
