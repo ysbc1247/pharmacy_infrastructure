@@ -76,3 +76,51 @@ Local and deployed results must be dated separately. A successful configuration 
 - Frontend focused login/transport regressions: 8 passed. Lint had no errors and one existing unrelated CatalogHierarchyList hook dependency warning.
 
 - Reviewed live-state plan: 3 additions, 6 updates, 2 removals. Both replacements are expected task-definition revisions (main template and operator guard); the existing main service still points to active revision 98. The only new resource is an exact-generation execution-role IAM policy. No RDS/network/storage/paid-secret/service additions or capacity changes were proposed. This is plan evidence, not apply evidence.
+
+## Live verification — 2026-10-10 19:11 KST
+
+The shared mode and UAT routing are applied. ECS service `backend` runs exactly one healthy task at revision `pharmnote-prototype-backend:102`, with **512 CPU units, 1024 MiB and one public IPv4 address**. The entire prototype cluster has one running task; `backend-uat` remains at desired/running/pending zero. Main, UAT and gateway health checks pass; the scratch initializer exited successfully. The SSM control journal is `state=shared`, `verified=true`, with no `stopAt`. No UAT stop schedules remain.
+
+Both API Gateway integrations now use the existing main Cloud Map service `srv-ghjzs5olabgov44g`, with fixed overwritten environment selectors. The two database identities, injected JWT material and EFS mounts remain separate. Both applications use the preserved image `sha256:b27b85181fb788d894c73f615c20c18e6ef5225ffb3343cfac9c6af0cfd94d95`; no backend rebuild, database clone or schema migration was performed.
+
+Successful cold-start durations were **240.915 seconds for main** and **282.017 seconds for UAT**. CloudWatch task memory settled around 85–86%, with a recorded maximum of 86.33% through 19:09 KST. This is a startup and light-smoke observation, not a load-test or availability guarantee. Shared cold restarts interrupt both APIs for several minutes. The first attempt was stopped by the shorter health deadline; the exact prior revision 98 was restored and observed publicly healthy at 18:52:32 KST before the corrected retry. The maintenance journal stayed fail-closed during recovery.
+
+### Public checks and delivered web artifact
+
+At 19:08:46 KST, main and UAT readiness both returned HTTP 200 with `status=UP`. UAT login preflight allowed the exact UAT web origin and the client header set (`content-type`, `authorization`, `x-tenant-subdomain`, `idempotency-key`, `if-match`). An empty login payload reached application validation and returned HTTP 400 `COMMON-001`; its correlation ID was `8a872b7f-2495-4a9c-8b46-b759c1c3d36f`. No customer account was used. Successful authenticated login, business workflows, native/TestFlight behavior and sustained-load acceptance were not exercised in this infrastructure smoke check.
+
+The hosted UAT `release.json` reports frontend source `2c760f44c4613defb58f1f4d9349131e2632ee5f` and `https://uat-api.pharm-note.com`. The live JavaScript contains the retry guidance and no longer contains the operating-hours message. Frontend CI passed all **560 tests** after one unrelated courier test timed out on the first run; that file passed its focused 19-test rerun, and both the full CI rerun and UAT delivery's full suite passed. UAT delivery also passed 10 exact-configuration tests. The main web deployment passed.
+
+### Protected workflow outcomes
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| Infrastructure CI, final runtime source | [38042835090](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38042835090) | Passed: 26 operator tests, 23 prototype / 2 bootstrap plans, clone recovery, gateway initialization/routing and security checks |
+| Initial infrastructure apply | [38041503822](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38041503822) | Partial; AWS rejected AZ rebalancing with maximum 100%; main stayed on revision 98 |
+| Rebalancing correction apply | [38041926654](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38041926654) | Passed |
+| First shared rollout | [38042193389](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38042193389) | Cancelled after premature health failure; exact revision 98 recovered |
+| Startup-grace apply | [38042849641](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38042849641) | Passed |
+| Corrected shared rollout | [38043191625](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38043191625) | Passed; exact revision 102 and public main readiness verified |
+| UAT routing apply | [38043758197](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38043758197) | Passed; existing integration URI only |
+| Frontend CI | [38040905980](https://github.com/ysbc1247/pharmacy_frontend/actions/runs/38040905980) | Passed on retry |
+| UAT web delivery | [38041112912](https://github.com/ysbc1247/pharmacy_frontend/actions/runs/38041112912) | Passed; hosted artifact identity verified |
+| Main web delivery | [38041515930](https://github.com/ysbc1247/pharmacy_frontend/actions/runs/38041515930) | Passed |
+
+### Merged changes
+
+The original infrastructure stack merged from tip to immediate parent, then into main. Subsequent small corrections were independently reviewed and merged with full-head SHA guards. Unrelated open PRs were left untouched.
+
+| PR | Branch → immediate base | Merged head | Merge commit |
+| --- | --- | --- | --- |
+| [pharmacy_infrastructure #112](https://github.com/ysbc1247/pharmacy_infrastructure/pull/112) | `docs/uat-shared-task` → `test/uat-shared-task` | `b32b2fe428aaa66458a0bc285bd4580691a31da9` | `f4378ff7b68ba8be45b077e2667b4acecf715b21` |
+| [pharmacy_infrastructure #111](https://github.com/ysbc1247/pharmacy_infrastructure/pull/111) | `test/uat-shared-task` → `feat/uat-shared-task` | `f4378ff7b68ba8be45b077e2667b4acecf715b21` | `1942c1f254ffe1036a8fcec62d34b957940a9382` |
+| [pharmacy_infrastructure #110](https://github.com/ysbc1247/pharmacy_infrastructure/pull/110) | `feat/uat-shared-task` → `main` | `1942c1f254ffe1036a8fcec62d34b957940a9382` | `5e4065d5dbca52ddf63f438c090af314c15e9daa` |
+| [pharmacy_infrastructure #113](https://github.com/ysbc1247/pharmacy_infrastructure/pull/113) | `fix/uat-gateway-volume-init` → `main` | `80b0faa84549fb4540e4b03296002e0658fd8a32` | `e399b86a76bdbd2861378880ce34e59086f6210b` |
+| [pharmacy_infrastructure #114](https://github.com/ysbc1247/pharmacy_infrastructure/pull/114) | `fix/uat-single-task-rebalancing` → `main` | `ac9b68efec5d013b1b512bdc9a6ee107c5f5bd48` | `0ff0f98bea874cd45ea2dcf13ee475fe22cc0c9c` |
+| [pharmacy_infrastructure #115](https://github.com/ysbc1247/pharmacy_infrastructure/pull/115) | `fix/uat-shared-startup-grace` → `main` | `da5dcfba62062e7c5cb32b3d89b020936aa18708` | `92a6b1e0c6a953d12e4ad66bbc8213f7c36863ec` |
+| [pharmacy_frontend #393](https://github.com/ysbc1247/pharmacy_frontend/pull/393) | `fix/uat-connection-message` → `main` | `25dc4886cab666bd29251d61ae38882b22b72c7c` | `2c760f44c4613defb58f1f4d9349131e2632ee5f` |
+| [pharmacy_backend #457](https://github.com/ysbc1247/pharmacy_backend/pull/457) | `docs/uat-shared-runtime` → `main` | `1a81f46eee4979c91d6ac0e870bea54bf7c6e484` | `01adebd216646e4593356cc120d991af90cd8677` |
+
+Integrated runtime-source ranges: infrastructure `888036002b5f05189ead65d73cab61e2241c44cb..92a6b1e0c6a953d12e4ad66bbc8213f7c36863ec`; frontend `3fd50c816b7d2070851866b93c7ca410b3b574dc..2c760f44c4613defb58f1f4d9349131e2632ee5f`; backend documentation `fac9aa87835147627a448e0b025434675cf5a7e7..01adebd216646e4593356cc120d991af90cd8677`. This final evidence-only update does not change the deployed runtime source.
+
+After the routing apply, a fresh locked remote-state plan with both shared flags enabled returned exit 0 and **no changes**. Task-owned temporary test containers and gateway volumes were removed; no temporary Buildx builder remains. The existing local PostgreSQL service, shared Docker builders and unrelated stopped containers were preserved. Unrelated checkout changes and the mobile checkout were left intact.
