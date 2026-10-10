@@ -133,5 +133,9 @@ jobs:
           shellcheck scripts/uat/tests/run-integration.sh
       - name: Rehearse complete clone and rollback with synthetic PostgreSQL
         run: scripts/uat/tests/run-integration.sh
+      - name: Verify shared gateway routing without host ports
+        run: "$UAT_TEST_PYTHON" scripts/uat/tests/check_shared_gateway.py
+      - name: Scan the pinned shared gateway image
+        run: trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln nginxinc/nginx-unprivileged@sha256:3af0c10d960cc2502427fe1219c52989d309e7d65596869c60a34fd2fa2406f0
       - name: Scan the operator image
         run: trivy image --severity HIGH,CRITICAL --exit-code 1 --scanners vuln pharmnote-uat-operator:test
