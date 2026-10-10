@@ -22,7 +22,8 @@ class SharedRolloutTests(unittest.TestCase):
                      "APP_ENVIRONMENT": "uat", "UAT_CLONE_ID": "shared-test-01",
                      "DB_EXPECTED_NAME": "pharmnote_uat", "DB_EXPECTED_USERNAME": "pharmnote_uat_runtime",
                      "SPRING_LIQUIBASE_ENABLED": "false", "INVITATION_PROVIDER": "unconfigured"}.items()]},
-                {"name": "gateway", "memory": 32}, {"name": "rds-tunnel", "memoryReservation": 16}
+                {"name": "gateway", "memory": 32}, {"name": "rds-tunnel", "memoryReservation": 16},
+                {"name": "gateway-init", "memory": 16}
             ]}
         self.active = {"containerDefinitions": [{"name": "backend", "image": shared.REPOSITORY + "@sha256:" + "a" * 64}]}
         self.manifest = {"verified": True, "state": "active", "cloneId": "shared-test-01"}

@@ -8,6 +8,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 GATEWAY_IMAGE = "nginxinc/nginx-unprivileged@sha256:3af0c10d960cc2502427fe1219c52989d309e7d65596869c60a34fd2fa2406f0"
+INIT_IMAGE = "public.ecr.aws/amazonlinux/amazonlinux@sha256:97daa826f6597bd39ab9dee373290b6ce8220f1686fce5e83b51294a45f7484d"
 SERVER = r'''
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json,threading,time
@@ -53,14 +54,22 @@ print('Gateway: main/UAT separation, query/body/auth fidelity, unknown-selector 
 
 def main():
     suffix = uuid.uuid4().hex[:10]
-    names = [f"uat-gateway-upstream-{suffix}", f"uat-gateway-{suffix}"]
+    names = [f"uat-gateway-upstream-{suffix}", f"uat-gateway-{suffix}", f"uat-gateway-init-{suffix}"]
+    volume = f"uat-gateway-tmp-{suffix}"
     def docker(*args, check=True):
         return subprocess.run(["docker", *args], check=check, text=True, capture_output=True)
     try:
+        docker("volume", "create", volume)
+        # Reproduce Fargate's root-owned 0755 empty volume, not Docker's copy of
+        # the image's permissive /tmp directory. The reviewed init must fix it.
+        docker("run", "--rm", "--name", names[2], "--read-only", "--user", "0:0",
+               "--memory", "16m", "--mount", f"type=volume,source={volume},destination=/gateway-tmp",
+               "--entrypoint", "/bin/sh", INIT_IMAGE, "-ec",
+               'test "$(stat -c %u:%g:%a /gateway-tmp)" = "0:0:755"; chown 101:101 /gateway-tmp; chmod 700 /gateway-tmp')
         docker("run", "--detach", "--name", names[0], "--entrypoint", "python", "pharmnote-uat-operator:test", "-c", SERVER)
         docker("run", "--detach", "--name", names[1], "--network", f"container:{names[0]}",
                "--read-only", "--memory", "32m", "--memory-swap", "32m", "--user", "101:101",
-               "--mount", "type=volume,destination=/tmp", "--env", "NGINX_CONFIG=" + (ROOT / "environments/prototype/shared-gateway.conf").read_text(),
+               "--mount", f"type=volume,source={volume},destination=/tmp", "--env", "NGINX_CONFIG=" + (ROOT / "environments/prototype/shared-gateway.conf").read_text(),
                "--entrypoint", "/bin/sh", GATEWAY_IMAGE, "-ec",
                'printf \'%s\' "$NGINX_CONFIG" > /tmp/nginx.conf; exec nginx -c /tmp/nginx.conf -g \'daemon off;\'')
         for _ in range(30):
@@ -76,6 +85,7 @@ def main():
     finally:
         for name in reversed(names):
             docker("rm", "--force", "--volumes", name, check=False)
+        docker("volume", "rm", volume)
         remaining = docker("ps", "-a", "--filter", f"name={suffix}", "--format", "{{.Names}}").stdout.strip()
         assert not remaining, "Task-owned gateway containers remain"
 
