@@ -39,6 +39,19 @@ class RecoveryRunnerTests(unittest.TestCase):
         self.ecs.run_task.assert_not_called()
         self.scheduler.create_schedule.assert_not_called()
 
+    def test_shared_mode_refuses_legacy_lifecycle_before_any_mutation(self):
+        self.ecs.describe_task_definition.return_value["taskDefinition"]["containerDefinitions"][0]["environment"].append(
+            {"name": "UAT_SHARED_TASK_ENABLED", "value": "true"})
+        for action in ("start", "stop", "clone", "promote", "rollback", "prepare-main-role"):
+            with self.subTest(action=action), patch.object(sys, "argv", ["run_operator.py", action,
+                    "--clone-id", "runner-test-01", "--operator-digest", "sha256:" + "a" * 64]):
+                with self.assertRaisesRegex(RuntimeError, "shares the main task"):
+                    run_operator.main()
+        self.ecs.register_task_definition.assert_not_called()
+        self.ecs.update_service.assert_not_called()
+        self.ecs.run_task.assert_not_called()
+        self.scheduler.create_schedule.assert_not_called()
+
     def test_main_is_restored_even_when_stopping_interrupted_operator_fails(self):
         self.ecs.describe_tasks.side_effect = RuntimeError("connection interrupted")
         self.ecs.stop_task.side_effect = RuntimeError("stop request failed")
