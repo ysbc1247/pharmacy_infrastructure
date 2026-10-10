@@ -37,6 +37,18 @@ def wait_main(ecs):
     raise RuntimeError("Main recovery is not healthy; independent recovery schedule has been retained")
 
 
+def verify_standalone_runtime(ecs):
+    response = ecs.describe_services(cluster=CLUSTER, services=["backend"])
+    require(not response.get("failures") and len(response.get("services", [])) == 1,
+            "Main runtime identity is unavailable")
+    main = response["services"][0]
+    definitions = {main["taskDefinition"]} | {d["taskDefinition"] for d in main.get("deployments", [])}
+    for definition in definitions:
+        task = ecs.describe_task_definition(taskDefinition=definition)["taskDefinition"]
+        require(not any(c["name"] == "uat-backend" for c in task["containerDefinitions"]),
+                "A shared UAT task is still deployed or draining; complete main-only recovery before legacy operations")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["prepare-main-role", "clone", "promote", "rollback", "start", "stop"])
@@ -58,6 +70,7 @@ def main():
     require(configured.get("UAT_CLONE_ID") == args.clone_id, "Apply the requested file generation before operating on it")
     require(configured.get("UAT_SHARED_TASK_ENABLED", "false") == "false",
             "UAT shares the main task. Disable shared routing/task mode and verify both backends stopped before legacy lifecycle operations")
+    verify_standalone_runtime(ecs)
     container["image"] = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/{GROUP}-operator@{args.operator_digest}"
     allowed = ecs.meta.service_model.operation_model("RegisterTaskDefinition").input_shape.members
     definition = ecs.register_task_definition(**{key: value for key, value in template.items() if key in allowed})["taskDefinition"]["taskDefinitionArn"]

@@ -135,8 +135,13 @@ def main():
         # observed healthy. Do not make live UAT look stopped on interruption.
         ecs.get_waiter("services_stable").wait(cluster=CLUSTER, services=["backend"])
         recovered = ecs.describe_services(cluster=CLUSTER, services=["backend"])["services"][0]
-        require(recovered["taskDefinition"] == previous and recovered["runningCount"] == 1,
+        require(recovered["taskDefinition"] == previous and recovered["runningCount"] == 1 and
+                recovered["pendingCount"] == 0 and len(recovered["deployments"]) == 1 and
+                recovered["deployments"][0].get("rolloutState") == "COMPLETED",
                 "Rollback not verified; shared maintenance guard retained")
+        with urlopen("https://api.pharm-note.com/actuator/health/readiness", timeout=15) as response:
+            require(response.status == 200 and json.load(response).get("status") == "UP",
+                    "Rollback public readiness failed; shared maintenance guard retained")
         ssm.put_parameter(Name=CONTROL, Value=old_control, Type="String", Overwrite=True)
         raise
 
