@@ -104,12 +104,13 @@ resource "aws_ecs_task_definition" "backend" {
 }
 
 resource "aws_ecs_service" "backend" {
-  name                   = "backend"
-  cluster                = aws_ecs_cluster.main.id
-  task_definition        = aws_ecs_task_definition.backend.arn
-  desired_count          = 0
-  launch_type            = "FARGATE"
-  enable_execute_command = true
+  availability_zone_rebalancing = var.uat_shared_task_enabled ? "DISABLED" : "ENABLED"
+  name                          = "backend"
+  cluster                       = aws_ecs_cluster.main.id
+  task_definition               = aws_ecs_task_definition.backend.arn
+  desired_count                 = 0
+  launch_type                   = "FARGATE"
+  enable_execute_command        = true
 
   deployment_minimum_healthy_percent = var.uat_shared_task_enabled ? 0 : 100
   deployment_maximum_percent         = var.uat_shared_task_enabled ? 100 : 200

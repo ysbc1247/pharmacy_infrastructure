@@ -745,7 +745,7 @@ run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
     uat_shared_image_digest    = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
   assert {
-    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024" && aws_ecs_service.uat[0].desired_count == 0 && aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024" && aws_ecs_service.uat[0].desired_count == 0 && aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100 && aws_ecs_service.backend.availability_zone_rebalancing == "DISABLED"
     error_message = "Shared UAT must not add standing or rolling-overlap compute capacity."
   }
   assert {

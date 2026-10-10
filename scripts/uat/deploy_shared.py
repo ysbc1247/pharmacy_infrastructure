@@ -115,7 +115,8 @@ def main():
     ssm.put_parameter(Name=CONTROL, Value=json.dumps(control), Type="String", Overwrite=True)
     try:
         ecs.update_service(cluster=CLUSTER, service="backend", taskDefinition=definition,
-                           desiredCount=1, deploymentConfiguration={"minimumHealthyPercent": 0,
+                           desiredCount=1, availabilityZoneRebalancing="DISABLED",
+                           deploymentConfiguration={"minimumHealthyPercent": 0,
                            "maximumPercent": 100, "deploymentCircuitBreaker": {"enable": True, "rollback": True}})
         deadline = time.monotonic() + 900
         while time.monotonic() < deadline:
