@@ -56,6 +56,8 @@ def main():
     require(container["name"] == "operator", "Unexpected operator container")
     configured = {item["name"]: item["value"] for item in container["environment"]}
     require(configured.get("UAT_CLONE_ID") == args.clone_id, "Apply the requested file generation before operating on it")
+    require(configured.get("UAT_SHARED_TASK_ENABLED", "false") == "false",
+            "UAT shares the main task. Disable shared routing/task mode and verify both backends stopped before legacy lifecycle operations")
     container["image"] = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/{GROUP}-operator@{args.operator_digest}"
     allowed = ecs.meta.service_model.operation_model("RegisterTaskDefinition").input_shape.members
     definition = ecs.register_task_definition(**{key: value for key, value in template.items() if key in allowed})["taskDefinition"]["taskDefinitionArn"]

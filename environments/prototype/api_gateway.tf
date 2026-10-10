@@ -39,7 +39,8 @@ resource "aws_apigatewayv2_integration" "backend" {
   payload_format_version = "1.0"
 
   request_parameters = {
-    "overwrite:path" = "$request.path"
+    "overwrite:path"                       = "$request.path"
+    "overwrite:header.X-Pharmnote-Runtime" = "main"
   }
 }
 

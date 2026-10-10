@@ -28,6 +28,9 @@ env:
   TF_VAR_uat_enabled: ${{ vars.UAT_ENABLED || 'false' }}
   TF_VAR_uat_clone_id: ${{ vars.UAT_CLONE_ID || 'unprovisioned' }}
   TF_VAR_uat_retained_clone_ids: ${{ vars.UAT_RETAINED_CLONE_IDS || '[]' }}
+  TF_VAR_uat_shared_task_enabled: ${{ vars.UAT_SHARED_TASK_ENABLED || 'false' }}
+  TF_VAR_uat_shared_routing_enabled: ${{ vars.UAT_SHARED_ROUTING_ENABLED || 'false' }}
+  TF_VAR_uat_shared_image_digest: ${{ vars.UAT_SHARED_IMAGE_DIGEST || '' }}
   TF_VAR_main_runtime_enforced: ${{ vars.MAIN_RUNTIME_ENFORCED || 'false' }}
 
 jobs:

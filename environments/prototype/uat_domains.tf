@@ -31,12 +31,18 @@ resource "aws_apigatewayv2_integration" "uat" {
   count                  = var.uat_enabled ? 1 : 0
   api_id                 = aws_apigatewayv2_api.uat[0].id
   integration_type       = "HTTP_PROXY"
-  integration_uri        = aws_service_discovery_service.uat[0].arn
+  integration_uri        = var.uat_shared_routing_enabled ? aws_service_discovery_service.backend.arn : aws_service_discovery_service.uat[0].arn
   integration_method     = "ANY"
   connection_type        = "VPC_LINK"
   connection_id          = aws_apigatewayv2_vpc_link.backend.id
   payload_format_version = "1.0"
-  request_parameters     = { "overwrite:path" = "$request.path" }
+  request_parameters     = { "overwrite:path" = "$request.path", "overwrite:header.X-Pharmnote-Runtime" = "uat" }
+  lifecycle {
+    precondition {
+      condition     = !var.uat_shared_routing_enabled || var.uat_shared_task_enabled
+      error_message = "Deploy and verify the shared task before switching UAT routing."
+    }
+  }
 }
 
 resource "aws_apigatewayv2_route" "uat" {

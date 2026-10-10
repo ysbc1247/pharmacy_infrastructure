@@ -22,3 +22,9 @@ invitation_from_address     = ""
 invitation_smtp_host        = ""
 invitation_smtp_port        = null # starttls -> 587; implicit -> 465.
 invitation_smtp_tls_mode    = "starttls"
+
+# Optional same-task UAT: no extra standing Fargate/IPv4 capacity.
+# Apply with routing false, deploy/verify shared task, then enable routing.
+uat_shared_task_enabled    = false
+uat_shared_routing_enabled = false
+uat_shared_image_digest    = ""
