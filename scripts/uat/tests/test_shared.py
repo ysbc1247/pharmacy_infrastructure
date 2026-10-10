@@ -22,7 +22,7 @@ class SharedRolloutTests(unittest.TestCase):
                      "APP_ENVIRONMENT": "uat", "UAT_CLONE_ID": "shared-test-01",
                      "DB_EXPECTED_NAME": "pharmnote_uat", "DB_EXPECTED_USERNAME": "pharmnote_uat_runtime",
                      "SPRING_LIQUIBASE_ENABLED": "false", "INVITATION_PROVIDER": "unconfigured"}.items()]},
-                {"name": "gateway", "memory": 32}, {"name": "rds-tunnel", "memory": 16}
+                {"name": "gateway", "memory": 32}, {"name": "rds-tunnel", "memoryReservation": 16}
             ]}
         self.active = {"containerDefinitions": [{"name": "backend", "image": shared.REPOSITORY + "@sha256:" + "a" * 64}]}
         self.manifest = {"verified": True, "state": "active", "cloneId": "shared-test-01"}
@@ -49,6 +49,10 @@ class SharedRolloutTests(unittest.TestCase):
             self.template["containerDefinitions"][1]["memory"] = memory
             with self.assertRaisesRegex(RuntimeError, "bounded memory"):
                 shared.render(self.template, self.active, self.manifest)
+        self.template["containerDefinitions"][1]["memory"] = 400
+        self.template["containerDefinitions"][3]["memory"] = 16
+        with self.assertRaisesRegex(RuntimeError, "soft reservation"):
+            shared.render(self.template, self.active, self.manifest)
 
     def test_stale_generation_is_rejected(self):
         self.manifest["cloneId"] = "different-generation"
