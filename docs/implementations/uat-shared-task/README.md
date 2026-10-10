@@ -8,12 +8,14 @@ The standalone UAT service automatically stopped after its 60-minute session at 
 
 `uat_shared_task_enabled` puts `backend`, `uat-backend`, `gateway` and `rds-tunnel` in the existing `pharmnote-prototype-backend` task. CPU remains **512 units**, memory **1024 MiB**, running service count **one** and public IPv4 count **one**. The standalone UAT service stays stopped. Both applications use the same currently reviewed image initially; main deployment may later change only its own image, retaining the separately pinned UAT digest.
 
-| Container | Hard memory | Java heap cap | Listener / purpose |
+| Container | Memory limit / reservation | Java heap cap | Listener / purpose |
 | --- | ---: | ---: | --- |
 | backend | 560 MiB | 224 MiB | 127.0.0.1:8081, main |
 | uat-backend | 400 MiB | 128 MiB | 127.0.0.1:8082, UAT |
 | gateway | 32 MiB | — | 8080, existing registered ingress |
-| rds-tunnel | 16 MiB | — | existing operator tunnel |
+| rds-tunnel | 16 MiB soft reservation | — | existing operator tunnel |
+
+The tunnel retains burst access to unused task memory for its managed SSM agent; all containers remain subject to the unchanged 1024 MiB task limit. A read-only session on the existing task measured about 36 MiB for the base SSM agent/worker, plus about 19 MiB per session worker, so a 16 MiB hard limit would break operator access. Application and gateway limits remain hard caps.
 
 The two JVMs use Serial GC, capped metaspace/code cache and smaller thread pools. Automatic migrations stay disabled. Application startup, heap pressure and failure recovery must be verified on the deployed task; these small allocations are appropriate for the explicitly accepted low-stability prototype, not a production availability guarantee.
 
