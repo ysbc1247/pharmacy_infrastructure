@@ -142,8 +142,8 @@ resource "aws_efs_file_system_policy" "uat_isolation" {
         Condition = { StringNotEquals = { "elasticfilesystem:AccessPointArn" = aws_efs_access_point.uat[var.uat_clone_id].arn } }
       }
       ], [for client in [
-        { role = aws_iam_role.ecs_task.arn, point = aws_efs_access_point.backend.arn },
-        { role = aws_iam_role.uat_task[0].arn, point = aws_efs_access_point.uat[var.uat_clone_id].arn }
+        { role = aws_iam_role.ecs_task.arn, point = concat([aws_efs_access_point.backend.arn], var.uat_shared_task_enabled ? [aws_efs_access_point.uat[var.uat_clone_id].arn] : []) },
+        { role = aws_iam_role.uat_task[0].arn, point = [aws_efs_access_point.uat[var.uat_clone_id].arn] }
         ] : {
         Effect    = "Deny", Principal = { AWS = client.role }, Action = "elasticfilesystem:Client*", Resource = aws_efs_file_system.private_data.arn,
         Condition = { StringNotEquals = { "elasticfilesystem:AccessPointArn" = client.point } }
@@ -186,6 +186,7 @@ resource "aws_ecs_task_definition" "uat_operator" {
       { name = "PGPORT", value = "5432" },
       { name = "UAT_CLONE_ID", value = var.uat_clone_id },
       { name = "EVIDENCE_BUCKET", value = local.uat_evidence_bucket },
+      { name = "UAT_SHARED_TASK_ENABLED", value = tostring(var.uat_shared_task_enabled) },
       { name = "UAT_TEMPLATE_TASK_DEFINITION", value = aws_ecs_task_definition.uat[0].arn },
       { name = "UAT_STOP_ROLE", value = aws_iam_role.uat_stop[0].arn }
     ],

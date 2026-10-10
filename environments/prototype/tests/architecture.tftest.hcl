@@ -714,3 +714,68 @@ run "cannot_retire_ses_permission_while_selected" {
   }
   expect_failures = [var.invitation_ses_send_enabled]
 }
+
+run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
+  command = plan
+  override_resource {
+    target          = aws_service_discovery_service.backend
+    override_during = plan
+    values          = { arn = "arn:aws:servicediscovery:ap-northeast-2:123456789012:service/srv-main" }
+  }
+  override_resource {
+    target          = aws_service_discovery_service.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:servicediscovery:ap-northeast-2:123456789012:service/srv-uat" }
+  }
+  override_resource {
+    target          = aws_ecs_task_definition.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:ecs:ap-northeast-2:123456789012:task-definition/pharmnote-prototype-uat-backend:1" }
+  }
+  override_data {
+    target = data.aws_kms_alias.uat_evidence[0]
+    values = { target_key_arn = "arn:aws:kms:ap-northeast-2:123456789012:key/mock" }
+  }
+  variables {
+    uat_enabled                = true
+    main_runtime_enforced      = true
+    uat_clone_id               = "shared-test-01"
+    uat_shared_task_enabled    = true
+    uat_shared_routing_enabled = true
+    uat_shared_image_digest    = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  assert {
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024" && aws_ecs_service.uat[0].desired_count == 0 && aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100
+    error_message = "Shared UAT must not add standing or rolling-overlap compute capacity."
+  }
+  assert {
+    condition     = length(jsondecode(aws_ecs_task_definition.backend.container_definitions)) == 4 && sum([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : try(c.memory, c.memoryReservation)]) <= 1024 && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memoryReservation == 16 && !can(c.memory) if c.name == "rds-tunnel"])
+    error_message = "Both JVMs, gateway and tunnel must fit inside the existing allocation."
+  }
+  assert {
+    condition     = alltrue([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.readonlyRootFilesystem if c.name != "rds-tunnel"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.essential if c.name == "uat-backend"])
+    error_message = "Read-only application roots and UAT-driven task recovery must remain enabled."
+  }
+  assert {
+    condition     = alltrue([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : alltrue([for secret in c.secrets : startswith(secret.valueFrom, "${local.parameter_arn_prefix}/pharmnote-prototype/uat/generations/shared-test-01/")]) && c.mountPoints[0].sourceVolume == "uat-private-data" if c.name == "uat-backend"])
+    error_message = "The UAT container must receive only its generation secrets and own file mount."
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.backend.request_parameters["overwrite:header.X-Pharmnote-Runtime"] == "main" && aws_apigatewayv2_integration.uat[0].request_parameters["overwrite:header.X-Pharmnote-Runtime"] == "uat" && aws_apigatewayv2_integration.uat[0].integration_uri == aws_apigatewayv2_integration.backend.integration_uri
+    error_message = "Each API must overwrite the selector before reaching the shared ECS-managed registry."
+  }
+  assert {
+    condition     = one([for c in jsondecode(aws_ecs_task_definition.uat_operator[0].container_definitions) : one([for e in c.environment : e.value if e.name == "UAT_SHARED_TASK_ENABLED"])]) == "true"
+    error_message = "Legacy lifecycle operations must fail closed when UAT shares the main task."
+  }
+}
+
+run "shared_routing_requires_shared_task" {
+  command = plan
+  variables {
+    uat_enabled                = true
+    uat_clone_id               = "shared-test-01"
+    uat_shared_routing_enabled = true
+  }
+  expect_failures = [aws_apigatewayv2_integration.uat]
+}

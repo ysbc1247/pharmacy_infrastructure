@@ -1,0 +1,40 @@
+name: Deploy shared UAT task
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-prototype
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
+    environment: prototype-apply
+    timeout-minutes: 40
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify current main source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          aws-region: ap-northeast-2
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: pharmnote-shared-uat
+      - name: Install locked client and deploy exact shared template
+        run: |
+          client_env="$RUNNER_TEMP/shared-uat-$GITHUB_RUN_ID"
+          /opt/homebrew/bin/python3 -m venv "$client_env"
+          "$client_env/bin/pip" install --disable-pip-version-check -r scripts/uat/requirements.lock
+          "$client_env/bin/python" scripts/uat/deploy_shared.py

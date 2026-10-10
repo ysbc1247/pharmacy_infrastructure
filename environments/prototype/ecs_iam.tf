@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "ecs_efs_access" {
     condition {
       test     = "StringEquals"
       variable = "elasticfilesystem:AccessPointArn"
-      values   = [aws_efs_access_point.backend.arn]
+      values   = concat([aws_efs_access_point.backend.arn], var.uat_shared_task_enabled ? [aws_efs_access_point.uat[var.uat_clone_id].arn] : [])
     }
   }
 }

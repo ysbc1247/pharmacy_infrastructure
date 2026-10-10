@@ -27,8 +27,9 @@ class RecoveryRunnerTests(unittest.TestCase):
             patch.object(run_operator, "wait_main"),
             patch.object(sys, "argv", ["run_operator.py", "clone", "--clone-id", "runner-test-01", "--operator-digest", "sha256:" + "a" * 64]),
             patch.dict(os.environ, {"UAT_ALLOWED_USER_IDS": "00000000-0000-0000-0000-000000000001"}),
+            patch.object(run_operator, "verify_standalone_runtime"),
         ]
-        self.session, self.wait_main, _, _ = [item.start() for item in self.patches]
+        self.session, self.wait_main, _, _, self.standalone = [item.start() for item in self.patches]
         for item in self.patches:
             self.addCleanup(item.stop)
 
@@ -38,6 +39,26 @@ class RecoveryRunnerTests(unittest.TestCase):
             run_operator.main()
         self.ecs.run_task.assert_not_called()
         self.scheduler.create_schedule.assert_not_called()
+
+    def test_shared_mode_refuses_legacy_lifecycle_before_any_mutation(self):
+        self.ecs.describe_task_definition.return_value["taskDefinition"]["containerDefinitions"][0]["environment"].append(
+            {"name": "UAT_SHARED_TASK_ENABLED", "value": "true"})
+        for action in ("start", "stop", "clone", "promote", "rollback", "prepare-main-role"):
+            with self.subTest(action=action), patch.object(sys, "argv", ["run_operator.py", action,
+                    "--clone-id", "runner-test-01", "--operator-digest", "sha256:" + "a" * 64]):
+                with self.assertRaisesRegex(RuntimeError, "shares the main task"):
+                    run_operator.main()
+        self.ecs.register_task_definition.assert_not_called()
+        self.ecs.update_service.assert_not_called()
+        self.ecs.run_task.assert_not_called()
+        self.scheduler.create_schedule.assert_not_called()
+
+    def test_actual_shared_task_blocks_legacy_operation_after_flag_is_disabled(self):
+        self.standalone.side_effect = RuntimeError("shared UAT is still deployed")
+        with self.assertRaisesRegex(RuntimeError, "still deployed"):
+            run_operator.main()
+        self.ecs.register_task_definition.assert_not_called()
+        self.ecs.run_task.assert_not_called()
 
     def test_main_is_restored_even_when_stopping_interrupted_operator_fails(self):
         self.ecs.describe_tasks.side_effect = RuntimeError("connection interrupted")
@@ -61,6 +82,17 @@ class RecoveryRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "schedule did not verify"):
             run_operator.main()
         self.ecs.run_task.assert_not_called()
+
+
+class StandaloneRuntimeTests(unittest.TestCase):
+    def test_draining_shared_revision_is_rejected_even_when_primary_is_main_only(self):
+        ecs = MagicMock()
+        ecs.describe_services.return_value = {"services": [{"taskDefinition": "main:2", "deployments": [
+            {"taskDefinition": "main:2"}, {"taskDefinition": "shared:1"}]}]}
+        ecs.describe_task_definition.side_effect = lambda **kw: {"taskDefinition": {"containerDefinitions": [
+            {"name": "uat-backend" if kw["taskDefinition"] == "shared:1" else "backend"}]}}
+        with self.assertRaisesRegex(RuntimeError, "still deployed or draining"):
+            run_operator.verify_standalone_runtime(ecs)
 
 
 if __name__ == "__main__":

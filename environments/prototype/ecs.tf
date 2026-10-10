@@ -75,7 +75,74 @@ resource "aws_ecs_task_definition" "backend" {
     name = "tmp"
   }
 
-  container_definitions = jsonencode([
+  dynamic "volume" {
+    for_each = var.uat_shared_task_enabled ? [1] : []
+    content {
+      name = "uat-private-data"
+      efs_volume_configuration {
+        file_system_id     = aws_efs_file_system.private_data.id
+        transit_encryption = "ENABLED"
+        authorization_config {
+          access_point_id = aws_efs_access_point.uat[var.uat_clone_id].id
+          iam             = "ENABLED"
+        }
+      }
+    }
+  }
+  dynamic "volume" {
+    for_each = var.uat_shared_task_enabled ? toset(["uat-tmp", "gateway-tmp"]) : toset([])
+    content { name = volume.value }
+  }
+  container_definitions = var.uat_shared_task_enabled ? jsonencode(local.shared_containers) : jsonencode(local.backend_containers)
+  lifecycle {
+    precondition {
+      condition     = !var.uat_shared_task_enabled || (var.uat_enabled && var.main_runtime_enforced && can(regex("^sha256:[0-9a-f]{64}$", var.uat_shared_image_digest)))
+      error_message = "Shared UAT requires enabled isolation, restricted main credentials and an immutable UAT image digest."
+    }
+  }
+
+}
+
+resource "aws_ecs_service" "backend" {
+  name                   = "backend"
+  cluster                = aws_ecs_cluster.main.id
+  task_definition        = aws_ecs_task_definition.backend.arn
+  desired_count          = 0
+  launch_type            = "FARGATE"
+  enable_execute_command = true
+
+  deployment_minimum_healthy_percent = var.uat_shared_task_enabled ? 0 : 100
+  deployment_maximum_percent         = var.uat_shared_task_enabled ? 100 : 200
+  wait_for_steady_state              = false
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  network_configuration {
+    assign_public_ip = true
+    security_groups  = [aws_security_group.backend.id]
+    subnets          = values(aws_subnet.public)[*].id
+  }
+
+  service_registries {
+    registry_arn   = aws_service_discovery_service.backend.arn
+    container_name = "backend"
+    container_port = 8080
+  }
+
+  lifecycle {
+    ignore_changes = [desired_count, task_definition]
+  }
+
+  depends_on = [
+    aws_efs_mount_target.private_data
+  ]
+}
+
+locals {
+  backend_containers = [
     {
       name      = "backend"
       image     = "${aws_ecr_repository.backend.repository_url}:bootstrap"
@@ -146,41 +213,5 @@ resource "aws_ecs_task_definition" "backend" {
         }
       }
     }
-  ])
-}
-
-resource "aws_ecs_service" "backend" {
-  name                   = "backend"
-  cluster                = aws_ecs_cluster.main.id
-  task_definition        = aws_ecs_task_definition.backend.arn
-  desired_count          = 0
-  launch_type            = "FARGATE"
-  enable_execute_command = true
-
-  wait_for_steady_state = false
-
-  deployment_circuit_breaker {
-    enable   = true
-    rollback = true
-  }
-
-  network_configuration {
-    assign_public_ip = true
-    security_groups  = [aws_security_group.backend.id]
-    subnets          = values(aws_subnet.public)[*].id
-  }
-
-  service_registries {
-    registry_arn   = aws_service_discovery_service.backend.arn
-    container_name = "backend"
-    container_port = 8080
-  }
-
-  lifecycle {
-    ignore_changes = [desired_count, task_definition]
-  }
-
-  depends_on = [
-    aws_efs_mount_target.private_data
   ]
 }

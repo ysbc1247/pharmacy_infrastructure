@@ -1,5 +1,24 @@
 # PharmNote 인프라 토폴로지
 
+## 동일 task 구성 — 2026-10-10
+
+`uat_shared_task_enabled=true`이면 아래 구성이 기존 도식의 별도 UAT task 구성을 대체한다. 두 API의 도메인/CORS와 공용 VPC Link는 유지하며 ECS가 Cloud Map 등록 하나를 관리한다. Main/UAT는 task IAM, 네트워크와 재시작을 공유하지만 프로세스별 자격증명, 데이터베이스와 파일 마운트는 분리한다. 기존 UAT service는 실행 수 0을 유지한다. CPU/메모리/IP 용량은 바꾸지 않으며 공유 런타임의 readiness를 확인한 뒤 경로를 전환한다. [배포 절차](../../implementations/uat-shared-task/README.md)를 따른다.
+
+```mermaid
+flowchart LR
+    M["Main API: main 선택값 고정"] --> V["기존 VPC Link / ECS Cloud Map"]
+    U["UAT API: uat 선택값 고정"] --> V
+    subgraph T["Fargate task 하나: 0.5 vCPU / 1 GiB / IPv4 하나"]
+        G["Gateway :8080"] --> A["Main JVM 127.0.0.1:8081"]
+        G --> B["UAT JVM 127.0.0.1:8082"]
+    end
+    V --> G
+    A --> D["기존 RDS / 논리 DB 분리"]
+    B --> D
+    A --> F["기존 EFS / 마운트 분리"]
+    B --> F
+```
+
 [English](README.md)
 
 상태: 2026-09-29 기준 커밋된 프로토타입 아키텍처를 소스에 근거해 정리한 문서입니다.
