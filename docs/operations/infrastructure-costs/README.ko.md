@@ -350,3 +350,13 @@ SMTP 경로는 기존 AWS 관리 `aws/ssm` key를 사용하는 operator-created 
 
 
 2026-09-29 15:40 KST 기준 [backend deployment 36531485669](https://github.com/ysbc1247/pharmacy_backend/actions/runs/36531485669)가 SMTP를 정상 revision 87에 반영했고 desired/running count는 1/1이다. 승인 범위의 production 초대 수신/활성화도 통과했다. 실제 초대는 로컬 1건과 production 1건, 총 2건을 발송했다. 상시 capacity나 provider 구독은 추가하지 않았으며 SES 권한을 제거하는 추가 인프라 apply도 없었다. 기존 사용량 과금은 유지되며 billing을 조회하지 않아 청구 금액은 알 수 없다.
+
+## Main/UAT 동일 task 용량 — 2026-10-10
+
+소유자는 기존 main Fargate task 안에서 두 애플리케이션 프로세스를 실행하고 메모리 및 재시작 위험을 공유하기로 결정했다. 2026-10-10 AWS Price List API로 재확인한 서울 Linux/x86 단가는 **$0.04656/vCPU-hour** (`APN2-Fargate-vCPU-Hours:perCPU`)와 **$0.00511/GB-hour** (`APN2-Fargate-GB-Hours`)이며 2026-07-01부터 유효하다. Task는 기존 0.5 vCPU와 1 GiB를 유지하므로 **$0.02839/hour**로 동일하다. [Fargate 요금](https://aws.amazon.com/fargate/pricing/)은 컨테이너 수가 아닌 요청한 task 용량과 실행 시간을 기준으로 산정한다.
+
+Main의 실행 task/public IPv4는 하나, 별도 UAT service 실행 수는 0이다. Gateway는 같은 용량 안의 작은 컨테이너이며 새 task, 로드 밸런서, NAT 또는 고정비 서비스가 아니다. 배포 최대 비율 100%로 전환 중 두 번째 task를 추가하지 않는 대신 일시 중단을 허용한다. 기존 RDS/스토리지/도메인/key/secret 구독은 유지한다. Task 하나인 기준 구성 대비 상시 compute/IPv4 용량의 추가 비용은 **$0**이며 종전 별도 UAT task 실행 비용도 없어진다. API 요청, 로그, 스토리지, 암호화와 전송은 사용량에 따라 과금하므로 전체 청구액이 정확히 같다고 보장하지 않는다.
+
+| 변경일 | 증거 상태 | 추가 동작 | 비용 영향 |
+| --- | --- | --- | --- |
+| 2026-10-10 | 구성/로컬 검증, 실제 배포 증거는 shared-task 런북에 기록 | 512 CPU/1024 MiB task 하나에 main/UAT/gateway, 별도 UAT 0, 배포 비율 0/100 | 추가 상시 compute/IP 또는 고정비 리소스 없음. 사용량 과금 유지. 청구서 조회 없음. |
