@@ -36,7 +36,9 @@ locals {
         startPeriod = 180
       })
     }),
-    merge(local.backend_containers[1], { memory = 16 })
+    # The managed SSM agent needs burst memory during operator sessions. Keep a
+    # soft reservation; the task-wide 1024 MiB limit still caps all usage.
+    merge(local.backend_containers[1], { memoryReservation = 16 })
     ], var.uat_enabled ? [
     merge(jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0], {
       name   = "uat-backend"
