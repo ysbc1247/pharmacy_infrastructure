@@ -34,8 +34,50 @@ Seoul Linux/ARM Fargate rates verified through AWS Price List API on 2026-10-11:
 
 ## Live evidence
 
-Deployment pending at the time this implementation record was created. A merged template is not evidence of live retirement; append the final workflow runs, actual task revision, public probes and service counts after deployment.
+Verified at **2026-10-11 11:52:47 KST (Asia/Seoul)** against live AWS and public HTTPS:
+
+- Main service desired/running/pending = **1/1/0**, one completed deployment, task **`pharmnote-prototype-backend:104`**, task ID `8a970c98ff0e4cf1883c83c74b573829`, ECS health `HEALTHY`.
+- Task allocation **512 CPU units / 2048 MiB**; exactly `backend` and `rds-tunnel`. Main image remains `sha256:b27b85181fb788d894c73f615c20c18e6ef5225ffb3343cfac9c6af0cfd94d95`.
+- Standalone UAT desired/running/pending = **0/0/0**. The entire cluster has only the main task running. No UAT route, stage, domain mapping or schedule remains.
+- UAT operator template revision **46** has `UAT_RETIRED=true` and shared mode false. Control journal is `retired`, `main-only`, `verified=true`, `memory=2048`, pointing to revision 104.
+- Main readiness **200 / UP**; `pharm-note.com` and `dapharm.pharm-note.com` **200**. Main browser preflight **200**, with the exact company origin and all six required request headers allowed.
+- UAT custom API readiness **403 Forbidden**; direct AWS execute-api readiness **404 Not Found**. Neither serves main or UAT application traffic.
+- RDS remains **available, db.t4g.micro, 20 GiB**. Stored UAT generations were not purged.
+- CloudWatch main task memory averaged **25.20%** at 11:50 and 11:51 KST after startup. This is a short observed post-deployment sample, not a load-test result.
+- Spring Boot started on port 8080 in 124.588 seconds. The one-task replacement stopped the old shared task at 11:45:54 KST; public main readiness was observed recovered by 11:50 KST. The emergency 1 GiB fallback was not used.
+
+| Workflow | Result | Source |
+| --- | --- | --- |
+| [Infrastructure CI](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38105908023) | Passed all three jobs | `e200767146de5b1c1e6fd9cd17068a288e290bcf` |
+| [Reviewed plan](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38105922375) | 2 add, 3 change, 4 destroy; no stored data deletion | Same retirement source |
+| [Terraform apply](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38106094783) | Passed; main template 103 and operator 46 | Same retirement source |
+| [Main-only retirement](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38106168389) | Passed; deployed main 104 and verified retired journal | Same retirement source |
+
 
 ## API Gateway retirement correction
 
 The first apply removed the final route, but AWS reported `Unable to deploy API because no valid routes exist in this API`; its previous deployment still answered readiness. Live verification caught this before the new main-only task became ready. The operator immediately removed the exact UAT domain mapping `01q1xu` and `$default` stage on API `2cwlnirdf7` on 2026-10-11 to prevent the old UAT integration from reaching main. No main route, stage or mapping changed. The follow-up Terraform change also removes both objects whenever retired and extends the existing retirement test. Refresh/apply must reconcile this intentional emergency deletion into state. Check public responses independently from an empty `get-routes` result.
+
+## Guarded merge ledger
+
+Every row used a fresh full head SHA with `gh pr merge --merge --match-head-commit`. Stacks merged tip to immediate parent; each base shard was its stack's only main mutation. No unrelated PR was merged or parent branch deleted.
+
+| Repository / PR | Head branch → immediate base | Guarded head | Merge commit |
+| --- | --- | --- | --- |
+| [pharmacy_infrastructure #119](https://github.com/ysbc1247/pharmacy_infrastructure/pull/119) | `docs/shared-task-memory` → `test/shared-task-memory` | `3b32cfad09eb968f4c8785c1c48e10d148687fdf` | `97d09cf8c7b47e239ca272beb42fc4954c28d96f` |
+| [pharmacy_infrastructure #118](https://github.com/ysbc1247/pharmacy_infrastructure/pull/118) | `test/shared-task-memory` → `fix/shared-task-memory` | `97d09cf8c7b47e239ca272beb42fc4954c28d96f` | `049f50fc30c845a79a8de4fd2677831c1770708a` |
+| [pharmacy_infrastructure #117](https://github.com/ysbc1247/pharmacy_infrastructure/pull/117) | `fix/shared-task-memory` → `main` | `049f50fc30c845a79a8de4fd2677831c1770708a` | `bd93aa1fa636b91d981eebc52501cb3f90340c2e` |
+| [pharmacy_backend #458](https://github.com/ysbc1247/pharmacy_backend/pull/458) | `docs/shared-task-memory` → `main` | `944364f7fbe7366fe0f737f5231289bef55ca736` | `62d8e06b4db9c22a9331b0ed3028a8668ab0d735` |
+| [pharmacy_infrastructure #122](https://github.com/ysbc1247/pharmacy_infrastructure/pull/122) | `docs/retire-uat-runtime` → `test/retire-uat-runtime` | `ae2b14291024d077aed0a4f06350d83e1ef77e9c` | `f1dfcb86b52a202892abc5164f4354e690777a86` |
+| [pharmacy_infrastructure #121](https://github.com/ysbc1247/pharmacy_infrastructure/pull/121) | `test/retire-uat-runtime` → `fix/retire-uat-runtime` | `f1dfcb86b52a202892abc5164f4354e690777a86` | `4326ff273b8f2bb3eab36e9db696af158039f500` |
+| [pharmacy_infrastructure #120](https://github.com/ysbc1247/pharmacy_infrastructure/pull/120) | `fix/retire-uat-runtime` → `main` | `4326ff273b8f2bb3eab36e9db696af158039f500` | `e200767146de5b1c1e6fd9cd17068a288e290bcf` |
+| [pharmacy_backend #459](https://github.com/ysbc1247/pharmacy_backend/pull/459) | `docs/retire-uat-runtime` → `main` | `00da5830a920d371b5081df95f4c3993ca0e1b47` | `d4f24668a087190621cbf8112ed5d8974ec4b365` |
+| [pharmacy_infrastructure #123](https://github.com/ysbc1247/pharmacy_infrastructure/pull/123) | `fix/retired-uat-api-stage` → `main` | `c125db12f3edd1caa701bac47ad5f587756d9771` | `161af0fcbc2dc83cf90679fd80cd080a443bcf16` |
+
+Infrastructure implementation range: `a926d9643f35ba34a762fd00033be5bb896ce219..161af0fcbc2dc83cf90679fd80cd080a443bcf16`. Backend documentation range: `01adebd216646e4593356cc120d991af90cd8677..d4f24668a087190621cbf8112ed5d8974ec4b365`. The original shared-memory PRs are retained in history but their shared 2 GiB runtime was never applied; retirement superseded that proposal before apply. This evidence-only follow-up changes no infrastructure.
+
+## Final reconciliation
+
+[API correction CI](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38106306339) passed all three jobs for `161af0fcbc2dc83cf90679fd80cd080a443bcf16`. The [reviewed reconciliation plan](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38106328243) reports **No changes. Your infrastructure matches the configuration.** UAT also has no ECS autoscaling target. [State reconciliation apply](https://github.com/ysbc1247/pharmacy_infrastructure/actions/runs/38106788077) succeeded with **0 added, 0 changed, 0 destroyed**; the saved Terraform state now reflects retirement. Main stayed on revision 104.
+
+Final live recheck at `2026-10-11T02:57:56.816838+00:00` repeated all ECS, public HTTP, CORS, database, control-journal and UAT route/stage/mapping/schedule assertions successfully. No task-owned PostgreSQL fixture or gateway test container remains; shared Docker builders, unrelated Testcontainers and the existing local database were preserved. Both repositories returned to `main` after their implementation merges; unrelated backend untracked files were preserved.
