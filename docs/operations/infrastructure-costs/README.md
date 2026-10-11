@@ -2,7 +2,9 @@
 
 [한국어](README.ko.md)
 
-Current shared-UAT observation (2026-10-10 19:11 KST): one existing 0.5-vCPU/1-GiB Fargate task and one public IPv4 serve both APIs. The standalone UAT service remains at zero. No new RDS, load balancer, NAT, paid secret or running task was added. This confirms unchanged standing capacity; metered requests/logs/storage and invoice totals remain usage-dependent. See [live evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
+Current approved change (2026-10-11): shared mode requests 0.5 vCPU/2 GiB with one running task and one public IPv4. At refreshed Seoul Linux/x86 rates, compute is $24.46/month, up $3.73 for 730 hours. Deployment verification belongs in the shared-task runbook; historical 1 GiB totals below remain dated estimates. See the [memory increase calculation](#shared-task-memory-increase--2026-10-11).
+
+Historical shared-UAT observation (2026-10-10 19:11 KST): one existing 0.5-vCPU/1-GiB Fargate task and one public IPv4 served both APIs. The standalone UAT service remained at zero. No new RDS, load balancer, NAT, paid secret or running task was added. See [historical live evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
 
 Historical baseline (2026-08-23): configuration estimate with the `pharm-note.com` apex/API DNS/TLS path applied and observed on 2026-08-23, plus a cost-neutral `dapharm.pharm-note.com` extension configured but not yet applied; this is not an invoice and Cost Explorer was not queried.
 
@@ -362,3 +364,22 @@ Main remains one running task/public IPv4; standalone UAT remains zero. The shar
 | Change date | Evidence state | Added behavior | Cost effect |
 | --- | --- | --- | --- |
 | 2026-10-10 | Configuration/local validation; live evidence belongs in the shared-task runbook | Main/UAT/gateway inside one 512 CPU/1024 MiB task, standalone UAT zero, 0/100 deployment | No additional standing compute/IP or fixed-charge resources; variable usage remains. No invoice queried. |
+
+## Shared-task memory increase — 2026-10-11
+
+After an observed UAT container OOM restarted both APIs, the owner approved increasing shared-task memory from 1 GiB to 2 GiB, retaining 0.5 vCPU, one running task/public IPv4 and zero standalone UAT tasks. Main/UAT hard limits rise from 560/400 MiB to 960/896 MiB; JVM heap caps remain 224/128 MiB. Legacy main-only, standalone UAT, operator and migration task sizes remain unchanged.
+
+AWS Price List API rates rechecked on 2026-10-11 for `ap-northeast-2`, Linux/x86 On-Demand, are $0.04656/vCPU-hour (`APN2-Fargate-vCPU-Hours:perCPU`) and $0.00511/GB-hour (`APN2-Fargate-GB-Hours`), effective 2026-07-01. [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) charges requested task resources for runtime.
+
+| Item | Formula | USD estimate |
+| --- | --- | ---: |
+| Previous shared compute, 730 hours | `(0.5 * 0.04656 + 1 * 0.00511) * 730` | 20.72 |
+| Approved shared compute, 730 hours | `(0.5 * 0.04656 + 2 * 0.00511) * 730` | 24.46 |
+| Incremental memory, 730 hours | `1 * 0.00511 * 730` | **3.73** |
+| Incremental memory, 30 / 31 days | `0.00511 * 720 / 744` | 3.68 / 3.80 |
+
+The delta uses unrounded values (24.455 - 20.7247 = 3.7303). Public IPv4 remains $3.65 per 730 hours; database, storage configuration, network, domains and task count do not change. This is a configured incremental estimate before tax, credits, discounts and variable traffic/log/storage charges; no invoice or account-wide billing export was queried. Deployment maximum remains 100%, so task replacement still interrupts both APIs.
+
+| Change date | Evidence state | Capacity change | Cost consequence |
+| --- | --- | --- | --- |
+| 2026-10-11 | Owner authorized; validated configuration; live evidence in shared-task runbook | Shared task 512 CPU/1024 to 2048 MiB; main/UAT limits 960/896 MiB; one task/IP | +$0.00511/hour, +$3.73 per 730 hours before tax; no new fixed-charge resource |

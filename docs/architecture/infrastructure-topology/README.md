@@ -1,16 +1,16 @@
 # PharmNote infrastructure topology
 
-## Shared-task variant — 2026-10-10
+## Shared-task variant — updated 2026-10-11
 
-Live verification at 2026-10-10 19:11 KST: shared mode and routing are applied, both APIs are healthy, and one 512-CPU-unit/1024-MiB task with one public IPv4 is running. The standalone UAT service remains stopped. See [deployment evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
+Historical verification at 2026-10-10 19:11 KST: shared mode and routing are applied, both APIs are healthy, and one 512-CPU-unit/1024-MiB task with one public IPv4 is running. The standalone UAT service remains stopped. See [deployment evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).
 
-With `uat_shared_task_enabled=true`, the runtime below replaces the standalone-UAT variant in the historical diagrams. Both APIs keep their domains/CORS and the shared VPC Link; ECS manages one Cloud Map registration. Main/UAT share task IAM, network and restarts, while process credentials, databases and file mounts remain separate. The legacy UAT service stays at zero. CPU/memory/IP capacity remains unchanged; routing is enabled only after the shared runtime passes readiness. See the [rollout contract](../../implementations/uat-shared-task/README.md).
+With `uat_shared_task_enabled=true`, the runtime below replaces the standalone-UAT variant in the historical diagrams. Both APIs keep their domains/CORS and the shared VPC Link; ECS manages one Cloud Map registration. Main/UAT share task IAM, network and restarts, while process credentials, databases and file mounts remain separate. The legacy UAT service stays at zero. Approved capacity is 512 CPU units/2048 MiB with one public IP; main/UAT hard limits are 960/896 MiB and heap caps remain 224/128 MiB. The 2026-10-11 memory increase follows a UAT OOM that restarted both applications. Routing is enabled only after the shared runtime passes readiness. See the [rollout contract](../../implementations/uat-shared-task/README.md).
 
 ```mermaid
 flowchart LR
     M["Main API: fixed main selector"] --> V["Existing VPC Link / ECS Cloud Map"]
     U["UAT API: fixed uat selector"] --> V
-    subgraph T["One Fargate task: 0.5 vCPU / 1 GiB / one IPv4"]
+    subgraph T["One Fargate task: 0.5 vCPU / 2 GiB / one IPv4"]
         G["Gateway :8080"] --> A["Main JVM 127.0.0.1:8081"]
         G --> B["UAT JVM 127.0.0.1:8082"]
     end
