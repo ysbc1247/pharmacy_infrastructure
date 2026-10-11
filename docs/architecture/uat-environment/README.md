@@ -1,5 +1,7 @@
 # UAT environment implementation plan
 
+**Superseded on 2026-10-11:** the owner permanently retired UAT. Current implementation and deployment evidence are in [UAT retirement](../../implementations/uat-retirement/README.md). Main alone retains 0.5 vCPU / 2 GiB; the earlier shared-mode sections below are historical and must not authorize a restart.
+
 Current shared-task option (updated 2026-10-11): the owner accepted cohosting main and UAT without a second billed task, then approved 512 CPU/2048 MiB after UAT exceeded its former 400 MiB limit. The memory increase adds about USD 3.73 per 730-hour month; CPU and task/IP count stay unchanged. When enabled, the [shared-task contract](../../implementations/uat-shared-task/README.md) supersedes the separate-task, bounded-session and independent task-IAM rules in the historical design below. Database credentials, JWT admission and separate mounts remain required; task IAM/network/restarts are shared. Legacy lifecycle operations are blocked in this mode.
 
 Implementation companion: [UAT platform operations](../../implementations/uat-platform/README.md) records the executable workflow, current limits and verification evidence. The dated discovery below is the planning baseline; it is not a statement that these resources are already deployed. The implemented operator uses its own five-version storage-only ECR repository, while application images reuse the backend repository. This preserves application rollback images without a new fixed infrastructure charge.

@@ -1,5 +1,9 @@
 # PharmNote infrastructure cost ledger
 
+## Current decision — UAT retired, main 0.5 vCPU / 2 GiB
+
+On 2026-10-11 the owner replaced the shared-task resize proposal with permanent UAT retirement. One main-only task retains 2 GiB, so the compute estimate stays **$24.455/month at 730 hours**, **+$3.7303/month** versus the previously deployed 1 GiB task. No separate UAT compute runs; retained storage and static hosting remain metered. See [retirement and live evidence](../../implementations/uat-retirement/README.md). Earlier shared-runtime assumptions below are historical.
+
 [한국어](README.ko.md)
 
 Current approved change (2026-10-11): shared mode requests 0.5 vCPU/2 GiB with one running task and one public IPv4. At refreshed Seoul Linux/x86 rates, compute is $24.46/month, up $3.73 for 730 hours. Deployment verification belongs in the shared-task runbook; historical 1 GiB totals below remain dated estimates. See the [memory increase calculation](#shared-task-memory-increase--2026-10-11).
@@ -383,3 +387,7 @@ The delta uses unrounded values (24.455 - 20.7247 = 3.7303). Public IPv4 remains
 | Change date | Evidence state | Capacity change | Cost consequence |
 | --- | --- | --- | --- |
 | 2026-10-11 | Owner authorized; validated configuration; live evidence in shared-task runbook | Shared task 512 CPU/1024 to 2048 MiB; main/UAT limits 960/896 MiB; one task/IP | +$0.00511/hour, +$3.73 per 730 hours before tax; no new fixed-charge resource |
+
+### 2026-10-11 — UAT retirement
+
+2026-10-11: Owner retired UAT; main-only capacity remains 0.5 vCPU/2 GiB. Same verified CPU/memory rates and $24.455 monthly compute estimate; no data/storage deletion or new task/IP. Apply/runtime results are recorded separately in the retirement runbook.
