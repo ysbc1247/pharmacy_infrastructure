@@ -187,6 +187,7 @@ resource "aws_ecs_task_definition" "uat_operator" {
       { name = "UAT_CLONE_ID", value = var.uat_clone_id },
       { name = "EVIDENCE_BUCKET", value = local.uat_evidence_bucket },
       { name = "UAT_SHARED_TASK_ENABLED", value = tostring(var.uat_shared_task_enabled) },
+      { name = "UAT_RETIRED", value = tostring(var.uat_retired) },
       { name = "UAT_TEMPLATE_TASK_DEFINITION", value = aws_ecs_task_definition.uat[0].arn },
       { name = "UAT_STOP_ROLE", value = aws_iam_role.uat_stop[0].arn }
     ],
