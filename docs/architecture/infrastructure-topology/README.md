@@ -2,7 +2,7 @@
 
 ## Current decision — main only, 2026-10-11
 
-UAT is retired: remove its API route, process, gateway, mounts and main-role grants; block lifecycle actions and keep standalone desired count zero. Preserve the existing stored generations and static web branch. Main alone keeps 512 CPU units/2048 MiB, a 1792 MiB container with the existing 224 MiB heap, and one public IPv4. [Deployment and verification](../../implementations/uat-retirement/README.md) distinguish the approved topology from live evidence. The shared-task and standalone-UAT sections below are historical.
+UAT is retired: remove its API route, stage, domain mapping, process, gateway, mounts and main-role grants; block lifecycle actions and keep standalone desired count zero. Preserve the existing stored generations and static web branch. Main alone keeps 512 CPU units/2048 MiB, a 1792 MiB container with the existing 224 MiB heap, and one public IPv4. [Deployment and verification](../../implementations/uat-retirement/README.md) distinguish the approved topology from live evidence. The shared-task and standalone-UAT sections below are historical.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
     end
     A --> D["Existing RDS / main database"]
     A --> F["Existing EFS / main mount"]
-    U["UAT API: no route / 404"]
+    U["UAT API: no stage or domain mapping"]
 ```
 
 ## Shared-task variant — updated 2026-10-11
