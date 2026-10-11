@@ -53,6 +53,19 @@ class RecoveryRunnerTests(unittest.TestCase):
         self.ecs.run_task.assert_not_called()
         self.scheduler.create_schedule.assert_not_called()
 
+    def test_retired_uat_refuses_all_lifecycle_operations_before_mutation(self):
+        self.ecs.describe_task_definition.return_value["taskDefinition"]["containerDefinitions"][0]["environment"].append(
+            {"name": "UAT_RETIRED", "value": "true"})
+        for action in ("start", "stop", "clone", "promote", "rollback", "prepare-main-role"):
+            with self.subTest(action=action), patch.object(sys, "argv", ["run_operator.py", action,
+                    "--clone-id", "runner-test-01", "--operator-digest", "sha256:" + "a" * 64]):
+                with self.assertRaisesRegex(RuntimeError, "UAT is retired"):
+                    run_operator.main()
+        self.ecs.register_task_definition.assert_not_called()
+        self.ecs.update_service.assert_not_called()
+        self.ecs.run_task.assert_not_called()
+        self.scheduler.create_schedule.assert_not_called()
+
     def test_actual_shared_task_blocks_legacy_operation_after_flag_is_disabled(self):
         self.standalone.side_effect = RuntimeError("shared UAT is still deployed")
         with self.assertRaisesRegex(RuntimeError, "still deployed"):
