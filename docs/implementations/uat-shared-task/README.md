@@ -1,5 +1,7 @@
 # Main and UAT in the existing Fargate task
 
+**Superseded on 2026-10-11:** the owner permanently retired UAT. Current implementation and deployment evidence are in [UAT retirement](../../implementations/uat-retirement/README.md). Main alone retains 0.5 vCPU / 2 GiB; the earlier shared-mode sections below are historical and must not authorize a restart.
+
 Decision: 2026-10-10, amended 2026-10-11, Asia/Seoul. The owner requested permanent UAT availability and accepted shared restart behavior, then explicitly approved increasing memory to 2 GiB after a UAT out-of-memory failure. CPU, task count and public IPv4 count stay fixed. Source configuration is distinct from the dated live rollout evidence below.
 
 ## Cause and design
