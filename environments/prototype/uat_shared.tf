@@ -1,5 +1,5 @@
 variable "uat_shared_task_enabled" {
-  description = "Run UAT inside the existing 512 CPU/1024 MiB main task; explicitly shares IAM, network and failure domain."
+  description = "Run main and UAT in one approved 512 CPU/2048 MiB task; explicitly shares IAM, network and failure domain."
   type        = bool
   default     = false
 }
@@ -23,7 +23,7 @@ locals {
   # socket namespace: nginx owns ingress 8080; the JVM moves to loopback 8081.
   shared_containers = concat([
     merge(local.backend_containers[0], {
-      memory     = 560
+      memory     = 960
       entryPoint = ["java", "-Xms64m", "-Xmx224m", "-XX:MaxMetaspaceSize=176m", "-XX:ReservedCodeCacheSize=48m", "-XX:+UseSerialGC", "-Xss512k", "-jar", "/app/app.jar"]
       environment = concat(local.backend_environment, [
         { name = "SERVER_PORT", value = "8081" },
@@ -40,13 +40,13 @@ locals {
       })
     }),
     # The managed SSM agent needs burst memory during operator sessions. Keep a
-    # soft reservation; the task-wide 1024 MiB limit still caps all usage.
+    # soft reservation; the task-wide 2048 MiB limit still caps all usage.
     merge(local.backend_containers[1], { memoryReservation = 16 })
     ], var.uat_enabled ? [
     merge(jsondecode(aws_ecs_task_definition.uat[0].container_definitions)[0], {
       name   = "uat-backend"
       image  = "${aws_ecr_repository.backend.repository_url}@${var.uat_shared_image_digest}"
-      memory = 400
+      memory = 896
       # Essential means ECS replaces the shared task if UAT exits, instead of
       # leaving a permanently dead sidecar behind a healthy main service.
       essential    = true

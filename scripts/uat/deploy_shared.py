@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adopt a reviewed shared-task template without changing billed task capacity."""
+"""Adopt a reviewed shared-task template within the approved 0.5-vCPU/2-GiB budget."""
 import copy
 import json
 import re
@@ -33,14 +33,16 @@ def render(template, active, manifest):
     request = copy.deepcopy(template)
     apps = containers(request)
     require(request["family"] == f"{CLUSTER}-backend" and
-            request["cpu"] == "512" and request["memory"] == "1024",
-            "Shared rollout must retain the existing CPU and memory allocation")
+            request["cpu"] == "512" and request["memory"] == "2048",
+            "Shared rollout requires the approved 512 CPU/2048 MiB allocation")
     require(set(apps) == {"backend", "uat-backend", "gateway", "gateway-init", "rds-tunnel"},
             "Apply the reviewed shared-task template first")
-    require(sum(item.get("memory", item.get("memoryReservation", 0)) for item in apps.values()) <= 1024 and
+    require(sum(item.get("memory", item.get("memoryReservation", 0)) for item in apps.values()) <= 2048 and
             all(apps[name].get("memory", 0) > 0 for name in ("backend", "uat-backend", "gateway", "gateway-init")) and
             apps["rds-tunnel"].get("memoryReservation") == 16 and not apps["rds-tunnel"].get("memory"),
             "Shared containers need bounded memory and the tunnel needs its soft reservation")
+    require(apps["backend"]["memory"] == 960 and apps["uat-backend"]["memory"] == 896,
+            "Shared backend limits must reserve the approved main/UAT memory headroom")
     uat = env(apps["uat-backend"])
     require(manifest.get("verified") is True and manifest.get("state") == "active" and
             manifest.get("cloneId") == uat.get("UAT_CLONE_ID"),

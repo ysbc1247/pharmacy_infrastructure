@@ -1,24 +1,26 @@
 # Main and UAT in the existing Fargate task
 
-Decision: 2026-10-10, Asia/Seoul. The owner requested permanent UAT availability without additional cloud capacity and explicitly accepted reduced stability from sharing the main ECS task. Source configuration is distinct from the live rollout evidence appended below.
+Decision: 2026-10-10, amended 2026-10-11, Asia/Seoul. The owner requested permanent UAT availability and accepted shared restart behavior, then explicitly approved increasing memory to 2 GiB after a UAT out-of-memory failure. CPU, task count and public IPv4 count stay fixed. Source configuration is distinct from the dated live rollout evidence below.
 
 ## Cause and design
 
 The standalone UAT service automatically stopped after its 60-minute session at 2026-10-10 01:46:46 KST. At investigation, `backend-uat` had desired/running/pending counts 0/0/0, while API Gateway returned its bare HTTP 500 and the web client advised checking testing hours. The expired control journal still said `running`; that journal was not proof of live compute. Another temporary start would reproduce the same outage at the next deadline.
 
-`uat_shared_task_enabled` puts `backend`, `uat-backend`, `gateway` and `rds-tunnel` in the existing `pharmnote-prototype-backend` task. CPU remains **512 units**, memory **1024 MiB**, running service count **one** and public IPv4 count **one**. The standalone UAT service stays stopped. Both applications use the same currently reviewed image initially; main deployment may later change only its own image, retaining the separately pinned UAT digest.
+`uat_shared_task_enabled` puts `backend`, `uat-backend`, `gateway` and `rds-tunnel` in the existing `pharmnote-prototype-backend` task. CPU remains **512 units**, memory **2048 MiB**, running service count **one** and public IPv4 count **one**. The standalone UAT service stays stopped. Both applications use the same currently reviewed image initially; main deployment may later change only its own image, retaining the separately pinned UAT digest.
 
 | Container | Memory limit / reservation | Java heap cap | Listener / purpose |
 | --- | ---: | ---: | --- |
-| backend | 560 MiB | 224 MiB | 127.0.0.1:8081, main |
-| uat-backend | 400 MiB | 128 MiB | 127.0.0.1:8082, UAT |
+| backend | 960 MiB | 224 MiB | 127.0.0.1:8081, main |
+| uat-backend | 896 MiB | 128 MiB | 127.0.0.1:8082, UAT |
 | gateway | 32 MiB | — | 8080, existing registered ingress |
 | rds-tunnel | 16 MiB soft reservation | — | existing operator tunnel |
 | gateway-init | 16 MiB, exits before gateway startup | — | initialize private scratch ownership |
 
-The tunnel retains burst access to unused task memory for its managed SSM agent; all containers remain subject to the unchanged 1024 MiB task limit. A read-only session on the existing task measured about 36 MiB for the base SSM agent/worker, plus about 19 MiB per session worker, so a 16 MiB hard limit would break operator access. Application and gateway limits remain hard caps.
+The tunnel retains burst access to unused task memory for its managed SSM agent; all containers remain subject to the approved 2048 MiB task limit. A read-only session on the existing task measured about 36 MiB for the base SSM agent/worker, plus about 19 MiB per session worker, so a 16 MiB hard limit would break operator access. Application and gateway limits remain hard caps.
 
 Fargate initializes empty bind volumes as root-owned 0755 unless the image declares matching `VOLUME` metadata. The pinned public gateway image has none. A 16 MiB non-essential initializer, reusing the existing tunnel image, changes only the gateway scratch volume to UID/GID 101 and mode 0700, then exits. Gateway startup depends on its successful completion. The integration rehearsal starts with root-owned 0755 storage to verify this exact boundary. See [AWS bind-mount ownership](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/bind-mounts.html).
+
+The main/UAT hard limits total 1856 MiB, leaving 192 MiB for the gateway, initializer, tunnel and task headroom. Declared container hard limits plus the tunnel reservation total 1920 MiB. Keep the existing 224/128 MiB heap caps: the capacity increase supplies native-memory headroom instead of immediately consuming the extra allocation with larger heaps.
 
 The two JVMs use Serial GC, capped metaspace/code cache and smaller thread pools. Automatic migrations stay disabled. Application startup, heap pressure and failure recovery must be verified on the deployed task; these small allocations are appropriate for the explicitly accepted low-stability prototype, not a production availability guarantee.
 
@@ -124,3 +126,17 @@ The original infrastructure stack merged from tip to immediate parent, then into
 Integrated runtime-source ranges: infrastructure `888036002b5f05189ead65d73cab61e2241c44cb..92a6b1e0c6a953d12e4ad66bbc8213f7c36863ec`; frontend `3fd50c816b7d2070851866b93c7ca410b3b574dc..2c760f44c4613defb58f1f4d9349131e2632ee5f`; backend documentation `fac9aa87835147627a448e0b025434675cf5a7e7..01adebd216646e4593356cc120d991af90cd8677`. This final evidence-only update does not change the deployed runtime source.
 
 After the routing apply, a fresh locked remote-state plan with both shared flags enabled returned exit 0 and **no changes**. Task-owned temporary test containers and gateway volumes were removed; no temporary Buildx builder remains. The existing local PostgreSQL service, shared Docker builders and unrelated stopped containers were preserved. Unrelated checkout changes and the mobile checkout were left intact.
+
+## Memory correction — 2026-10-11
+
+At 10:55:31 KST, AWS reported that `uat-backend` in task `3cf150f3a11c48ff8bbf5611ec843ca6` exited 137 with `OutOfMemoryError: container killed due to memory usage`. Its 400 MiB hard limit was exceeded. Since it is essential, ECS replaced the whole shared task, stopping main as well. The replacement reached steady state at 11:02:08 KST. Task memory had reached 90.72% before replacement; this task-level metric does not attribute Java heap versus native memory or prove a leak.
+
+The owner authorized increasing the shared task to 512 CPU/2048 MiB, merging the scoped stack and applying it. Main/UAT limits become 960/896 MiB; JVM options and application images stay unchanged. Retaining the small heaps prioritizes native/runtime headroom. Keeping 1 GiB or raising only task memory leaves inadequate or unchanged container limits. Separate tasks would isolate restarts but are outside this approved single-task resize. Shared restart risk and the need for sustained workload observation remain.
+
+The deployment renderer requires exactly the approved task and application limits, retains immutable deployed main/pinned UAT images, and preserves the existing generation, file mounts, restricted roles, health grace and recovery guard. Non-shared main, standalone UAT, migration and operator task capacities are unchanged. Apply the reviewed task template through `apply.yml`, then adopt its immutable images with `deploy-shared-uat.yml`; Terraform alone does not update the running service revision.
+
+Local validation and deployed evidence for this correction are recorded separately below. Successful readiness proves current availability, not a long-duration load test or resolution of every possible memory-growth cause.
+
+### Local validation for memory correction
+
+On 2026-10-11, 27 operator guard tests, 23 prototype Terraform mock plans and two bootstrap plans passed. Terraform format/validate, TFLint, actionlint, shell syntax/ShellCheck, tunnel regression tests and the read-only live tunnel preflight passed. Both default and enabled-UAT configuration scans returned zero HIGH/CRITICAL findings. The first local initialization encountered a pre-existing remote-backend cache with the default AWS profile; isolated Terraform data directories completed the backend-disabled validation without modifying remote state. Full main-branch CI and the live rollout remain separate gates.
