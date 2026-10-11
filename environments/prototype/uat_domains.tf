@@ -53,7 +53,7 @@ resource "aws_apigatewayv2_route" "uat" {
 }
 
 resource "aws_apigatewayv2_stage" "uat" {
-  count       = var.uat_enabled ? 1 : 0
+  count       = var.uat_enabled && !var.uat_retired ? 1 : 0
   api_id      = aws_apigatewayv2_api.uat[0].id
   name        = "$default"
   auto_deploy = true
@@ -108,7 +108,7 @@ resource "aws_apigatewayv2_domain_name" "uat" {
 }
 
 resource "aws_apigatewayv2_api_mapping" "uat" {
-  count       = var.uat_enabled ? 1 : 0
+  count       = var.uat_enabled && !var.uat_retired ? 1 : 0
   api_id      = aws_apigatewayv2_api.uat[0].id
   domain_name = aws_apigatewayv2_domain_name.uat[0].id
   stage       = aws_apigatewayv2_stage.uat[0].id
