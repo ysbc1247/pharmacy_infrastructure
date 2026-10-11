@@ -64,7 +64,7 @@ def render(template, active, manifest):
     return request
 
 
-def ready(ecs, definition):
+def ready(ecs, definition, required_containers=None):
     service = ecs.describe_services(cluster=CLUSTER, services=["backend"])["services"][0]
     if not (service["taskDefinition"] == definition and service["desiredCount"] ==
             service["runningCount"] == 1 and service["pendingCount"] == 0 and
@@ -78,7 +78,8 @@ def ready(ecs, definition):
     if task["taskDefinitionArn"] != definition:
         return False
     healthy = {c["name"] for c in task["containers"] if c.get("healthStatus") == "HEALTHY"}
-    return {"backend", "uat-backend", "gateway"}.issubset(healthy)
+    required = required_containers if required_containers is not None else {"backend", "uat-backend", "gateway"}
+    return required.issubset(healthy)
 
 
 def main():

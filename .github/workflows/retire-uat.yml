@@ -1,0 +1,50 @@
+name: Retire UAT and deploy main only
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollback_task_definition:
+        description: Exact active main-only recovery task ARN with the same immutable main image
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-prototype
+  cancel-in-progress: false
+
+jobs:
+  retire:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
+    environment: prototype-apply
+    timeout-minutes: 40
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify current main and approved retirement
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UAT_RETIRED: ${{ vars.UAT_RETIRED || 'false' }}
+        run: |
+          test "$UAT_RETIRED" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          aws-region: ap-northeast-2
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: pharmnote-retire-uat
+      - name: Deploy the reviewed main-only template
+        env:
+          ROLLBACK_TASK_DEFINITION: ${{ inputs.rollback_task_definition }}
+        run: |
+          client_env="$RUNNER_TEMP/retire-uat-$GITHUB_RUN_ID"
+          /opt/homebrew/bin/python3 -m venv "$client_env"
+          "$client_env/bin/pip" install --disable-pip-version-check -r scripts/uat/requirements.lock
+          "$client_env/bin/python" scripts/uat/retire_runtime.py --rollback-task-definition "$ROLLBACK_TASK_DEFINITION"
