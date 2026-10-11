@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-현재 관측(2026-10-10 19:11 KST): 기존 0.5 vCPU·1 GiB Fargate task 하나와 공인 IPv4 하나로 main/UAT API를 제공한다. 별도 UAT service는 실행 수 0을 유지한다. RDS, 로드 밸런서, NAT, 유료 보안 암호 또는 실행 중인 task를 추가하지 않았다. 상시 할당 용량은 그대로이며, 요청·로그·저장 용량의 종량요금과 실제 청구액은 사용량에 따라 달라진다. [실제 배포 검증](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst)을 참고한다.
+현재 승인된 변경(2026-10-11): 동일 task 구성은 0.5 vCPU/2 GiB를 사용하며 실행 task와 공인 IPv4는 각각 하나다. 재확인한 서울 Linux/x86 단가로 compute는 월 $24.46이며, 730시간 기준 $3.73 증가한다. 실제 배포 검증은 shared-task 런북에 기록한다. 아래 기존 1 GiB 합계는 해당 날짜의 추정치다. [메모리 증설 계산](#동일-task-메모리-증설--2026-10-11)을 참고한다.
+
+이전 관측(2026-10-10 19:11 KST): 기존 0.5 vCPU·1 GiB Fargate task 하나와 공인 IPv4 하나로 main/UAT API를 제공했다. 별도 UAT service는 실행 수 0이었다. RDS, 로드 밸런서, NAT, 유료 보안 암호 또는 실행 중인 task를 추가하지 않았다. [이전 배포 검증](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst)을 참고한다.
 
 이전 기준(2026-08-23): 구성 기준 추정치. 2026-08-23에 `pharm-note.com` apex/API DNS/TLS 경로를 적용·관측했고, 고정비가 늘지 않는 `dapharm.pharm-note.com` 확장은 구성했지만 아직 apply하지 않았습니다. 이 문서는 청구서가 아니며 Cost Explorer는 조회하지 않았습니다.
 
@@ -362,3 +364,22 @@ Main의 실행 task/public IPv4는 하나, 별도 UAT service 실행 수는 0이
 | 변경일 | 증거 상태 | 추가 동작 | 비용 영향 |
 | --- | --- | --- | --- |
 | 2026-10-10 | 구성/로컬 검증, 실제 배포 증거는 shared-task 런북에 기록 | 512 CPU/1024 MiB task 하나에 main/UAT/gateway, 별도 UAT 0, 배포 비율 0/100 | 추가 상시 compute/IP 또는 고정비 리소스 없음. 사용량 과금 유지. 청구서 조회 없음. |
+
+## 동일 task 메모리 증설 — 2026-10-11
+
+UAT 컨테이너의 메모리 초과로 두 API가 함께 재시작된 뒤, 소유자는 동일 task의 메모리만 1 GiB에서 2 GiB로 늘리는 것을 승인했다. CPU는 0.5 vCPU, 실행 task/public IPv4는 각각 하나, 별도 UAT 실행 수는 0을 유지한다. Main/UAT 컨테이너 제한은 560/400 MiB에서 960/896 MiB로 늘리고 heap 상한은 224/128 MiB로 유지한다. 기존 main-only, 별도 UAT, operator와 migration task의 용량은 바꾸지 않는다.
+
+2026-10-11 AWS Price List API로 재확인한 `ap-northeast-2` Linux/x86 On-Demand 단가는 $0.04656/vCPU-hour (`APN2-Fargate-vCPU-Hours:perCPU`)와 $0.00511/GB-hour (`APN2-Fargate-GB-Hours`)이며, 2026-07-01부터 유효하다. [AWS Fargate 요금](https://aws.amazon.com/fargate/pricing/)은 요청한 task 용량과 실행 시간을 기준으로 산정한다.
+
+| 항목 | 계산식 | USD 추정액 |
+| --- | --- | ---: |
+| 이전 동일 task compute, 730시간 | `(0.5 * 0.04656 + 1 * 0.00511) * 730` | 20.72 |
+| 승인된 동일 task compute, 730시간 | `(0.5 * 0.04656 + 2 * 0.00511) * 730` | 24.46 |
+| 추가 메모리, 730시간 | `1 * 0.00511 * 730` | **3.73** |
+| 추가 메모리, 30일 / 31일 | `0.00511 * 720 / 744` | 3.68 / 3.80 |
+
+증가액은 반올림 전 값으로 계산한다(24.455 - 20.7247 = 3.7303). 공인 IPv4는 730시간당 $3.65이며 데이터베이스, 스토리지 구성, 네트워크, 도메인과 task 수는 그대로다. 이 값은 세금, 크레딧, 할인과 가변 트래픽·로그·스토리지 비용을 제외한 구성상 증가액이다. 청구서나 계정 전체 billing export는 조회하지 않았다. 배포 최대 비율은 100%이므로 task 교체 중 두 API의 일시 중단은 유지된다.
+
+| 변경일 | 증거 상태 | 용량 변경 | 비용 영향 |
+| --- | --- | --- | --- |
+| 2026-10-11 | 소유자 승인, 구성 검증 완료, 실제 배포 증거는 shared-task 런북에 기록 | 동일 task 512 CPU/1024에서 2048 MiB로, main/UAT 960/896 MiB, task/IP 각각 하나 | 세전 +$0.00511/hour, 730시간당 +$3.73, 새 고정비 리소스 없음 |
