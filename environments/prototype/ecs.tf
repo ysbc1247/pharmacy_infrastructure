@@ -163,7 +163,10 @@ locals {
           appProtocol   = "http"
         }
       ]
-      environment = local.backend_environment
+      environment = concat(local.backend_environment, [
+        { name = "SERVER_TOMCAT_THREADS_MAX", value = "20" },
+        { name = "SERVER_TOMCAT_THREADS_MINSPARE", value = "2" }
+      ])
       secrets = concat([
         { name = "DB_USERNAME", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_USERNAME" : "${aws_secretsmanager_secret.backend.arn}:DB_USERNAME::" },
         { name = "DB_PASSWORD", valueFrom = var.main_runtime_enforced ? "${local.main_runtime_parameters}/DB_PASSWORD" : "${aws_secretsmanager_secret.backend.arn}:DB_PASSWORD::" },
