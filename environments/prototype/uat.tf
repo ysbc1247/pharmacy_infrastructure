@@ -4,6 +4,12 @@ variable "uat_enabled" {
   default     = false
 }
 
+variable "uat_retired" {
+  description = "Permanently disable UAT runtime operations and public API routing while retaining stored generations."
+  type        = bool
+  default     = false
+}
+
 variable "uat_clone_id" {
   description = "Verified clone generation; selects private files and parameter names, never secret values."
   type        = string

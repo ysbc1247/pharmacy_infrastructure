@@ -85,8 +85,8 @@ run "aws_endpoints_without_domain_cost" {
   }
 
   assert {
-    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024"
-    error_message = "The approved shared-mode increase must not resize the legacy main-only task."
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "2048"
+    error_message = "Main must retain its approved 0.5 vCPU/2 GiB capacity when UAT is absent."
   }
 
   assert {
@@ -791,4 +791,48 @@ run "shared_routing_requires_shared_task" {
     uat_shared_routing_enabled = true
   }
   expect_failures = [aws_apigatewayv2_integration.uat]
+}
+
+run "retired_uat_has_no_route_or_sidecar_and_preserves_stored_generations" {
+  command = plan
+  override_resource {
+    target          = aws_ecs_task_definition.uat[0]
+    override_during = plan
+    values          = { arn = "arn:aws:ecs:ap-northeast-2:123456789012:task-definition/pharmnote-prototype-uat-backend:1" }
+  }
+  variables {
+    uat_enabled           = true
+    uat_retired           = true
+    main_runtime_enforced = true
+    uat_clone_id          = "retired-test-01"
+  }
+  assert {
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "2048" && toset([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.name]) == toset(["backend", "rds-tunnel"])
+    error_message = "Retirement must leave exactly main and the operator tunnel in the 2 GiB task."
+  }
+  assert {
+    condition     = length(aws_apigatewayv2_route.uat) == 0 && aws_ecs_service.uat[0].desired_count == 0 && length(aws_efs_access_point.uat) == 1 && length(aws_iam_role_policy.shared_uat_parameters) == 0
+    error_message = "Remove UAT traffic and shared credential grants; preserve stopped service and stored data."
+  }
+  assert {
+    condition     = one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memory == 1792 && contains(c.entryPoint, "-Xmx224m") if c.name == "backend"]) && one([for c in jsondecode(aws_ecs_task_definition.uat_operator[0].container_definitions) : one([for e in c.environment : e.value if e.name == "UAT_RETIRED"])]) == "true"
+    error_message = "Main keeps its approved limit and the operator must enforce permanent retirement."
+  }
+  assert {
+    condition     = aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100 && aws_ecs_service.backend.availability_zone_rebalancing == "DISABLED"
+    error_message = "Retirement must preserve one-task deployments."
+  }
+}
+
+run "retirement_rejects_shared_runtime" {
+  command = plan
+  variables {
+    uat_enabled             = true
+    uat_retired             = true
+    main_runtime_enforced   = true
+    uat_clone_id            = "retired-test-01"
+    uat_shared_task_enabled = true
+    uat_shared_image_digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  expect_failures = [aws_ecs_task_definition.backend]
 }

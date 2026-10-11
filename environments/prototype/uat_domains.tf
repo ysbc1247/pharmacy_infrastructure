@@ -46,7 +46,7 @@ resource "aws_apigatewayv2_integration" "uat" {
 }
 
 resource "aws_apigatewayv2_route" "uat" {
-  count     = var.uat_enabled ? 1 : 0
+  count     = var.uat_enabled && !var.uat_retired ? 1 : 0
   api_id    = aws_apigatewayv2_api.uat[0].id
   route_key = "$default"
   target    = "integrations/${aws_apigatewayv2_integration.uat[0].id}"

@@ -67,6 +67,8 @@ def main():
     container = template["containerDefinitions"][0]
     require(container["name"] == "operator", "Unexpected operator container")
     configured = {item["name"]: item["value"] for item in container["environment"]}
+    require(configured.get("UAT_RETIRED", "false") == "false",
+            "UAT is retired. Runtime and lifecycle operations require an explicit reviewed reactivation")
     require(configured.get("UAT_CLONE_ID") == args.clone_id, "Apply the requested file generation before operating on it")
     require(configured.get("UAT_SHARED_TASK_ENABLED", "false") == "false",
             "UAT shares the main task. Disable shared routing/task mode and verify both backends stopped before legacy lifecycle operations")

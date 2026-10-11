@@ -43,6 +43,11 @@ jobs:
     timeout-minutes: 40
     environment: prototype-apply
     steps:
+      - name: Refuse retired UAT before building or launching an operator
+        env:
+          UAT_RETIRED: ${{ vars.UAT_RETIRED || 'false' }}
+        run: test "$UAT_RETIRED" = false || { echo "UAT is retired; explicit reviewed reactivation is required." >&2; exit 1; }
+
       - name: Verify trusted current source
         env:
           GH_TOKEN: ${{ github.token }}
