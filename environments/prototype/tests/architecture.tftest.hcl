@@ -85,6 +85,11 @@ run "aws_endpoints_without_domain_cost" {
   }
 
   assert {
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024"
+    error_message = "The approved shared-mode increase must not resize the legacy main-only task."
+  }
+
+  assert {
     condition     = !local.custom_domain_enabled
     error_message = "An explicit empty domain must retain the AWS-managed endpoint fallback."
   }
@@ -715,7 +720,7 @@ run "cannot_retire_ses_permission_while_selected" {
   expect_failures = [var.invitation_ses_send_enabled]
 }
 
-run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
+run "shared_uat_uses_approved_memory_and_preserves_application_boundaries" {
   command = plan
   override_resource {
     target          = aws_service_discovery_service.backend
@@ -745,12 +750,16 @@ run "shared_uat_preserves_billed_capacity_and_application_boundaries" {
     uat_shared_image_digest    = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
   assert {
-    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "1024" && aws_ecs_service.uat[0].desired_count == 0 && aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100 && aws_ecs_service.backend.availability_zone_rebalancing == "DISABLED"
-    error_message = "Shared UAT must not add standing or rolling-overlap compute capacity."
+    condition     = aws_ecs_task_definition.backend.cpu == "512" && aws_ecs_task_definition.backend.memory == "2048" && aws_ecs_service.uat[0].desired_count == 0 && aws_ecs_service.backend.deployment_minimum_healthy_percent == 0 && aws_ecs_service.backend.deployment_maximum_percent == 100 && aws_ecs_service.backend.availability_zone_rebalancing == "DISABLED"
+    error_message = "Shared UAT must use approved 0.5 vCPU/2 GiB without adding task count or deployment overlap."
   }
   assert {
-    condition     = length(jsondecode(aws_ecs_task_definition.backend.container_definitions)) == 5 && sum([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : try(c.memory, c.memoryReservation)]) <= 1024 && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memoryReservation == 16 && !can(c.memory) if c.name == "rds-tunnel"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.dependsOn[0].containerName == "gateway-init" && c.dependsOn[0].condition == "SUCCESS" if c.name == "gateway"])
-    error_message = "Both JVMs, gateway and tunnel must fit inside the existing allocation."
+    condition     = length(jsondecode(aws_ecs_task_definition.backend.container_definitions)) == 5 && sum([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : try(c.memory, c.memoryReservation)]) <= 2048 && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memoryReservation == 16 && !can(c.memory) if c.name == "rds-tunnel"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.dependsOn[0].containerName == "gateway-init" && c.dependsOn[0].condition == "SUCCESS" if c.name == "gateway"])
+    error_message = "Both JVMs, gateway and tunnel must fit inside the approved allocation."
+  }
+  assert {
+    condition     = one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memory == 960 && contains(c.entryPoint, "-Xmx224m") if c.name == "backend"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.memory == 896 && contains(c.entryPoint, "-Xmx128m") if c.name == "uat-backend"])
+    error_message = "Increase both container limits while retaining heap caps to preserve native-memory headroom."
   }
   assert {
     condition     = alltrue([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.readonlyRootFilesystem if c.name != "rds-tunnel"]) && one([for c in jsondecode(aws_ecs_task_definition.backend.container_definitions) : c.essential if c.name == "uat-backend"])
