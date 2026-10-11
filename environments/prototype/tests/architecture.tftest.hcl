@@ -811,7 +811,7 @@ run "retired_uat_has_no_route_or_sidecar_and_preserves_stored_generations" {
     error_message = "Retirement must leave exactly main and the operator tunnel in the 2 GiB task."
   }
   assert {
-    condition     = length(aws_apigatewayv2_route.uat) == 0 && aws_ecs_service.uat[0].desired_count == 0 && length(aws_efs_access_point.uat) == 1 && length(aws_iam_role_policy.shared_uat_parameters) == 0
+    condition     = length(aws_apigatewayv2_route.uat) == 0 && length(aws_apigatewayv2_stage.uat) == 0 && length(aws_apigatewayv2_api_mapping.uat) == 0 && aws_ecs_service.uat[0].desired_count == 0 && length(aws_efs_access_point.uat) == 1 && length(aws_iam_role_policy.shared_uat_parameters) == 0
     error_message = "Remove UAT traffic and shared credential grants; preserve stopped service and stored data."
   }
   assert {
