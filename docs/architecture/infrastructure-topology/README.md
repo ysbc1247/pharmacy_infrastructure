@@ -1,5 +1,22 @@
 # PharmNote infrastructure topology
 
+## Current decision — main only, 2026-10-11
+
+UAT is retired: remove its API route, process, gateway, mounts and main-role grants; block lifecycle actions and keep standalone desired count zero. Preserve the existing stored generations and static web branch. Main alone keeps 512 CPU units/2048 MiB, a 1792 MiB container with the existing 224 MiB heap, and one public IPv4. [Deployment and verification](../../implementations/uat-retirement/README.md) distinguish the approved topology from live evidence. The shared-task and standalone-UAT sections below are historical.
+
+```mermaid
+flowchart LR
+    M["Main API"] --> V["Existing VPC Link / ECS Cloud Map"]
+    V --> A["Main JVM :8080 — 1792 MiB container"]
+    subgraph T["One main-only Fargate task: 0.5 vCPU / 2 GiB / one IPv4"]
+        A
+        R["RDS tunnel — 16 MiB reservation"]
+    end
+    A --> D["Existing RDS / main database"]
+    A --> F["Existing EFS / main mount"]
+    U["UAT API: no route / 404"]
+```
+
 ## Shared-task variant — updated 2026-10-11
 
 Historical verification at 2026-10-10 19:11 KST: shared mode and routing are applied, both APIs are healthy, and one 512-CPU-unit/1024-MiB task with one public IPv4 is running. The standalone UAT service remains stopped. See [deployment evidence](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst).

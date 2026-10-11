@@ -1,5 +1,22 @@
 # PharmNote 인프라 토폴로지
 
+## 현재 결정 — 메인 전용, 2026-10-11
+
+소유자 요청으로 UAT 운영을 종료한다. UAT API 라우트, 프로세스, 게이트웨이, 마운트와 메인 역할의 공유 권한을 제거하고 수명 주기 작업을 차단한다. 독립 UAT 서비스의 희망 태스크 수는 0으로 유지하며 저장된 세대 데이터와 정적 웹 브랜치는 보존한다. 메인 전용 태스크는 512 CPU 단위/2048 MiB, 애플리케이션 컨테이너 1792 MiB, 기존 Java 힙 224 MiB, 공인 IPv4 1개를 사용한다. [배포 및 검증 기록](../../implementations/uat-retirement/README.md)에서 승인 구성과 실제 적용 증거를 구분한다. 아래 공유 태스크와 독립 UAT 설명은 과거 기록이다.
+
+```mermaid
+flowchart LR
+    M["메인 API"] --> V["기존 VPC Link / ECS Cloud Map"]
+    V --> A["메인 JVM :8080 — 컨테이너 1792 MiB"]
+    subgraph T["메인 전용 Fargate 태스크 1개: 0.5 vCPU / 2 GiB / IPv4 1개"]
+        A
+        R["RDS 터널 — 예약 메모리 16 MiB"]
+    end
+    A --> D["기존 RDS / 메인 데이터베이스"]
+    A --> F["기존 EFS / 메인 마운트"]
+    U["UAT API: 라우트 없음 / 404"]
+```
+
 ## 동일 task 구성 — 2026-10-11 갱신
 
 이전 배포 기록: 2026-10-10 19:11 KST에 동일 task 구성과 UAT 경로 전환을 확인했다. 두 API는 정상 응답하며, CPU 512 units·메모리 1024 MiB·공인 IPv4 하나를 사용하는 task 하나만 실행 중이다. 별도 UAT service는 계속 정지 상태다. [배포 검증 기록](../../implementations/uat-shared-task/README.md#live-verification--2026-10-10-1911-kst)을 참고한다.
