@@ -1,4 +1,4 @@
-"""Shared rollout must not buy capacity or deploy an unintended main image."""
+"""Shared rollout must honor the approved memory budget and deployed main image."""
 import copy
 from pathlib import Path
 import sys
@@ -12,13 +12,13 @@ import deploy_shared as shared
 class SharedRolloutTests(unittest.TestCase):
     def setUp(self):
         self.template = {
-            "family": "pharmnote-prototype-backend", "cpu": "512", "memory": "1024",
+            "family": "pharmnote-prototype-backend", "cpu": "512", "memory": "2048",
             "taskDefinitionArn": "template:1", "revision": 1,
             "containerDefinitions": [
-                {"name": "backend", "image": "bootstrap", "memory": 560,
+                {"name": "backend", "image": "bootstrap", "memory": 960,
                  "environment": [{"name": "APP_ENVIRONMENT", "value": "main"}]},
                 {"name": "uat-backend", "image": shared.REPOSITORY + "@sha256:" + "b" * 64,
-                 "memory": 400, "environment": [{"name": k, "value": v} for k, v in {
+                 "memory": 896, "environment": [{"name": k, "value": v} for k, v in {
                      "APP_ENVIRONMENT": "uat", "UAT_CLONE_ID": "shared-test-01",
                      "DB_EXPECTED_NAME": "pharmnote_uat", "DB_EXPECTED_USERNAME": "pharmnote_uat_runtime",
                      "SPRING_LIQUIBASE_ENABLED": "false", "INVITATION_PROVIDER": "unconfigured"}.items()]},
@@ -37,23 +37,31 @@ class SharedRolloutTests(unittest.TestCase):
         self.assertNotIn("taskDefinitionArn", result)
         self.assertNotIn("revision", result)
 
-    def test_capacity_increase_is_rejected(self):
-        for field, value in (("cpu", "1024"), ("memory", "2048")):
-            with self.subTest(field=field):
+    def test_unapproved_task_capacity_is_rejected(self):
+        for field, value in (("cpu", "1024"), ("memory", "1024"), ("memory", "4096")):
+            with self.subTest(field=field, value=value):
                 template = copy.deepcopy(self.template)
                 template[field] = value
-                with self.assertRaisesRegex(RuntimeError, "existing CPU and memory"):
+                with self.assertRaisesRegex(RuntimeError, "approved 512 CPU/2048 MiB"):
                     shared.render(template, self.active, self.manifest)
 
     def test_unbounded_or_overcommitted_containers_are_rejected(self):
-        for memory in (0, 1024):
+        for memory in (0, 2048):
             self.template["containerDefinitions"][1]["memory"] = memory
             with self.assertRaisesRegex(RuntimeError, "bounded memory"):
                 shared.render(self.template, self.active, self.manifest)
-        self.template["containerDefinitions"][1]["memory"] = 400
+        self.template["containerDefinitions"][1]["memory"] = 896
         self.template["containerDefinitions"][3]["memory"] = 16
         with self.assertRaisesRegex(RuntimeError, "soft reservation"):
             shared.render(self.template, self.active, self.manifest)
+
+    def test_larger_task_with_old_backend_limits_is_rejected(self):
+        for index, old_limit in ((0, 560), (1, 400)):
+            with self.subTest(container=index):
+                template = copy.deepcopy(self.template)
+                template["containerDefinitions"][index]["memory"] = old_limit
+                with self.assertRaisesRegex(RuntimeError, "memory headroom"):
+                    shared.render(template, self.active, self.manifest)
 
     def test_stale_generation_is_rejected(self):
         self.manifest["cloneId"] = "different-generation"
