@@ -23,7 +23,7 @@ jobs:
   terraform:
     name: Format, validate, and lint
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - name: Configure repository download cache
         run: echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TOOL_CACHE/terraform-providers/pharmacy_infrastructure" >> "$GITHUB_ENV"
@@ -58,7 +58,7 @@ jobs:
           terraform -chdir=bootstrap validate
 
       - name: Test bootstrap provider creation and reuse
-        run: terraform -chdir=bootstrap test
+        run: python3 scripts/host_workload.py run --label infrastructure-validation -- terraform -chdir=bootstrap test
 
       - name: Initialize and validate prototype environment
         run: |
@@ -66,7 +66,7 @@ jobs:
           terraform -chdir=environments/prototype validate
 
       - name: Test default and custom-domain plans
-        run: terraform -chdir=environments/prototype test
+        run: python3 scripts/host_workload.py run --label infrastructure-validation -- terraform -chdir=environments/prototype test
 
       - name: Install TFLint
         uses: terraform-linters/setup-tflint@6e1e0642c0289bd619021bf6b34e3c08ed1e005a # v6.3.0
@@ -92,7 +92,7 @@ jobs:
   security:
     name: Terraform security scan
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,7 +115,7 @@ jobs:
   uat-operator:
     name: UAT failure guards and PostgreSQL clone rehearsal
     runs-on: [self-hosted, macOS, ARM64, pharmnote-infrastructure]
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,7 +132,7 @@ jobs:
           "$UAT_TEST_PYTHON" -m unittest discover -s scripts/uat/tests -p 'test_*.py' -v
           shellcheck scripts/uat/tests/run-integration.sh
       - name: Rehearse complete clone and rollback with synthetic PostgreSQL
-        run: scripts/uat/tests/run-integration.sh
+        run: python3 scripts/host_workload.py run --label infrastructure-validation -- scripts/uat/tests/run-integration.sh
       - name: Verify shared gateway routing without host ports
         run: |
           "$UAT_TEST_PYTHON" scripts/uat/tests/check_shared_gateway.py
