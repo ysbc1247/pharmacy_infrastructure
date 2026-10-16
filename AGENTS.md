@@ -8,9 +8,8 @@ user instructions when they override repository guidance.
 
 - Answer in English unless requested otherwise. Prefix every shell command with `rtk`.
 - Inspect the current branch and working tree; preserve unrelated changes, private evidence and credentials.
-- Start repository changes on a task branch from fresh main, or the completed parent for follow-on work. Never commit directly to main.
-- Classify simple versus multi-step work before editing. Use dependency-ordered stacks for substantial cross-layer work; each child targets its immediate parent. Separate coherent implementation layers into commits.
-- Merge only when requested. Inspect all task PR checks and dependencies first. Merge tip into parent with merge commits and a freshly read full head-SHA guard; merge the base into main last. Preserve parent branches until their children merge. Never bypass failed required checks.
+- Use a fresh purpose-named task branch or completed follow-on parent; never commit directly to main. Classify the task and split non-trivial layers into immediate-parent PR stacks with coherent layer commits.
+- For authorized integration, use `merge-pr-stack`: required gates first, merge commits with fresh full head-SHA guards, tip into immediate parent and main last. Retain parent branches while children remain open; never bypass a required gate.
 - Repository instructions, implementation and durable documentation must agree. Update this routing entry and the affected detailed rules together when boundaries or procedures change. Keep temporary task state out of permanent rules.
 - Use the immutable global port registry before launches. Never renumber a registered port, modify an unrelated runtime, globally prune Docker, or delete private QA/release evidence.
 - Keep implementation, local validation, persisted database effects, native/device acceptance, merge and public release as separate claims. Retired UAT stays retired unless explicitly reactivated through its governed procedure.
@@ -27,23 +26,18 @@ their stated triggers. Domain rules also apply: search and read every relevant
 section in the [complete domain index](docs/agent-rules/README.md), including later
 QA-specific amendments. This index is a routing aid, not an exemption.
 
-- **Before every task:** [Platform boundaries](docs/agent-rules/04-platform-boundaries.md); [Architecture documentation](docs/agent-rules/09-architecture-documentation.md). Apply the concise working rules above; reusable reasoning, handoff and merge steps come from the skills below.
-- **Before any Git operation:** apply the task-branch, coherent-commit and dependency rules above. Use `merge-pr-stack` for graph inspection/authorized integration; the [portable minimum](docs/architecture/agent-guidance/README.md#portable-minimum) covers an unavailable skill.
+- **Before every task:** [Platform boundaries](docs/agent-rules/04-platform-boundaries.md); [Architecture documentation](docs/agent-rules/09-architecture-documentation.md).
+- **Before Git operations:** use `merge-pr-stack` under the rules above; [portable procedure](docs/architecture/agent-guidance/README.md#portable-minimum) applies if unavailable.
 - **For source, API, data or UI changes:** [Terraform rules](docs/agent-rules/07-terraform-rules.md).
 - **For tests, CI, service launches or delivery:** [Permanent UAT retirement](docs/agent-rules/01-permanent-uat-retirement.md); [Shared main/UAT task mode](docs/agent-rules/03-shared-main-uat-task-mode.md); [Required validation](docs/agent-rules/11-required-validation.md); [CI scheduling](docs/agent-rules/12-ci-scheduling.md); [UAT infrastructure boundary](docs/agent-rules/13-uat-infrastructure-boundary.md); [Temporary Docker build cleanup](docs/agent-rules/14-temporary-docker-build-cleanup.md); [Host workload budget](docs/agent-rules/15-host-workload-budget.md).
 - **For QA, Notion, design or acceptance:** use `pharmnote-qa-delivery` and read the applicable repository-specific rules: [Disposable QA data](docs/agent-rules/02-disposable-qa-data.md); [The `<notion-task>` Command](docs/agent-rules/05-the-notion-task-command.md).
 
 Do not read every domain rule for an unrelated task. If a change crosses domains, read all affected contracts and their shared prerequisites. Never use this efficiency rule to omit a required gate.
 
-## Reusable workflows
+## Skill routing
 
-- `agent-instructions-maintenance`: maintain concise guidance, current rule routing and provenance.
-- `save-project-handoff`: only the exact handoff trigger or explicit invocation.
-- `merge-pr-stack`: current graph/check audit and authorized guarded integration.
-- `project-runtime-control`: registered ports, shared workload ownership and scoped lifecycle/cleanup.
-- `pharmnote-qa-delivery`: named QA coverage, source/design authority and exact proof/waiver scope.
-- `release-artifact-verification`: local artifact identity and separately evidenced delivery stages.
+Use `agent-instructions-maintenance` for rules, `project-runtime-control` for owned service/build lifecycle, and `release-artifact-verification` for artifact/stage claims. The handoff, merge and QA skills are routed above.
 
-A leading `<notion-task>` retains its named-batch scope; audit-only requests do not inherit write/release authority. Ordinary browser automation needs an explicit request; approved-source tasks carry only their documented proof authorization. Use the Claude Design connector for named source access.
+For QA, audit-only requests do not inherit write/release authority. Ordinary browser automation needs an explicit request; approved-source proof stays within the Tooling Rules scope.
 
-Read the named skill when applicable. Missing skills never waive a gate; see [locations, portable procedure and source mapping](docs/architecture/agent-guidance/README.md). The existing `docs/agent-rules` remains the binding project rule set, including all newer workload, lease and provenance rules; do not duplicate it into a second contract catalog.
+Read applicable skills and the [workflow fallback/provenance](docs/architecture/agent-guidance/README.md); the existing `docs/agent-rules` remains binding.

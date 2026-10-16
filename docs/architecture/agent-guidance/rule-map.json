@@ -26,92 +26,92 @@
       ],
       "sha256": "0053541e55cf1bb254cc6aa9fb90984fdbb724496fdbc2641990fec3a8154411",
       "destination": "AGENTS.md",
-      "disposition": "retained",
-      "reason": "Preserve latest main always-on rules and binding domain files; route shared task procedures to installed skills instead of requiring repeated boilerplate reads.",
+      "disposition": "rewritten",
+      "reason": "Only shared branch/stack/merge procedure is condensed into installed-skill routing; all specialized always-on rules remain byte-for-byte.",
       "rules": [
         {
           "id": "28f52c8cd5d15a29-9",
           "sourceLine": 9,
           "sha256": "28f52c8cd5d15a29e9de06ac420829a2d030067b583061dfb6a0f828e39492c0",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "f926a4437bc0dca7-10",
           "sourceLine": 10,
           "sha256": "f926a4437bc0dca73f693eab7839fd236de41346d40ec2f59cced882c8aa1be2",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "7af5c9fee12c77b6-11",
           "sourceLine": 11,
           "sha256": "7af5c9fee12c77b6c9923722aa6b57e0ec129d665586f48d7b39b2ec7b8812b7",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "630005789842b319-12",
           "sourceLine": 12,
           "sha256": "630005789842b3194cd57536d2f78992c2a01f5ae5da0cd949aad9f4c8e081b1",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "83ae326283de7cd4-13",
           "sourceLine": 13,
           "sha256": "83ae326283de7cd4cd0168eb8aa76f9160ea335fdb760bafcb53ccebfafaebc8",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "ef168d45cf2ee58c-14",
           "sourceLine": 14,
           "sha256": "ef168d45cf2ee58cd323e5f8059b5226dd95fe5c4d5eaa95271fe550c32cafc2",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "580ef321952b51db-15",
           "sourceLine": 15,
           "sha256": "580ef321952b51dbaddb17000c62407bcf46e5ecc1466d2529f16512f029365f",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "0c03a754d0be67f5-16",
           "sourceLine": 16,
           "sha256": "0c03a754d0be67f564bfe4f3ac07b0b7ceeec3dd0a5f3d780690b7b05c6a20dc",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "bd184a63c4517513-17",
           "sourceLine": 17,
           "sha256": "bd184a63c4517513b9d9d9cb349e28b15a25c53ce1614356b4d7e5c8e1351d22",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "ce2bf753e25fbdbf-18",
           "sourceLine": 18,
           "sha256": "ce2bf753e25fbdbf992f780d4a10807b5a5befc6442fc27f2f4d87227d192eb6",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "884e755141a91d93-19",
           "sourceLine": 19,
           "sha256": "884e755141a91d9375484dba494532133eb5c79d22f478446be5359ace5fb448",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         },
         {
           "id": "73de3c02ebf339dd-20",
           "sourceLine": 20,
           "sha256": "73de3c02ebf339dd3acd53010eb81cd87384745e82faea05405753114bedc7c5",
           "destination": "AGENTS.md",
-          "disposition": "retained"
+          "disposition": "rewritten"
         }
       ]
     },
@@ -234,5 +234,16 @@
       "path": "docs/agent-rules/migration.json",
       "gitBlob": "847f4629db4c99f6261bf5dd075b49d582da9d85"
     }
+  ],
+  "preservedAlwaysRules": [
+    "- Answer in English unless requested otherwise. Prefix every shell command with `rtk`.",
+    "- Inspect the current branch and working tree; preserve unrelated changes, private evidence and credentials.",
+    "- Repository instructions, implementation and durable documentation must agree. Update this routing entry and the affected detailed rules together when boundaries or procedures change. Keep temporary task state out of permanent rules.",
+    "- Use the immutable global port registry before launches. Never renumber a registered port, modify an unrelated runtime, globally prune Docker, or delete private QA/release evidence.",
+    "- Keep implementation, local validation, persisted database effects, native/device acceptance, merge and public release as separate claims. Retired UAT stays retired unless explicitly reactivated through its governed procedure.",
+    "- For a new local QA session, request a 60-minute caretaker lease unless the task needs an explicitly justified longer lease. Stop it after acceptance rather than waiting for expiry.",
+    "- Use one shared heavy workload slot through `scripts/host_workload.py`; cap Gradle/Metro workers at two and preserve required heaps and assertions. Lightweight reads and remote waits stay outside the slot. Never nest wrappers. Preserve real live-process cleanup errors; consult the workload rule for the macOS exit race.",
+    "- Run focused checks while editing, then every required final gate. Only explicit local deterministic checks may reuse an exact-input receipt; CI, runtime, device and release gates always need their own evidence.",
+    "- Read the task-performance guide for bounded services, task profiles, compact checkpoints and cleanup: [Task performance](docs/implementations/task-performance/README.md)."
   ]
 }
