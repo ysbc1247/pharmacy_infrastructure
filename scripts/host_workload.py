@@ -64,24 +64,38 @@ def acquire(path, wait_seconds, cancelled):
         raise
 
 
+def signal_group(child, sig):
+    try:
+        os.killpg(child.pid, sig)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        # Darwin can return EPERM, rather than ESRCH, for a group that vanished
+        # between reaping and signaling. Never swallow a real live-group denial.
+        child.poll()
+        table = subprocess.check_output(
+            ["ps", "-axo", "pgid=,stat="], text=True)
+        live = [row for row in table.splitlines()
+                if len(row.split()) == 2 and row.split()[0] == str(child.pid)
+                and not row.split()[1].startswith("Z")]
+        if not live:
+            return False
+        raise
+
+
 def stop_group(child, grace):
     # The child is a new session leader; this never targets unrelated processes.
-    try:
-        os.killpg(child.pid, signal.SIGTERM)
-    except ProcessLookupError:
+    if not signal_group(child, signal.SIGTERM):
+        child.poll()
         return
     deadline = time.monotonic() + grace
     while time.monotonic() < deadline:
         child.poll()
-        try:
-            os.killpg(child.pid, 0)
-        except ProcessLookupError:
+        if not signal_group(child, 0):
             return
         time.sleep(0.1)
-    try:
-        os.killpg(child.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    signal_group(child, signal.SIGKILL)
     child.wait()
 
 
@@ -90,7 +104,7 @@ def run(args):
         raise RuntimeError("Nested workload wrappers are forbidden; wrap only the heavy leaf command")
     if not args.command:
         raise ValueError("A command after -- is required")
-    state = args.state_dir.expanduser().resolve()
+    state = args.state_dir.expanduser().absolute()
     private_directory(state)
     run_id = uuid.uuid4().hex
     receipt = state / (run_id + ".json")
@@ -171,7 +185,7 @@ def main(argv=None):
     command.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.action == "status":
-        state = args.state_dir.expanduser().resolve()
+        state = args.state_dir.expanduser().absolute()
         private_directory(state)
         try:
             fd = acquire(state / "heavy.lock", 0, lambda: False)
