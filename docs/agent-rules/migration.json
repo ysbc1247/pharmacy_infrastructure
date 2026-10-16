@@ -1,0 +1,82 @@
+{
+  "source_commit": "0474dba0d136343dd31f8621a9f1af4baad52431",
+  "source_sha256": "b3a9edf306ee76941053ecb81f32463eec56d3780e02aadd15ba9527fe41149d",
+  "source_preamble": "# Infrastructure working agreement\n\n",
+  "sections": [
+    {
+      "title": "Permanent UAT retirement",
+      "file": "01-permanent-uat-retirement.md",
+      "migration_sha256": "03444e1c6fa0aa7dafdaf7da340bc9f25c6c52e7ed7728109204b62f10b67f98"
+    },
+    {
+      "title": "Disposable QA data",
+      "file": "02-disposable-qa-data.md",
+      "migration_sha256": "f3bcce0f641d826ac587972ab799b639b8dbfd5938fc5bf11685f39df4a400ad"
+    },
+    {
+      "title": "Shared main/UAT task mode",
+      "file": "03-shared-main-uat-task-mode.md",
+      "migration_sha256": "e952dec5ed975cd1fc4a5d6e392cca57a818ab1be1f87bb7ec587ff5592861f6"
+    },
+    {
+      "title": "Platform boundaries",
+      "file": "04-platform-boundaries.md",
+      "migration_sha256": "8a2388b2ee9b11d801fba3f29ce56f96653a52d47f6d15cb115a67c3263c4be4"
+    },
+    {
+      "title": "The `<notion-task>` Command",
+      "file": "05-the-notion-task-command.md",
+      "migration_sha256": "741add7bc08201d74c24378c5c9041a770d16fd5fe71e81b0e992b3b04999a9d"
+    },
+    {
+      "title": "Stacked pull request merge protocol",
+      "file": "06-stacked-pull-request-merge-protocol.md",
+      "migration_sha256": "9c350da9bfebd55b6ad61f4bca37cd7d8bff2ffa5af043d12842a2fea30e11c0"
+    },
+    {
+      "title": "Terraform rules",
+      "file": "07-terraform-rules.md",
+      "migration_sha256": "83fe787b11b17416f44c1e5c88a1d878cf12975677e70497fa6e96519adb0771"
+    },
+    {
+      "title": "Prototype application assumptions",
+      "file": "08-prototype-application-assumptions.md",
+      "migration_sha256": "58f6fd387ebbced2bb91a031b0c7f9c461dd705025e4654c55392e85d3acb364"
+    },
+    {
+      "title": "Architecture documentation",
+      "file": "09-architecture-documentation.md",
+      "migration_sha256": "165d69159eed0ce1660352b9e157730f3681dd7d64eb99d6f37981d078727eb6"
+    },
+    {
+      "title": "Cost governance",
+      "file": "10-cost-governance.md",
+      "migration_sha256": "5e49ff6129d468bfc7a53924216f5f9b3ca8ca5dde912b40c606898e6a8fddf1"
+    },
+    {
+      "title": "Required validation",
+      "file": "11-required-validation.md",
+      "migration_sha256": "5f8a9d2db912c40a62e624f7f85533f18739aba728d8c11deb256537f97c976a"
+    },
+    {
+      "title": "CI scheduling",
+      "file": "12-ci-scheduling.md",
+      "migration_sha256": "3ed97f60631944976f07d3dc4f399e4e66a9f988c9b166464fbb33bc967685a7"
+    },
+    {
+      "title": "UAT infrastructure boundary",
+      "file": "13-uat-infrastructure-boundary.md",
+      "migration_sha256": "3b1a4389c2f4b5aea066e7667a36f3b16cd86a709426f1701a76fd29effc9408"
+    },
+    {
+      "title": "Temporary Docker build cleanup",
+      "file": "14-temporary-docker-build-cleanup.md",
+      "migration_sha256": "f5e73f8f98262c68948c947138b939848fff26c52ed889c3ae77edd2b3fedb78"
+    },
+    {
+      "title": "Host workload budget",
+      "file": "15-host-workload-budget.md",
+      "migration_sha256": "c7c6c786db7b027a53a06e09e356ab83c18f322152c49a8ae633d4cfd6863e38"
+    }
+  ]
+}

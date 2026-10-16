@@ -28,3 +28,7 @@
 - [UAT implementation merge ledger](implementations/uat-platform/evidence/implementation-merges.json): guarded PR heads, immediate stack bases and merge commits.
 
 - [Shared main/UAT task](implementations/uat-shared-task/README.md) — permanent UAT within the existing Fargate allocation, routing, isolation tradeoffs and guarded rollout.
+
+- [Task performance and host workload budget](implementations/task-performance/README.md)
+
+- [Binding agent rule directory](agent-rules/README.md) — scoped working-agreement sections and migration provenance.

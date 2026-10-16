@@ -1,0 +1,22 @@
+{
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/.gradle/**": true,
+    "**/build/**": true,
+    "**/dist/**": true,
+    "**/dist-ci/**": true,
+    "**/.terraform/**": true,
+    "**/.worktrees/**": true,
+    "**/Pods/**": true
+  },
+  "search.exclude": {
+    "**/node_modules/**": true,
+    "**/.gradle/**": true,
+    "**/build/**": true,
+    "**/dist/**": true,
+    "**/dist-ci/**": true,
+    "**/.terraform/**": true,
+    "**/.worktrees/**": true,
+    "**/Pods/**": true
+  }
+}
