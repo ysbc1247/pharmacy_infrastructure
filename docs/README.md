@@ -28,3 +28,8 @@
 - [UAT implementation merge ledger](implementations/uat-platform/evidence/implementation-merges.json): guarded PR heads, immediate stack bases and merge commits.
 
 - [Shared main/UAT task](implementations/uat-shared-task/README.md) — permanent UAT within the existing Fargate allocation, routing, isolation tradeoffs and guarded rollout.
+
+## Agent guidance
+
+- [Workflow routing and rule provenance](architecture/agent-guidance/README.md)
+- [Mandatory repository rules](architecture/agent-guidance/repository-rules.md)
