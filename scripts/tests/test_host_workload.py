@@ -118,6 +118,27 @@ class WorkloadTests(unittest.TestCase):
         self.assertEqual(self.start('pass').wait(timeout=5), 0)
 
 
+class ProcessGroupRaceTests(unittest.TestCase):
+    def test_darwin_denial_after_group_exit_is_not_a_cleanup_failure(self):
+        from unittest.mock import Mock, patch
+        sys.path.insert(0, str(SCRIPTS))
+        import host_workload
+        child = Mock(pid=12345)
+        with patch.object(host_workload.os, 'killpg', side_effect=PermissionError), \
+             patch.object(host_workload.subprocess, 'check_output', return_value='999 S\n12345 Z\n'):
+            self.assertFalse(host_workload.signal_group(child, signal.SIGTERM))
+        child.poll.assert_called_once()
+
+    def test_real_live_group_permission_denial_is_never_hidden(self):
+        from unittest.mock import Mock, patch
+        sys.path.insert(0, str(SCRIPTS))
+        import host_workload
+        with patch.object(host_workload.os, 'killpg', side_effect=PermissionError), \
+             patch.object(host_workload.subprocess, 'check_output', return_value='12345 S\n'):
+            with self.assertRaises(PermissionError):
+                host_workload.signal_group(Mock(pid=12345), signal.SIGTERM)
+
+
 class ReceiptTests(unittest.TestCase):
     def test_changed_source_command_environment_and_ignored_dependency_digest(self):
         sys.path.insert(0, str(SCRIPTS))

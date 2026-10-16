@@ -48,3 +48,5 @@ The queue limits peak competing local work; it can increase an individual job's 
 The entry-point instruction files are kept below 32 KiB so normal instruction discovery can include them. Domain sections remain binding and may be longer. Initial migration hashes verify preservation; they are historical provenance, not a ban on future rule changes.
 
 Profile configuration follows [official Codex advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced): named CLI profiles are separate `~/.codex/<name>.config.toml` files, not legacy `[profiles]` tables. Templates live in the infrastructure repository's task-performance directory.
+
+Darwin may return EPERM for a process group that has just exited. The wrapper checks current group membership before treating that race as complete; a live group still produces an error. Regression tests cover both outcomes.
