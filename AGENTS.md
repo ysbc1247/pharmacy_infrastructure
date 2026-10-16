@@ -15,7 +15,7 @@ user instructions when they override repository guidance.
 - Use the immutable global port registry before launches. Never renumber a registered port, modify an unrelated runtime, globally prune Docker, or delete private QA/release evidence.
 - Keep implementation, local validation, persisted database effects, native/device acceptance, merge and public release as separate claims. Retired UAT stays retired unless explicitly reactivated through its governed procedure.
 - For a new local QA session, request a 60-minute caretaker lease unless the task needs an explicitly justified longer lease. Stop it after acceptance rather than waiting for expiry.
-- Use one shared heavy workload slot through `scripts/host_workload.py`; cap Gradle/Metro workers at two and preserve required heaps and assertions. Lightweight reads and remote waits stay outside the slot. Never nest wrappers.
+- Use one shared heavy workload slot through `scripts/host_workload.py`; cap Gradle/Metro workers at two and preserve required heaps and assertions. Lightweight reads and remote waits stay outside the slot. Never nest wrappers. Preserve real live-process cleanup errors; consult the workload rule for the macOS exit race.
 - Run focused checks while editing, then every required final gate. Only explicit local deterministic checks may reuse an exact-input receipt; CI, runtime, device and release gates always need their own evidence.
 - Read the task-performance guide for bounded services, task profiles, compact checkpoints and cleanup: [Task performance](docs/implementations/task-performance/README.md).
 
