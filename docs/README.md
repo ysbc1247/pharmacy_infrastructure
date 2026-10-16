@@ -32,3 +32,7 @@
 - [Task performance and host workload budget](implementations/task-performance/README.md)
 
 - [Binding agent rule directory](agent-rules/README.md) — scoped working-agreement sections and migration provenance.
+
+## Shared agent workflows
+
+- [Installed skill routing, portable procedure and source mapping](architecture/agent-guidance/README.md)
