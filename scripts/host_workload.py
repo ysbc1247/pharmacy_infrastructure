@@ -90,7 +90,7 @@ def run(args):
         raise RuntimeError("Nested workload wrappers are forbidden; wrap only the heavy leaf command")
     if not args.command:
         raise ValueError("A command after -- is required")
-    state = args.state_dir.expanduser().resolve()
+    state = args.state_dir.expanduser().absolute()
     private_directory(state)
     run_id = uuid.uuid4().hex
     receipt = state / (run_id + ".json")
@@ -171,7 +171,7 @@ def main(argv=None):
     command.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.action == "status":
-        state = args.state_dir.expanduser().resolve()
+        state = args.state_dir.expanduser().absolute()
         private_directory(state)
         try:
             fd = acquire(state / "heavy.lock", 0, lambda: False)
