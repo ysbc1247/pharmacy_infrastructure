@@ -1,950 +1,238 @@
 {
   "repository": "ysbc1247/pharmacy_infrastructure",
-  "baseSha": "8b23dd0e34b077e739ea765b5215c7b88f1e0dd4",
-  "authority": "Current direct user instruction to remove skill-handled duplication and current supplied AGENTS.md policy",
+  "baseSha": "ca0fe365d822401533a5c36bbf192a212b21b643",
+  "previousTaskBaseSha": "8b23dd0e34b077e739ea765b5215c7b88f1e0dd4",
+  "authority": "Current user cleanup request and latest merged repository guidance",
   "sections": [
     {
       "source": "AGENTS.md",
-      "title": "Introduction",
+      "title": "Repository working agreement",
       "sourceLines": [
         1,
-        2
+        6
       ],
-      "sha256": "25387fd0d0ab770093c256941e7f02abf6fbaa5371529c77f6575299380d8fbb",
+      "sha256": "47aff122e541b72baf5ef608620d6a298163ab086d7b94bab57dc5e110bbea5c",
+      "destination": "AGENTS.md",
+      "disposition": "retained",
+      "reason": "Preserve latest main always-on rules and binding domain files; route shared task procedures to installed skills instead of requiring repeated boilerplate reads.",
+      "rules": []
+    },
+    {
+      "source": "AGENTS.md",
+      "title": "Always apply",
+      "sourceLines": [
+        7,
+        21
+      ],
+      "sha256": "0053541e55cf1bb254cc6aa9fb90984fdbb724496fdbc2641990fec3a8154411",
+      "destination": "AGENTS.md",
+      "disposition": "retained",
+      "reason": "Preserve latest main always-on rules and binding domain files; route shared task procedures to installed skills instead of requiring repeated boilerplate reads.",
+      "rules": [
+        {
+          "id": "28f52c8cd5d15a29-9",
+          "sourceLine": 9,
+          "sha256": "28f52c8cd5d15a29e9de06ac420829a2d030067b583061dfb6a0f828e39492c0",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "f926a4437bc0dca7-10",
+          "sourceLine": 10,
+          "sha256": "f926a4437bc0dca73f693eab7839fd236de41346d40ec2f59cced882c8aa1be2",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "7af5c9fee12c77b6-11",
+          "sourceLine": 11,
+          "sha256": "7af5c9fee12c77b6c9923722aa6b57e0ec129d665586f48d7b39b2ec7b8812b7",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "630005789842b319-12",
+          "sourceLine": 12,
+          "sha256": "630005789842b3194cd57536d2f78992c2a01f5ae5da0cd949aad9f4c8e081b1",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "83ae326283de7cd4-13",
+          "sourceLine": 13,
+          "sha256": "83ae326283de7cd4cd0168eb8aa76f9160ea335fdb760bafcb53ccebfafaebc8",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "ef168d45cf2ee58c-14",
+          "sourceLine": 14,
+          "sha256": "ef168d45cf2ee58cd323e5f8059b5226dd95fe5c4d5eaa95271fe550c32cafc2",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "580ef321952b51db-15",
+          "sourceLine": 15,
+          "sha256": "580ef321952b51dbaddb17000c62407bcf46e5ecc1466d2529f16512f029365f",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "0c03a754d0be67f5-16",
+          "sourceLine": 16,
+          "sha256": "0c03a754d0be67f564bfe4f3ac07b0b7ceeec3dd0a5f3d780690b7b05c6a20dc",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "bd184a63c4517513-17",
+          "sourceLine": 17,
+          "sha256": "bd184a63c4517513b9d9d9cb349e28b15a25c53ce1614356b4d7e5c8e1351d22",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "ce2bf753e25fbdbf-18",
+          "sourceLine": 18,
+          "sha256": "ce2bf753e25fbdbf992f780d4a10807b5a5befc6442fc27f2f4d87227d192eb6",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "884e755141a91d93-19",
+          "sourceLine": 19,
+          "sha256": "884e755141a91d9375484dba494532133eb5c79d22f478446be5359ace5fb448",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        },
+        {
+          "id": "73de3c02ebf339dd-20",
+          "sourceLine": 20,
+          "sha256": "73de3c02ebf339dd3acd53010eb81cd87384745e82faea05405753114bedc7c5",
+          "destination": "AGENTS.md",
+          "disposition": "retained"
+        }
+      ]
+    },
+    {
+      "source": "AGENTS.md",
+      "title": "Required rule routing",
+      "sourceLines": [
+        22,
+        36
+      ],
+      "sha256": "4073d2dcf6044bedbce0025c8065a25e42b388d3b004924fdd9559c4c73e08ae",
       "destination": "AGENTS.md",
       "disposition": "rewritten",
-      "reason": "Entrypoint title/overview retained in the concise scoped agreement.",
-      "rules": []
-    },
-    {
-      "source": "AGENTS.md",
-      "title": "Permanent UAT retirement",
-      "sourceLines": [
-        3,
-        8
-      ],
-      "sha256": "03444e1c6fa0aa7dafdaf7da340bc9f25c6c52e7ed7728109204b62f10b67f98",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-1",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
+      "reason": "Preserve latest main always-on rules and binding domain files; route shared task procedures to installed skills instead of requiring repeated boilerplate reads.",
       "rules": [
         {
-          "id": "0e202952cceab0c9-5",
-          "sourceLine": 5,
-          "sha256": "0e202952cceab0c9f3eb65fa531265f15e413d4eecea5c8a0a7786aed600d532",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-1",
-          "disposition": "moved"
+          "id": "edfd17f32de436a7-30",
+          "sourceLine": 30,
+          "sha256": "edfd17f32de436a78ac66a6f23d1c19ab65b91b6b2f29d87185245f9413268f8",
+          "destination": "AGENTS.md",
+          "disposition": "rewritten"
         },
         {
-          "id": "136fb4bf8fc69908-6",
-          "sourceLine": 6,
-          "sha256": "136fb4bf8fc6990858f67c56ab86b1c3828868d1b77ec0d042c81d44108afc73",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-1",
-          "disposition": "moved"
-        },
-        {
-          "id": "f3574301a0feaa09-7",
-          "sourceLine": 7,
-          "sha256": "f3574301a0feaa098669af2932dff703b239bd1a0c712e46a8f467db8e1ca1fa",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-1",
-          "disposition": "moved"
-        }
-      ]
-    },
-    {
-      "source": "AGENTS.md",
-      "title": "Disposable QA data",
-      "sourceLines": [
-        9,
-        14
-      ],
-      "sha256": "f3bcce0f641d826ac587972ab799b639b8dbfd5938fc5bf11685f39df4a400ad",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-2",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "2409315e88eb8817-11",
-          "sourceLine": 11,
-          "sha256": "2409315e88eb88170cd3a1feae82f2243252d2068a98471f5ef3f49b2dca9e11",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-2",
-          "disposition": "moved"
-        },
-        {
-          "id": "9a6f281ec573e523-12",
-          "sourceLine": 12,
-          "sha256": "9a6f281ec573e523133ea73b57badfd53cec5d71e0b28e6ab06dd30a96af414e",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-2",
-          "disposition": "moved"
-        },
-        {
-          "id": "5b847a88ed70cc75-13",
-          "sourceLine": 13,
-          "sha256": "5b847a88ed70cc75f4eb70975e12a00535376c48779add5ab83189fc618b79ec",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-2",
-          "disposition": "moved"
-        }
-      ]
-    },
-    {
-      "source": "AGENTS.md",
-      "title": "Shared main/UAT task mode",
-      "sourceLines": [
-        15,
-        24
-      ],
-      "sha256": "e952dec5ed975cd1fc4a5d6e392cca57a818ab1be1f87bb7ec587ff5592861f6",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "d9d84a6fe89f48eb-17",
-          "sourceLine": 17,
-          "sha256": "d9d84a6fe89f48ebf85a3bc4e0b2bdf9f2637da1a97ceb39ba867cfde6f59a36",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "130570f25749314b-18",
-          "sourceLine": 18,
-          "sha256": "130570f25749314b036e7298bc7c3f87402154e1511ac0687071fa51b57e607c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "0ceb662ff6b7ed92-19",
-          "sourceLine": 19,
-          "sha256": "0ceb662ff6b7ed92da04e7d4ffbca021bfbbb12f5f27c50e69671518002d0f51",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "be1ff2362d9dfa3a-20",
-          "sourceLine": 20,
-          "sha256": "be1ff2362d9dfa3aee3647721a99cc36cc39c83ae2c55b39d69173b92e84d855",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "8b0042bdae73116d-21",
-          "sourceLine": 21,
-          "sha256": "8b0042bdae73116defbeeb385bbc7d71879d9f02ae44395e7bb185c6ddd0922d",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "38c12c2f188212b6-22",
-          "sourceLine": 22,
-          "sha256": "38c12c2f188212b62527a65f887007dededa0c5c8cb12986cf77becf050703c5",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        },
-        {
-          "id": "4feb0ef1fb3d4a31-23",
-          "sourceLine": 23,
-          "sha256": "4feb0ef1fb3d4a31ff5c76e9818aa658f4d8663da46935015815b291f8f7f34b",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-3",
-          "disposition": "moved"
-        }
-      ]
-    },
-    {
-      "source": "AGENTS.md",
-      "title": "Platform boundaries",
-      "sourceLines": [
-        25,
-        46
-      ],
-      "sha256": "8a2388b2ee9b11d801fba3f29ce56f96653a52d47f6d15cb115a67c3263c4be4",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "4441e08dc344982d-27",
-          "sourceLine": 27,
-          "sha256": "4441e08dc344982dfce0b470af67a4b8e060e060c6f6c9b9291f0eac3f51e529",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "73288edae4435b77-28",
-          "sourceLine": 28,
-          "sha256": "73288edae4435b77b751e03b249df98bf7d96791cb6e3781593c765f01559a88",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "71f6f748947e2809-29",
-          "sourceLine": 29,
-          "sha256": "71f6f748947e280987e9bd236da61975de84908cb4d17f003c906cf5fd36bee2",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "4b4b557ae6cae4cb-31",
+          "id": "dfc74b95815c1e8a-31",
           "sourceLine": 31,
-          "sha256": "4b4b557ae6cae4cb02cd94fc724a49aa00f114b5364b30a23a79fddb37c95487",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
+          "sha256": "dfc74b95815c1e8ab6bb15a5bb6698463f3dad90bafa90ffcef12eccade369e6",
+          "destination": "AGENTS.md",
+          "disposition": "rewritten"
         },
         {
-          "id": "20c558305f8a7a84-32",
+          "id": "e40c2e080814eef0-32",
           "sourceLine": 32,
-          "sha256": "20c558305f8a7a84363d74094631cd0005ce44d8daac3b204d5fa0804d907e10",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
+          "sha256": "e40c2e080814eef005e7ae7f32aeb918bf67d79037fb4dabd7ecaf7c62d56dea",
+          "destination": "AGENTS.md",
+          "disposition": "rewritten"
         },
         {
-          "id": "ed2b68bba6ca0cf8-33",
+          "id": "7a81e19f81645fb8-33",
           "sourceLine": 33,
-          "sha256": "ed2b68bba6ca0cf848d31e2b22eca13127648e61ea77de8c818c72c2b68584b2",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
+          "sha256": "7a81e19f81645fb802d3b5f0e9e7e2c88ebeacce7065fac7745d0edd9b5b8eef",
+          "destination": "AGENTS.md",
+          "disposition": "rewritten"
         },
         {
-          "id": "2f7914e107d62296-34",
+          "id": "e3d93c1846594c2d-34",
           "sourceLine": 34,
-          "sha256": "2f7914e107d622960ccc92b7be9fc65289b448b38249624888a3befbbc43c228",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "0f8e597edeed77cc-35",
-          "sourceLine": 35,
-          "sha256": "0f8e597edeed77cc92d4db3e1d074574c69d98fd1a36e9b55aa88ed6e974bb42",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "aa0119d30b3b47b8-36",
-          "sourceLine": 36,
-          "sha256": "aa0119d30b3b47b8a2fc7cfda85d847aa1f25d890c0079dd00dd55b068153555",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "df50f17e98eb4c87-37",
-          "sourceLine": 37,
-          "sha256": "df50f17e98eb4c8755140857852d1036591a109f1128f51c0ef23421df60a4e6",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "ce123364a9ae6305-38",
-          "sourceLine": 38,
-          "sha256": "ce123364a9ae630589bae7b3e6e25c51df7cf9732cca959509a8d4d07f99395c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "d568586ae6994860-39",
-          "sourceLine": 39,
-          "sha256": "d568586ae69948605cd486577c50db52336b648c2a90f32d313e97f1148f6290",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "a88000f8840d6517-40",
-          "sourceLine": 40,
-          "sha256": "a88000f8840d65170ba6f00814250ab4ddbfe966d3528b119fc7404326a31baf",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "0a4f5b40d80c9e8f-41",
-          "sourceLine": 41,
-          "sha256": "0a4f5b40d80c9e8f85ffc7864d9d950c1fb558fed60d82870f28778259fff5f9",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "fc7669f5041e0adf-42",
-          "sourceLine": 42,
-          "sha256": "fc7669f5041e0adf3963e0ebb1803ff02d26a821046c2684b1d44fcba2efcdff",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "15de81d665ac83b7-44",
-          "sourceLine": 44,
-          "sha256": "15de81d665ac83b74d22c4c2a2ebc0dd44792e12dbb16647954ae1ab770c45c5",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
-        },
-        {
-          "id": "ce21d58c22c0082c-45",
-          "sourceLine": 45,
-          "sha256": "ce21d58c22c0082c7c0f52fa296c36b00f57cb325919516b88c76ccb646a5067",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-4",
-          "disposition": "moved"
+          "sha256": "e3d93c1846594c2dffc7138244d7d9907489d0b5d20c37123c7dbf0e19923d38",
+          "destination": "AGENTS.md",
+          "disposition": "rewritten"
         }
       ]
+    }
+  ],
+  "existingRuleFiles": [
+    {
+      "path": "docs/agent-rules/01-permanent-uat-retirement.md",
+      "gitBlob": "b532f2923f0b9b65ee6f597f6e61157201f7a0ab"
     },
     {
-      "source": "AGENTS.md",
-      "title": "The `<notion-task>` Command",
-      "sourceLines": [
-        47,
-        59
-      ],
-      "sha256": "741add7bc08201d74c24378c5c9041a770d16fd5fe71e81b0e992b3b04999a9d",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "8bb4a913cdeda338-49",
-          "sourceLine": 49,
-          "sha256": "8bb4a913cdeda338e67969b874854d6e8525084e4827aad6776c789871731400",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "831102f01f094e9c-50",
-          "sourceLine": 50,
-          "sha256": "831102f01f094e9c4bf350d018c245c1235361cbe51486df5d144e144bbe365c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "688a767fc870b164-51",
-          "sourceLine": 51,
-          "sha256": "688a767fc870b1648f0e91096ef7bccce57e26461da490e122bfe30b79bea604",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "089be470a33c8a82-52",
-          "sourceLine": 52,
-          "sha256": "089be470a33c8a8295f05f91838d7d9c7da226c6aa1c90bb8198e88235db20ff",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "153cf5d11f3e164b-53",
-          "sourceLine": 53,
-          "sha256": "153cf5d11f3e164b58e95bbac4334943776153d72065fd0165d47e7c5dc2da11",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "9b42d9d2de2757ee-54",
-          "sourceLine": 54,
-          "sha256": "9b42d9d2de2757ee50330a6ddf4890bf747256d0766f98d63cc2564758fcf461",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "c5d9f88621eacc5e-55",
-          "sourceLine": 55,
-          "sha256": "c5d9f88621eacc5e5ca3bbba717226b9340c9ad6a12cf25b4505351be046d896",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "56b3cae1066031b1-56",
-          "sourceLine": 56,
-          "sha256": "56b3cae1066031b193a63b027e817fc50db3841c2d64eb7088bcf201698fc20e",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        },
-        {
-          "id": "4cbeeec5c01f047d-58",
-          "sourceLine": 58,
-          "sha256": "4cbeeec5c01f047d8cfeebc70bf20904665e67e62fb73b189da28741c734af67",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-5",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/02-disposable-qa-data.md",
+      "gitBlob": "0fa921330bd64f5681e37b60d5a606eb60edfeea"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Stacked pull request merge protocol",
-      "sourceLines": [
-        60,
-        71
-      ],
-      "sha256": "9c350da9bfebd55b6ad61f4bca37cd7d8bff2ffa5af043d12842a2fea30e11c0",
-      "destination": "docs/architecture/agent-guidance/README.md",
-      "disposition": "superseded",
-      "reason": "Current direct user agreement requires coherent layer commits, exact save trigger and immediate-parent tip-to-base guarded merges; use installed workflow skills.",
-      "rules": [
-        {
-          "id": "94f8a9ba14f3ac2d-62",
-          "sourceLine": 62,
-          "sha256": "94f8a9ba14f3ac2dab24a9ceebb4717ab35be856a9d26586bb38bf741a351b57",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "bb0f5f5c728e3554-63",
-          "sourceLine": 63,
-          "sha256": "bb0f5f5c728e35541b03ecb1caa1f7ac95741f7af8d3172bc94511479ef86f37",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "edea1d57ad17dcfc-64",
-          "sourceLine": 64,
-          "sha256": "edea1d57ad17dcfcfa03fcd90aac13d0ed4d9e09b42d649237ebb312d4c8f0ce",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "5279ada465c8e524-65",
-          "sourceLine": 65,
-          "sha256": "5279ada465c8e524a77a34db0cd706b37758688a6a596fa752be55fea8416b4f",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "44b2182c2fb1e5f8-66",
-          "sourceLine": 66,
-          "sha256": "44b2182c2fb1e5f8fec7a70163c6c6a3e32bd714fd1a92ab70f6587c8254fc8f",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "806b45746271e5c9-67",
-          "sourceLine": 67,
-          "sha256": "806b45746271e5c9bc8fe0bef0910e137edcd1dda2318f1179da4354abbc8bff",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "1894ec044d69bce5-68",
-          "sourceLine": 68,
-          "sha256": "1894ec044d69bce51dc69ac316706923343fd71c4ac1e94cfda0aeb239aba3a4",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "ee6a89c9babb8d10-69",
-          "sourceLine": 69,
-          "sha256": "ee6a89c9babb8d10d81dedcbb9c1d7a2e748a639d2bdf40d9b3d98e0758a3c1e",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        },
-        {
-          "id": "bc9b066467ce85db-70",
-          "sourceLine": 70,
-          "sha256": "bc9b066467ce85db382d9de9602d3fbc145e9a2d704a3f728ae4c0bc78342978",
-          "destination": "docs/architecture/agent-guidance/README.md",
-          "disposition": "superseded"
-        }
-      ]
+      "path": "docs/agent-rules/03-shared-main-uat-task-mode.md",
+      "gitBlob": "6e945d9e0a03a3f1cc0a62c8ee3384723212ca7d"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Terraform rules",
-      "sourceLines": [
-        72,
-        95
-      ],
-      "sha256": "83fe787b11b17416f44c1e5c88a1d878cf12975677e70497fa6e96519adb0771",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "6c0f1692ed967d44-74",
-          "sourceLine": 74,
-          "sha256": "6c0f1692ed967d442952266170a8538f80377d72da512684f6d3e805f037018a",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "71d1f9bd5d7e7204-75",
-          "sourceLine": 75,
-          "sha256": "71d1f9bd5d7e72040b0395db3694cf51e2ddc890fff0613df99fc162c2627e9c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "b38a7b2c35776124-76",
-          "sourceLine": 76,
-          "sha256": "b38a7b2c35776124f1debec91990b22ffcce7f5a1471272ae5d0159d0096f1ec",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "23a0f5bef1a6d111-77",
-          "sourceLine": 77,
-          "sha256": "23a0f5bef1a6d111a6ad08c42a5e5a8fafb763968c48c4eb4db6cd650eb01fd7",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "65d54c35c696628e-78",
-          "sourceLine": 78,
-          "sha256": "65d54c35c696628eb2f11522d6af135a36dbb0432d11603bad3acd49d36daef3",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "9b506fea10409c77-80",
-          "sourceLine": 80,
-          "sha256": "9b506fea10409c77a66584ced15d7a94aa3eed539531adbb60ad0f7e645bb659",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "902986fd50d520ba-81",
-          "sourceLine": 81,
-          "sha256": "902986fd50d520ba33b98c728862721352342f12d2ae8224c0cbec11314edb1c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "0f88aa98e64d3899-82",
-          "sourceLine": 82,
-          "sha256": "0f88aa98e64d389962a2957b747de4caba5234ea9b1b8cf13b40fd01477172ce",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "2a6dcb9079c78771-83",
-          "sourceLine": 83,
-          "sha256": "2a6dcb9079c78771643aeccfb78f7b006bb8db3563054deaab42eb969bacf05a",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "6b971e913765b5d3-84",
-          "sourceLine": 84,
-          "sha256": "6b971e913765b5d33273b8df567a9803f04044697309ebe58610b8ad800169c4",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "f204c8005652ccea-85",
-          "sourceLine": 85,
-          "sha256": "f204c8005652ccea9f0bf5847a2a71978a80163c26292d7b38cb1e402637d873",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "3ee624e7022a8ecd-86",
-          "sourceLine": 86,
-          "sha256": "3ee624e7022a8ecd1b6371e797a7ab887f9cfe2efd18d321fc4aeae2f2c06394",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "daa2022bf73a2d2f-87",
-          "sourceLine": 87,
-          "sha256": "daa2022bf73a2d2fa8a09d90c2e45086cd82112cbf8d411c469f8e7efbcb9587",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "5a085bd5e2ad4d69-88",
-          "sourceLine": 88,
-          "sha256": "5a085bd5e2ad4d69b35c4f659ad07b13500bb02a55c4b8fda62d44052c112f3a",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "41f9495bc17a33e4-89",
-          "sourceLine": 89,
-          "sha256": "41f9495bc17a33e482db9e36b6b8279e0f0d5fbedd1f73260cce5bfdd76b6f0d",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "9b64ac9876c48585-90",
-          "sourceLine": 90,
-          "sha256": "9b64ac9876c4858559dfbfe3088bab661f784bfc603add62a6e695df39845fba",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "6d8b94e8de2754a6-91",
-          "sourceLine": 91,
-          "sha256": "6d8b94e8de2754a6c8181b1e81649ebc8763d69fa4a098d84da35c3c3f6bc7bd",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "5775870c0ca8fae3-92",
-          "sourceLine": 92,
-          "sha256": "5775870c0ca8fae3fdc12cca28ddc3dc6864abad03d63952c49f67c57c2be670",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "01ef31f2e1719114-93",
-          "sourceLine": 93,
-          "sha256": "01ef31f2e17191141e69dc10be3f9021c3cb1749410e523da438feb3ab655f13",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        },
-        {
-          "id": "36c78b4656ce6126-94",
-          "sourceLine": 94,
-          "sha256": "36c78b4656ce6126288abb077d0c98d3bf036981ef8e6b5f49101e8ec86274d6",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-7",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/04-platform-boundaries.md",
+      "gitBlob": "ec224ecce89ca009a63f36c4debfa2753b79fc63"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Prototype application assumptions",
-      "sourceLines": [
-        96,
-        104
-      ],
-      "sha256": "58f6fd387ebbced2bb91a031b0c7f9c461dd705025e4654c55392e85d3acb364",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "23d7b99faac45c6d-98",
-          "sourceLine": 98,
-          "sha256": "23d7b99faac45c6d7c096b3e4a91ae0bdfc068a982da286d82250222df80614c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        },
-        {
-          "id": "0dbd31f1f8b1ce7c-99",
-          "sourceLine": 99,
-          "sha256": "0dbd31f1f8b1ce7ccfa8f6774fd415bed22c85b5fdcaf1d091ca5b5328843fc0",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        },
-        {
-          "id": "f509ae0e196cc065-100",
-          "sourceLine": 100,
-          "sha256": "f509ae0e196cc0651635ca665f6fb6340f97611e8225725e0cee676e14ec01f7",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        },
-        {
-          "id": "cca349502348393c-101",
-          "sourceLine": 101,
-          "sha256": "cca349502348393c946d780af0b5782cceda0360c41389eb4a546911b960c160",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        },
-        {
-          "id": "7544318d72b4bc75-102",
-          "sourceLine": 102,
-          "sha256": "7544318d72b4bc75fdca8e2bdd05b8ebe5e4f76062e3e20d63441463f8e2ec63",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        },
-        {
-          "id": "1e776dbfeb024909-103",
-          "sourceLine": 103,
-          "sha256": "1e776dbfeb02490965ea8e0266142b9b33726596beb0655bb5c5013ea5914fad",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-8",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/05-the-notion-task-command.md",
+      "gitBlob": "7ed183f4750a805be1ff69678bbad447e9631bf7"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Architecture documentation",
-      "sourceLines": [
-        105,
-        111
-      ],
-      "sha256": "165d69159eed0ce1660352b9e157730f3681dd7d64eb99d6f37981d078727eb6",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-9",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "45aad88fd9cbc440-107",
-          "sourceLine": 107,
-          "sha256": "45aad88fd9cbc4402feb9fe2cb9d476a87e8c213ce2ddfe83697b992387f74d8",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-9",
-          "disposition": "moved"
-        },
-        {
-          "id": "c366e6fe1b83083e-108",
-          "sourceLine": 108,
-          "sha256": "c366e6fe1b83083e2da9743253b8ccc1cb2ce6d299877014aaa07b7c3aa68a76",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-9",
-          "disposition": "moved"
-        },
-        {
-          "id": "0110430e1d5455c3-109",
-          "sourceLine": 109,
-          "sha256": "0110430e1d5455c34c2468e2bc974d7249a79be2f007a8a7954b04ab671f914c",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-9",
-          "disposition": "moved"
-        },
-        {
-          "id": "e782cc41106d29b7-110",
-          "sourceLine": 110,
-          "sha256": "e782cc41106d29b75d70940bbd699f8f52770ab8754295f6becebe2e008f8518",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-9",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/06-stacked-pull-request-merge-protocol.md",
+      "gitBlob": "fa737fbc034329a14a17ba47ff4161e7cc150a7d"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Cost governance",
-      "sourceLines": [
-        112,
-        118
-      ],
-      "sha256": "5e49ff6129d468bfc7a53924216f5f9b3ca8ca5dde912b40c606898e6a8fddf1",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-10",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "321eeb3a379f0fdb-114",
-          "sourceLine": 114,
-          "sha256": "321eeb3a379f0fdbbebf439166c9385808696a7ea1acc518d301f7c74e3993b9",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-10",
-          "disposition": "moved"
-        },
-        {
-          "id": "08c358bb34fedaf1-115",
-          "sourceLine": 115,
-          "sha256": "08c358bb34fedaf1cc9b4db70fb9ad245fb29fdd0764e3a78cb8bfc2b9bbe912",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-10",
-          "disposition": "moved"
-        },
-        {
-          "id": "58bfda1c85e4b96a-116",
-          "sourceLine": 116,
-          "sha256": "58bfda1c85e4b96a4ccbb502e6f2422960932caa3fd9cb1c9d4eaaf9ca4e7825",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-10",
-          "disposition": "moved"
-        },
-        {
-          "id": "6c9d66883756047d-117",
-          "sourceLine": 117,
-          "sha256": "6c9d66883756047d267f7df844e92535a262e9bc09843197b64781633f231670",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-10",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/07-terraform-rules.md",
+      "gitBlob": "1abb6d3a322fdc41342c67bf84943ecf595be72c"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Required validation",
-      "sourceLines": [
-        119,
-        138
-      ],
-      "sha256": "5f8a9d2db912c40a62e624f7f85533f18739aba728d8c11deb256537f97c976a",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-11",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": []
+      "path": "docs/agent-rules/08-prototype-application-assumptions.md",
+      "gitBlob": "489a75238793927fdff39cec0ce619a6174e0eea"
     },
     {
-      "source": "AGENTS.md",
-      "title": "CI scheduling",
-      "sourceLines": [
-        139,
-        149
-      ],
-      "sha256": "3ed97f60631944976f07d3dc4f399e4e66a9f988c9b166464fbb33bc967685a7",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "cb380375043b6a07-141",
-          "sourceLine": 141,
-          "sha256": "cb380375043b6a07f29a688195011e4a6602868193b5146f62cfee4300aa73dc",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        },
-        {
-          "id": "1d1593998701325b-142",
-          "sourceLine": 142,
-          "sha256": "1d1593998701325bf2eaf5a3466cb15e90c66fc646d53221fbb124222d7228e3",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        },
-        {
-          "id": "71ff77161b6524d0-143",
-          "sourceLine": 143,
-          "sha256": "71ff77161b6524d027c57626756bce452de66e3c28085971fd45ec07a1748e0f",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        },
-        {
-          "id": "8b9306737ce69551-145",
-          "sourceLine": 145,
-          "sha256": "8b9306737ce6955172de87dc51bdc5f7cfa4a2b7253d06a668f306ca27b49436",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        },
-        {
-          "id": "a4e2c3edd524740c-147",
-          "sourceLine": 147,
-          "sha256": "a4e2c3edd524740cbe3d5b4d11d7144d836f1bc3ea786f481a05f3fced3aad3b",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        },
-        {
-          "id": "efac54a9ade4bf1b-148",
-          "sourceLine": 148,
-          "sha256": "efac54a9ade4bf1b64579c402418605ff4871ea3bd0da175e21960b1d44242f3",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-12",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/09-architecture-documentation.md",
+      "gitBlob": "43d3a6ad3a99f14b9c0dfbfbf711d77775686b01"
     },
     {
-      "source": "AGENTS.md",
-      "title": "UAT infrastructure boundary",
-      "sourceLines": [
-        150,
-        173
-      ],
-      "sha256": "3b1a4389c2f4b5aea066e7667a36f3b16cd86a709426f1701a76fd29effc9408",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "bd308400fbf4ce78-152",
-          "sourceLine": 152,
-          "sha256": "bd308400fbf4ce78e3ca624a1e2ea4d4f89b31ebc6898f6309a6e85c483c30e3",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "ac1aba033a5e19c4-153",
-          "sourceLine": 153,
-          "sha256": "ac1aba033a5e19c4516cc4ec7cad67759a9150c2fac4b7bb1ff66b46721c16a7",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "7ce02a53cbe8d304-154",
-          "sourceLine": 154,
-          "sha256": "7ce02a53cbe8d30461dbb78497d3a7d3dc83e57801fc659033011594351e29ac",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "8c14c3a1765d95f3-155",
-          "sourceLine": 155,
-          "sha256": "8c14c3a1765d95f3879f5100564e6553c3a30c3884640935692fc416dd4fe812",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "3456988a09953e40-156",
-          "sourceLine": 156,
-          "sha256": "3456988a09953e404000b80e5f7e33eb0f07c3220b726fbf2ddc87c004acc7d6",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "1a4955b83195c488-157",
-          "sourceLine": 157,
-          "sha256": "1a4955b83195c4882decdd31b8c13a1df0da19ef2df0ab34b1112305b217499d",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "73280865dbb812b5-158",
-          "sourceLine": 158,
-          "sha256": "73280865dbb812b5e25c0150e351e027dc568b6fee188043ab7df6183166d46d",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "6cd3356f3f8c260c-160",
-          "sourceLine": 160,
-          "sha256": "6cd3356f3f8c260c0a7ce59aaf9c7b27266e203032797c51c03ced3b5abce438",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "d76eb28faad83d2a-162",
-          "sourceLine": 162,
-          "sha256": "d76eb28faad83d2ae84a2d4ff8187f9e050d00bd31435765743c2157d536456d",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "7439f4184e46ea8f-164",
-          "sourceLine": 164,
-          "sha256": "7439f4184e46ea8fd5fa6c855fecee8bb11854f8b6616398b08f89409f2c8193",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "1d73f496f62caaba-166",
-          "sourceLine": 166,
-          "sha256": "1d73f496f62caabae938956b17fab54f0663213a8155b99c4a134199246aa9c2",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "1a4c1f747ee33476-168",
-          "sourceLine": 168,
-          "sha256": "1a4c1f747ee334768571de501d04c5f5b747076afa611b7e797d7cf037bd7df7",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "de3c8972140cd18a-170",
-          "sourceLine": 170,
-          "sha256": "de3c8972140cd18a1e656e7528d87df6896152fda81bfc302aa7c7ada9ddcbda",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        },
-        {
-          "id": "1a12c460af575447-172",
-          "sourceLine": 172,
-          "sha256": "1a12c460af575447c0dc325bc9ead9d97709dbb8767655431c1f4e0a21ff2a51",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-13",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/10-cost-governance.md",
+      "gitBlob": "361e3a50d7dd61d12b122d9c237a10e9cacd11ca"
     },
     {
-      "source": "AGENTS.md",
-      "title": "Temporary Docker build cleanup",
-      "sourceLines": [
-        174,
-        180
-      ],
-      "sha256": "55330fbba7631722f51cab2e096e40926d84f1801e71d59fb47a630487fa1515",
-      "destination": "docs/architecture/agent-guidance/repository-rules.md#section-14",
-      "disposition": "moved",
-      "reason": "Specialized contract retained with original wording; only Markdown links are rebased. The pipeline save trigger follows the explicit current user contract.",
-      "rules": [
-        {
-          "id": "9551bca5531d6f51-176",
-          "sourceLine": 176,
-          "sha256": "9551bca5531d6f51323fb9d2ad2f369e8782ff3ecb8b640f4dece1f3f114cc87",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-14",
-          "disposition": "moved"
-        },
-        {
-          "id": "d8f2c13d84ff0ace-178",
-          "sourceLine": 178,
-          "sha256": "d8f2c13d84ff0ace28c597232f8c3734b6d28d4ee53286cf67b71e6bddd94576",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-14",
-          "disposition": "moved"
-        },
-        {
-          "id": "5a93f19d3cec2c1f-180",
-          "sourceLine": 180,
-          "sha256": "5a93f19d3cec2c1fcc33c091cea49f741657d98b5cb20c422f6a9428ac9d5a75",
-          "destination": "docs/architecture/agent-guidance/repository-rules.md#section-14",
-          "disposition": "moved"
-        }
-      ]
+      "path": "docs/agent-rules/11-required-validation.md",
+      "gitBlob": "70208330c18d5829445eaee7269d549910d6833d"
+    },
+    {
+      "path": "docs/agent-rules/12-ci-scheduling.md",
+      "gitBlob": "a26e40b105674828802d61d4af7cd9bcab7eafa3"
+    },
+    {
+      "path": "docs/agent-rules/13-uat-infrastructure-boundary.md",
+      "gitBlob": "8c624e45c4b2b9c6ac6ca22a38c04584ea930844"
+    },
+    {
+      "path": "docs/agent-rules/14-temporary-docker-build-cleanup.md",
+      "gitBlob": "8065fb2a2b7c706e08bf7800304d5078d0b9565f"
+    },
+    {
+      "path": "docs/agent-rules/15-host-workload-budget.md",
+      "gitBlob": "dd2a988ff409e45831d73b7fedd4dd2b1d2b5c84"
+    },
+    {
+      "path": "docs/agent-rules/README.md",
+      "gitBlob": "34464e7001722fd467c4720af3cac34f1ac37c06"
+    },
+    {
+      "path": "docs/agent-rules/migration.json",
+      "gitBlob": "847f4629db4c99f6261bf5dd075b49d582da9d85"
     }
   ]
 }

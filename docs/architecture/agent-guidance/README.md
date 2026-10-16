@@ -62,3 +62,7 @@ their exact source remains in Git at the recorded base SHA.
 The existing global agreement remains applicable. Do not infer that this cleanup
 measures actual host instruction loading. Official discovery reference:
 https://learn.chatgpt.com/docs/agent-configuration/agents-md
+
+## Existing binding project rules
+
+The existing [agent-rule index](../../agent-rules/README.md) remains canonical for specialized requirements, including the newly merged workload, lease and provenance controls. Shared skill routing removes repeated mandatory boilerplate reads; it neither deletes these documents nor substitutes a second product-rule copy. Their unchanged Git blob identities are recorded in `rule-map.json`.

@@ -29,7 +29,10 @@
 
 - [Shared main/UAT task](implementations/uat-shared-task/README.md) — permanent UAT within the existing Fargate allocation, routing, isolation tradeoffs and guarded rollout.
 
-## Agent guidance
+- [Task performance and host workload budget](implementations/task-performance/README.md)
 
-- [Workflow routing and rule provenance](architecture/agent-guidance/README.md)
-- [Mandatory repository rules](architecture/agent-guidance/repository-rules.md)
+- [Binding agent rule directory](agent-rules/README.md) — scoped working-agreement sections and migration provenance.
+
+## Shared agent workflows
+
+- [Installed skill routing, portable procedure and source mapping](architecture/agent-guidance/README.md)

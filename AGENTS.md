@@ -1,56 +1,49 @@
 # Repository working agreement
 
-Read this agreement before work. It keeps immediate boundaries visible; detailed mandatory rules are routed below instead of repeating reusable procedures.
+This compact entry point routes to binding rules in [docs/agent-rules](docs/agent-rules/README.md).
+Detailed rules were relocated without deleting or weakening them. Follow explicit
+user instructions when they override repository guidance.
 
-## Immediate boundaries
+## Always apply
 
-- Reply in English unless the user requests another language. Follow the current global agreement and the RTK shell-command requirement.
-- Preserve private RDS access, fixed database/runtime-role isolation, operator/application boundaries, Terraform ownership and protected release paths. Follow the exact platform and Terraform rules before infrastructure work.
-- Never expose operator/database ports or use application credentials as migration/operator authority. Keep prototype assumptions, cost governance and required validation explicit.
-- UAT is permanently retired (2026-10-11). Historical UAT instructions do not authorize startup, clone refresh, routing or delivery. Keep main isolation, owned cleanup and current production controls intact.
-- A leading `<notion-task>` with named QA IDs carries its scoped batch contract; audit-only requests do not. Notion owns business/persistence semantics; approved design/HTML owns visual/interaction authority. Required proof, exact waivers, integration and release stages stay separate.
-- Ordinary browser automation needs an explicit request; applying/validating an approved Notion, Claude Design or governing HTML source carries only the documented read-only/local-test proof authority. Use the Claude Design connector for named source access and inspect ambiguous writes before retrying.
+- Answer in English unless requested otherwise. Prefix every shell command with `rtk`.
+- Inspect the current branch and working tree; preserve unrelated changes, private evidence and credentials.
+- Start repository changes on a task branch from fresh main, or the completed parent for follow-on work. Never commit directly to main.
+- Classify simple versus multi-step work before editing. Use dependency-ordered stacks for substantial cross-layer work; each child targets its immediate parent. Separate coherent implementation layers into commits.
+- Merge only when requested. Inspect all task PR checks and dependencies first. Merge tip into parent with merge commits and a freshly read full head-SHA guard; merge the base into main last. Preserve parent branches until their children merge. Never bypass failed required checks.
+- Repository instructions, implementation and durable documentation must agree. Update this routing entry and the affected detailed rules together when boundaries or procedures change. Keep temporary task state out of permanent rules.
+- Use the immutable global port registry before launches. Never renumber a registered port, modify an unrelated runtime, globally prune Docker, or delete private QA/release evidence.
+- Keep implementation, local validation, persisted database effects, native/device acceptance, merge and public release as separate claims. Retired UAT stays retired unless explicitly reactivated through its governed procedure.
+- For a new local QA session, request a 60-minute caretaker lease unless the task needs an explicitly justified longer lease. Stop it after acceptance rather than waiting for expiry.
+- Use one shared heavy workload slot through `scripts/host_workload.py`; cap Gradle/Metro workers at two and preserve required heaps and assertions. Lightweight reads and remote waits stay outside the slot. Never nest wrappers. Preserve real live-process cleanup errors; consult the workload rule for the macOS exit race.
+- Run focused checks while editing, then every required final gate. Only explicit local deterministic checks may reuse an exact-input receipt; CI, runtime, device and release gates always need their own evidence.
+- Read the task-performance guide for bounded services, task profiles, compact checkpoints and cleanup: [Task performance](docs/implementations/task-performance/README.md).
 
-## Task and integration rules
+## Required rule routing
 
-- Start a new purpose-named task branch from current `main`, or the explicitly selected/follow-on base. Use the appropriate `feat/`, `fix/`, `docs/`, `data/`, `model/`, `test/` or `chore/` prefix; no personal names or `codex/` prefix.
-- Preserve unrelated checkout state. Group coherent changes by reviewable layer, stage explicit paths, and never commit task work directly on `main`.
-- Push the task branch and open a PR against `main`; dependent shards target their immediate parent. Merge only with current user authorization or an explicit repository-scoped exception. Required checks/reviews must pass; never force or bypass them.
-- Use merge commits and a fresh full 40-character head guard before each merge. Merge dependent stacks tip-to-base through their immediate parents so only the base merge changes `main`; refresh changed parent heads/checks and retain dependency branches while children remain open.
-- Keep architecture, API/data contracts, naming and validation rules synchronized with implementation docs; update `docs/README.md` for new durable documentation. Put temporary state in a handoff.
-- Use proportionate observed validation. Keep changes within the request, state material assumptions, preserve existing behavior and distinguish unavailable proof from success.
+Before editing, use the directory index to identify all applicable sections,
+then read their complete text. The following entry points are mandatory for
+their stated triggers. Domain rules also apply: search and read every relevant
+section in the [complete domain index](docs/agent-rules/README.md), including later
+QA-specific amendments. This index is a routing aid, not an exemption.
+
+- **Before every task:** [Platform boundaries](docs/agent-rules/04-platform-boundaries.md); [Architecture documentation](docs/agent-rules/09-architecture-documentation.md). Apply the concise working rules above; reusable reasoning, handoff and merge steps come from the skills below.
+- **Before any Git operation:** apply the task-branch, coherent-commit and dependency rules above. Use `merge-pr-stack` for graph inspection/authorized integration; the [portable minimum](docs/architecture/agent-guidance/README.md#portable-minimum) covers an unavailable skill.
+- **For source, API, data or UI changes:** [Terraform rules](docs/agent-rules/07-terraform-rules.md).
+- **For tests, CI, service launches or delivery:** [Permanent UAT retirement](docs/agent-rules/01-permanent-uat-retirement.md); [Shared main/UAT task mode](docs/agent-rules/03-shared-main-uat-task-mode.md); [Required validation](docs/agent-rules/11-required-validation.md); [CI scheduling](docs/agent-rules/12-ci-scheduling.md); [UAT infrastructure boundary](docs/agent-rules/13-uat-infrastructure-boundary.md); [Temporary Docker build cleanup](docs/agent-rules/14-temporary-docker-build-cleanup.md); [Host workload budget](docs/agent-rules/15-host-workload-budget.md).
+- **For QA, Notion, design or acceptance:** use `pharmnote-qa-delivery` and read the applicable repository-specific rules: [Disposable QA data](docs/agent-rules/02-disposable-qa-data.md); [The `<notion-task>` Command](docs/agent-rules/05-the-notion-task-command.md).
+
+Do not read every domain rule for an unrelated task. If a change crosses domains, read all affected contracts and their shared prerequisites. Never use this efficiency rule to omit a required gate.
 
 ## Reusable workflows
 
-Read the named skill when its trigger applies. The skill does not broaden authority.
+- `agent-instructions-maintenance`: maintain concise guidance, current rule routing and provenance.
+- `save-project-handoff`: only the exact handoff trigger or explicit invocation.
+- `merge-pr-stack`: current graph/check audit and authorized guarded integration.
+- `project-runtime-control`: registered ports, shared workload ownership and scoped lifecycle/cleanup.
+- `pharmnote-qa-delivery`: named QA coverage, source/design authority and exact proof/waiver scope.
+- `release-artifact-verification`: local artifact identity and separately evidenced delivery stages.
 
-| Trigger | Skill |
-| --- | --- |
-| Changing agent guidance or extracting procedures | `agent-instructions-maintenance` |
-| Exact `save` or `save:` handoff request | `save-project-handoff` |
-| PR graph audit or authorized GitHub merge | `merge-pr-stack` |
-| Inspecting, starting, stopping or cleaning up owned services/builders | `project-runtime-control` |
-| Named QA batch, Notion/design/HTML implementation or acceptance audit | `pharmnote-qa-delivery` |
-| Artifact identity or separately evidenced release-stage verification | `release-artifact-verification` |
+A leading `<notion-task>` retains its named-batch scope; audit-only requests do not inherit write/release authority. Ordinary browser automation needs an explicit request; approved-source tasks carry only their documented proof authorization. Use the Claude Design connector for named source access.
 
-Skill locations, portable minimums and rule provenance: [workflow routing](docs/architecture/agent-guidance/README.md).
-
-## Mandatory scoped rules
-
-Before changing an area, read its linked section and all other sections applicable to the same data, authorization, runtime or validation path. A skill cannot waive these contracts.
-
-- [Permanent UAT retirement](docs/architecture/agent-guidance/repository-rules.md#section-1)
-- [Disposable QA data](docs/architecture/agent-guidance/repository-rules.md#section-2)
-- [Shared main/UAT task mode](docs/architecture/agent-guidance/repository-rules.md#section-3)
-- [Platform boundaries](docs/architecture/agent-guidance/repository-rules.md#section-4)
-- [The `<notion-task>` Command](docs/architecture/agent-guidance/repository-rules.md#section-5)
-- [Terraform rules](docs/architecture/agent-guidance/repository-rules.md#section-7)
-- [Prototype application assumptions](docs/architecture/agent-guidance/repository-rules.md#section-8)
-- [Architecture documentation](docs/architecture/agent-guidance/repository-rules.md#section-9)
-- [Cost governance](docs/architecture/agent-guidance/repository-rules.md#section-10)
-- [Required validation](docs/architecture/agent-guidance/repository-rules.md#section-11)
-- [CI scheduling](docs/architecture/agent-guidance/repository-rules.md#section-12)
-- [UAT infrastructure boundary](docs/architecture/agent-guidance/repository-rules.md#section-13)
-- [Temporary Docker build cleanup](docs/architecture/agent-guidance/repository-rules.md#section-14)
-
-The full routed file retains the detailed contracts; do not assume a heading or this summary is sufficient evidence.
+Read the named skill when applicable. Missing skills never waive a gate; see [locations, portable procedure and source mapping](docs/architecture/agent-guidance/README.md). The existing `docs/agent-rules` remains the binding project rule set, including all newer workload, lease and provenance rules; do not duplicate it into a second contract catalog.
