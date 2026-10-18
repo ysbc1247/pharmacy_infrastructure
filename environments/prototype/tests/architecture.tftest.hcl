@@ -80,6 +80,7 @@ variables {
 run "aws_endpoints_without_domain_cost" {
   command = plan
 
+
   variables {
     domain_name = ""
   }
@@ -134,7 +135,7 @@ run "aws_endpoints_without_domain_cost" {
         "X-Correlation-Id",
         "X-Tenant-Subdomain"
       ]) &&
-      toset(aws_apigatewayv2_api.backend.cors_configuration[0].expose_headers) == toset(["X-Correlation-Id"])
+      toset(aws_apigatewayv2_api.backend.cors_configuration[0].expose_headers) == toset(["X-Correlation-Id", "Content-Disposition"])
     )
     error_message = "API Gateway CORS must permit idempotent commands and expose the correlation header to browser clients."
   }
