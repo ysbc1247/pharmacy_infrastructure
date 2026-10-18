@@ -17,7 +17,7 @@ resource "aws_apigatewayv2_api" "backend" {
     allow_headers  = ["Authorization", "Content-Type", "Idempotency-Key", "If-Match", "X-Correlation-Id", "X-Tenant-Subdomain"]
     allow_methods  = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
     allow_origins  = local.frontend_origins
-    expose_headers = ["X-Correlation-Id"]
+    expose_headers = ["X-Correlation-Id", "Content-Disposition"]
     max_age        = 3600
   }
 

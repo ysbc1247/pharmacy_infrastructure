@@ -1,5 +1,7 @@
 ## Terraform rules
 
+- Expose `Content-Disposition` on the main API Gateway CORS response so authorized browser downloads can retain server-authored UTF-8 filenames. Keep the backend exposure aligned, preserve the existing origin/method/request-header policy, and verify the hosted response after the protected apply. Retired UAT remains unchanged.
+
 - Treat the current Notion tracker verdict and every linked UAT row as acceptance evidence for cross-repository QA work. `신규`, `반려`, `재테스트`, `부분통과`, `실패`, or an unchecked live-platform row blocks a delivered claim.
 - Keep committed Terraform, format/validate/test, reviewed remote-state plan, apply, resource readiness, deployed application configuration, public DNS/CORS behavior, provider delivery, and recipient confirmation as separate evidence. Never infer a later stage from an earlier stage.
 - For CORS defects, capture the exact production Origin, method, requested headers, returned allow headers, status, correlation/request ID, and whether the application mutation was sent. A minimal preflight or direct API request does not prove the real browser header set.
