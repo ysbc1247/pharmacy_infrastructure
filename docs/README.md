@@ -1,5 +1,7 @@
 # Documentation
 
+- [Export response metadata](implementations/export-response-metadata/README.md) — authorized browser access to server-authored UTF-8 download filenames.
+
 - [Permanent UAT retirement](implementations/uat-retirement/README.md) — current main-only 0.5 vCPU / 2 GiB runtime, retained data, blocked UAT lifecycle and deployment evidence.
 
 - [Disposable QA accounts and data](operations/disposable-qa/README.md) — private synthetic testers, ownership, cleanup and credential rejection.
