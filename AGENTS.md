@@ -43,3 +43,5 @@ For QA, audit-only requests do not inherit write/release authority. Ordinary bro
 Read applicable skills and the [workflow fallback/provenance](docs/architecture/agent-guidance/README.md); the existing `docs/agent-rules` remains binding.
 
 For browser export metadata, follow the [Terraform rules](docs/agent-rules/07-terraform-rules.md) and [export filename contract](docs/implementations/export-response-metadata/README.md).
+
+For invitation sender changes, preserve approved mailbox casing under the [platform boundary rules](docs/agent-rules/04-platform-boundaries.md).

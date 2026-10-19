@@ -146,3 +146,13 @@ For rollback, retain SMTP parameter values until the SMTP tasks have stopped. If
 Local checks on 2026-09-29: 21 prototype and two bootstrap mock plans; backend-disabled initialization/validation; recursive format, TFLint, actionlint, tunnel script syntax/ShellCheck/help/regressions; normal and UAT-enabled HIGH/CRITICAL Trivy scans. All passed. Prototype initialization was repeated with an isolated `TF_DATA_DIR` after cached backend metadata caused a denied read-only S3 access; no cloud state changed. UAT lifecycle code was unchanged, so no clone rehearsal or live tunnel was started.
 
 The former missing gates are now verified in the deployed acceptance record above. The protected apply and backend deployment remain distinct events, and owner-confirmed receipt plus persisted activation establish the outcome that local tests alone could not prove. See the bilingual [cost ledger](../infrastructure-costs/README.md) and [topology](../../architecture/infrastructure-topology/README.md).
+
+## QA-69 sender spelling (2026-10-19)
+
+The approved replacement sender is `PharmNoteHelp@gmail.com`. The sender variable now preserves approved casing while retaining whitespace and header-injection rejection. The existing STARTTLS main-task mock plan verifies this exact spelling reaches `INVITATION_FROM_ADDRESS`; SES defaults, IAM, secret references and retired UAT are unchanged.
+
+This is configuration support, not a mailbox cutover. The current protected sender and privately inspected SMTP username still identify the previous mailbox. A cutover requires the new mailbox's operator-provisioned credentials (or a deliberately verified provider alias), aligned `INVITATION_FROM_ADDRESS` values in `prototype` and `prototype-apply`, a reviewed protected plan/apply and backend adoption of the new task template. No secret or live configuration was changed by this source update.
+
+The owner explicitly waived real email testing: “you don't have to check it. just make it the gmail address and your job is done”. No invitation/resend was sent, and receipt/activation are waived rather than observed passes.
+
+Local QA-69 validation: Terraform recursive formatting and both module validations passed; prototype mock plans 25/25 and bootstrap plans 2/2 passed. TFLint, actionlint, tunnel syntax/ShellCheck/help and tunnel regressions passed. Default and enabled-UAT configuration security scans are recorded separately; no live apply or UAT runtime operation was performed.

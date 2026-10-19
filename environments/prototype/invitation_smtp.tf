@@ -31,8 +31,8 @@ variable "invitation_from_address" {
   default     = ""
 
   validation {
-    condition     = var.invitation_from_address == "" || (var.invitation_from_address == lower(trimspace(var.invitation_from_address)) && can(regex("^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$", var.invitation_from_address)))
-    error_message = "invitation_from_address must be empty or a canonical lowercase email address."
+    condition     = var.invitation_from_address == "" || (var.invitation_from_address == trimspace(var.invitation_from_address) && can(regex("^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$", var.invitation_from_address)))
+    error_message = "invitation_from_address must be empty or an email address without whitespace; approved mailbox casing is preserved."
   }
 
   validation {

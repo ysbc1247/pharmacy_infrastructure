@@ -494,7 +494,7 @@ run "smtp_starttls_exact_secrets_and_uat_isolation" {
   }
   variables {
     invitation_provider     = "smtp"
-    invitation_from_address = "invitations@example.com"
+    invitation_from_address = "PharmNoteHelp@gmail.com"
     invitation_smtp_host    = "smtp.gmail.com"
     uat_enabled             = true
     uat_clone_id            = "smtp-isolation-01"
@@ -502,7 +502,7 @@ run "smtp_starttls_exact_secrets_and_uat_isolation" {
   assert {
     condition = alltrue([for name, value in {
       INVITATION_PROVIDER                = "smtp"
-      INVITATION_FROM_ADDRESS            = "invitations@example.com"
+      INVITATION_FROM_ADDRESS            = "PharmNoteHelp@gmail.com"
       INVITATION_ACTIVATION_URL_TEMPLATE = "https://dapharm.pharm-note.com/activate"
       INVITATION_SMTP_HOST               = "smtp.gmail.com"
       INVITATION_SMTP_PORT               = "587"
