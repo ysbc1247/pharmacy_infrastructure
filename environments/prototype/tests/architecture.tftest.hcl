@@ -244,6 +244,16 @@ run "aws_endpoints_without_domain_cost" {
 
   assert {
     condition = (
+      aws_ssm_document.session_manager_preferences.name == "SSM-SessionManagerRunShell" &&
+      aws_ssm_document.session_manager_preferences.document_type == "Session" &&
+      jsondecode(aws_ssm_document.session_manager_preferences.content).inputs.idleSessionTimeout == "60" &&
+      jsondecode(aws_ssm_document.session_manager_preferences.content).inputs.maxSessionDuration == "360"
+    )
+    error_message = "Session Manager must allow a 60-minute idle ceiling and a six-hour maximum session."
+  }
+
+  assert {
+    condition = (
       output.rds_tunnel_operator_iam_usernames["taechantnc"] == "pharmnote-prototype-rds-tunnel-taechantnc" &&
       aws_iam_group_policy_attachment.rds_tunnel_local_login.policy_arn == "arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess"
     )

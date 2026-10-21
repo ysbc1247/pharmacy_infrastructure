@@ -34,4 +34,21 @@ enabled_output="$(
 [[ "$enabled_output" == *"Tunnel prerequisites are ready."* ]] \
   || { printf 'Missing ready result:\n%s\n' "$enabled_output" >&2; exit 1; }
 
-printf 'RDS tunnel task-selection regression tests passed.\n'
+keepalive_log="$(mktemp)"
+trap 'rm -f "$keepalive_log"' EXIT
+
+start_output="$(
+  PATH="$FIXTURE_BIN:$PATH" \
+    MOCK_TASK_AGENT_STATUS=RUNNING \
+    MOCK_SESSION_DURATION=0.5 \
+    MOCK_NC_LOG="$keepalive_log" \
+    PHARMNOTE_RDS_KEEPALIVE_SECONDS=0.05 \
+    "$TUNNEL_SCRIPT" start 2>&1
+)"
+
+[[ "$start_output" == *"Session window: up to 6 hours; local keepalive probe every 10 minutes."* ]] \
+  || { printf 'Missing session-window result:\n%s\n' "$start_output" >&2; exit 1; }
+grep -qx -- '-z 127.0.0.1 35432' "$keepalive_log" \
+  || { printf 'Expected a loopback keepalive probe, got:\n%s\n' "$(cat "$keepalive_log")" >&2; exit 1; }
+
+printf 'RDS tunnel task-selection and keepalive regression tests passed.\n'
